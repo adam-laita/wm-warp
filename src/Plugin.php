@@ -62,6 +62,8 @@ final class Plugin {
 
 		( new RestController( $identity, $incoming ) )->register();
 
+		add_filter( 'login_message', array( Actions::class, 'login_notice' ) );
+
 		if ( is_admin() ) {
 			$flash = new Flash( $vault );
 			( new AdminPage( $identity, $outgoing, $incoming, $flash ) )->register();

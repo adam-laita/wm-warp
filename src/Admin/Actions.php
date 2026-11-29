@@ -24,11 +24,12 @@ use WM\Warp\Support\Log;
  */
 final class Actions {
 
-	public const CONNECT     = 'wm_warp_connect';
-	public const DISCONNECT  = 'wm_warp_disconnect';
-	public const REGENERATE  = 'wm_warp_regenerate_key';
-	public const REMOVE_PEER = 'wm_warp_remove_peer';
-	public const PENDING     = 'wm_warp_pending';
+	public const CONNECT      = 'wm_warp_connect';
+	public const DISCONNECT   = 'wm_warp_disconnect';
+	public const REGENERATE   = 'wm_warp_regenerate_key';
+	public const REMOVE_PEER  = 'wm_warp_remove_peer';
+	public const PENDING      = 'wm_warp_pending';
+	public const LOGIN_NOTICE = 'wm_warp_notice';
 
 	/**
 	 * Constructor.
@@ -54,6 +55,21 @@ final class Actions {
 		add_action( 'admin_post_' . self::REGENERATE, array( $this, 'regenerate' ) );
 		add_action( 'admin_post_' . self::REMOVE_PEER, array( $this, 'remove_peer' ) );
 		add_action( 'admin_post_' . self::PENDING, array( $this, 'pending' ) );
+	}
+
+	/**
+	 * Message on the login page after Undo logged the user out (their account is not in the restored database).
+	 * Registered outside the admin (Plugin), the login page is not part of it.
+	 *
+	 * @param string $message Login page message.
+	 */
+	public static function login_notice( string $message ): string {
+		// Only a fixed text is shown; nothing from the request is printed.
+		if ( ! isset( $_GET[ self::LOGIN_NOTICE ] ) || 'rolled_back' !== $_GET[ self::LOGIN_NOTICE ] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return $message;
+		}
+
+		return $message . '<p class="message">' . esc_html__( 'Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site.', 'wm-warp' ) . '</p>';
 	}
 
 	/**
@@ -84,9 +100,11 @@ final class Actions {
 			$this->redirect();
 		}
 
-		if ( 'rollback' === $command ) {
-			// The users table may have changed back; keep the same user logged in.
-			MigrationAjax::log_in_again( $login );
+		// The users table may have changed back; keep the same user logged in. When the account is not in
+		// the restored database, the flash message would be lost: the login page tells it instead.
+		if ( 'rollback' === $command && '' === MigrationAjax::log_in_again( $login ) ) {
+			wp_safe_redirect( add_query_arg( self::LOGIN_NOTICE, 'rolled_back', wp_login_url( AdminPage::url() ) ) );
+			exit;
 		}
 
 		$this->flash->set( 'success', 'rollback' === $command ? __( 'The migration was undone; the previous data are back.', 'wm-warp' ) : __( 'The migration is confirmed.', 'wm-warp' ) );

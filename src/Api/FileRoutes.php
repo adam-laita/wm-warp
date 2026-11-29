@@ -56,8 +56,8 @@ final class FileRoutes {
 			'files/copy'   => array( 'data' => Stager::copy( self::run_id( $data ), self::group( $data ), self::list( $data['files'] ?? null ) ) ),
 			'files/plan'   => self::plan( $data ),
 			'files/swap'   => array( 'data' => Stager::swap( self::run_id( $data ) ) ),
-			'run/confirm'  => self::done( array( Target::class, 'confirm' ) ),
-			'run/rollback' => self::done( array( Target::class, 'rollback' ) ),
+			'run/confirm'  => array( 'data' => array( 'done' => true ) + Target::finish( self::run_id( $data ), 'confirm' ) ),
+			'run/rollback' => array( 'data' => array( 'done' => true ) + Target::finish( self::run_id( $data ), 'rollback' ) ),
 			'run/abort'    => self::done( static fn() => Target::abort( self::run_id( $data ) ) ),
 			default        => throw new \UnexpectedValueException( 'Unknown route.' ),
 		};

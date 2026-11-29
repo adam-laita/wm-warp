@@ -24,6 +24,10 @@ msgstr "Migrace a synchronizace dat mezi weby na WordPressu."
 msgid "WebManiak"
 msgstr "WebManiak"
 
+#: src/Admin/Actions.php
+msgid "Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site."
+msgstr "Warp: migrace je vrácená, předchozí data jsou zpět. Váš účet v nich není, přihlaste se účtem tohoto webu."
+
 #: src/Admin/Actions.php src/Admin/MigrationAjax.php
 msgid "Unknown command."
 msgstr "Neznámý příkaz."
@@ -133,6 +137,16 @@ msgstr "Regulární výraz %s není platný. Zapište ho s oddělovači, např. 
 #: src/Admin/MigrationAjax.php
 msgid "Enter the date from which media files are transferred."
 msgstr "Zadejte datum, od kterého se mají média přenést."
+
+#. translators: %s: domain of the other site.
+#: src/Admin/MigrationAjax.php
+msgid "The migration was already undone on %s; its previous data are back."
+msgstr "Migrace už byla na %s vrácená, předchozí data jsou zpět."
+
+#. translators: %s: domain of the other site.
+#: src/Admin/MigrationAjax.php
+msgid "The migration was already confirmed on %s."
+msgstr "Migrace už byla na %s potvrzená."
 
 #. translators: %s: table name.
 #: src/Admin/MigrationAjax.php
@@ -416,12 +430,16 @@ msgid "Undo the migration and restore the previous tables and files?"
 msgstr "Vrátit migraci zpět a obnovit předchozí tabulky a soubory?"
 
 #: src/Admin/MigrationView.php
-msgid "Your user account does not exist in the pulled database, so you were logged out. Log in with an account of the pulled site to confirm or undo the migration."
-msgstr "Váš uživatelský účet ve stažené databázi není, proto jste byli odhlášeni. Přihlaste se účtem staženého webu a migraci potvrďte nebo vraťte zpět."
-
-#: src/Admin/MigrationView.php
 msgid "The migration was cancelled; the target was not changed."
 msgstr "Migrace je zrušená, cílový web se nezměnil."
+
+#: src/Admin/MigrationView.php
+msgid "Your user account does not exist in the pulled database, so you were logged out. Confirm and Undo on this page still work: Undo brings your account back and logs you in again. After Confirm, log in with an account of the pulled site."
+msgstr "Váš uživatelský účet ve stažené databázi není, proto jste byli odhlášeni. Potvrdit i Vrátit zpět na této stránce fungují dál: Vrátit zpět obnoví váš účet a znovu vás přihlásí. Po potvrzení se přihlaste účtem staženého webu."
+
+#: src/Admin/MigrationView.php
+msgid "Log in"
+msgstr "Přihlásit se"
 
 #: src/Admin/MigrationView.php
 msgid "The migration failed. The target was not changed."

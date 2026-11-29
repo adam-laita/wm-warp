@@ -1037,8 +1037,13 @@
 	box-shadow: 0 -4px 16px rgba(var(--wm-warp-purple-dark), 0.08);
 }
 
-.wm-warp__migration-form > .notice {
+.wm-warp__migration-form > .notice,
+.wm-warp__logged-out.notice {
 	margin: 0 0 1.5rem;
+}
+
+.wm-warp__logged-out .button + .button {
+	margin-left: 0.5rem;
 }
 
 /* Progress and result */

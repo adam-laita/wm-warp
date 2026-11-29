@@ -52,6 +52,19 @@ final class AdminPage {
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_filter( 'wp_auth_check_load', array( $this, 'auth_check' ), 10, 2 );
+	}
+
+	/**
+	 * Turns off the WordPress login dialog on this page. A pull that logs the user out shows its own
+	 * notice instead: Confirm and Undo work without logging in, and the dialog stays blank on sites
+	 * that hide wp-login.php.
+	 *
+	 * @param bool       $show   Whether to load the login dialog.
+	 * @param \WP_Screen $screen Current screen.
+	 */
+	public function auth_check( bool $show, \WP_Screen $screen ): bool {
+		return '' !== $this->hook_suffix && $screen->id === $this->hook_suffix ? false : $show;
 	}
 
 	/**

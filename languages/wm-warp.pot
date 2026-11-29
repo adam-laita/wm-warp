@@ -22,6 +22,10 @@ msgstr ""
 msgid "WebManiak"
 msgstr ""
 
+#: src/Admin/Actions.php
+msgid "Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site."
+msgstr ""
+
 #: src/Admin/Actions.php src/Admin/MigrationAjax.php
 msgid "Unknown command."
 msgstr ""
@@ -130,6 +134,16 @@ msgstr ""
 
 #: src/Admin/MigrationAjax.php
 msgid "Enter the date from which media files are transferred."
+msgstr ""
+
+#. translators: %s: domain of the other site.
+#: src/Admin/MigrationAjax.php
+msgid "The migration was already undone on %s; its previous data are back."
+msgstr ""
+
+#. translators: %s: domain of the other site.
+#: src/Admin/MigrationAjax.php
+msgid "The migration was already confirmed on %s."
 msgstr ""
 
 #. translators: %s: table name.
@@ -409,11 +423,15 @@ msgid "Undo the migration and restore the previous tables and files?"
 msgstr ""
 
 #: src/Admin/MigrationView.php
-msgid "Your user account does not exist in the pulled database, so you were logged out. Log in with an account of the pulled site to confirm or undo the migration."
+msgid "The migration was cancelled; the target was not changed."
 msgstr ""
 
 #: src/Admin/MigrationView.php
-msgid "The migration was cancelled; the target was not changed."
+msgid "Your user account does not exist in the pulled database, so you were logged out. Confirm and Undo on this page still work: Undo brings your account back and logs you in again. After Confirm, log in with an account of the pulled site."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Log in"
 msgstr ""
 
 #: src/Admin/MigrationView.php

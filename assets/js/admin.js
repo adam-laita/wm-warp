@@ -120,6 +120,8 @@
 
 		var ajaxUrl = root.getAttribute( 'data-ajax' );
 		var nonce = root.getAttribute( 'data-nonce' );
+		// Key of this migration: Confirm and Undo work with it even when a pull logged the user out.
+		var key = '';
 		var running = false;
 		var cancelling = false;
 		var part = function ( name ) {
@@ -150,6 +152,9 @@
 			body.append( 'action', 'wm_warp_migration' );
 			body.append( 'command', command );
 			body.append( 'nonce', nonce );
+			if ( key ) {
+				body.append( 'key', key );
+			}
 
 			return fetch( ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' } )
 				.then( function ( response ) {
@@ -163,6 +168,12 @@
 					}
 					if ( json.data.nonce ) {
 						nonce = json.data.nonce;
+					}
+					if ( json.data.key ) {
+						key = json.data.key;
+					}
+					if ( 'boolean' === typeof json.data.logged_in ) {
+						part( 'logged-out' ).hidden = json.data.logged_in;
 					}
 					return json.data;
 				} );
@@ -189,7 +200,6 @@
 					warnings.appendChild( item );
 				} );
 				warnings.hidden = ! warnings.children.length;
-				part( 'logged-out' ).hidden = false !== progress.logged_in;
 				show( 'result' );
 			} else if ( 'failed' === progress.status && progress.error ) {
 				root.querySelector( '[data-wm-warp-error-message]' ).textContent = progress.error.message;
@@ -199,7 +209,7 @@
 			} else {
 				var text = root.querySelector( '[data-wm-warp-final-text]' );
 				var key = 'rolled_back' === progress.status ? 'data-rolled-back' : ( 'cancelled' === progress.status ? 'data-cancelled' : 'data-confirmed' );
-				text.textContent = text.getAttribute( key );
+				text.textContent = progress.note || text.getAttribute( key );
 				show( 'final' );
 			}
 		};

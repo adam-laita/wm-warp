@@ -64,6 +64,7 @@ final class Runner {
 	private const START_BUDGET = 1024 * 1024;
 	private const MAX_BUDGET   = 32 * 1024 * 1024;
 	private const MAX_RETRIES  = 3;
+	private const KEY_SECONDS  = 24 * 3600;
 
 	/**
 	 * Find & replace of the current step, built once.
@@ -89,6 +90,41 @@ final class Runner {
 		$state = Storage::read_json( self::STATE_DIR, self::STATE_NAME );
 
 		return null !== $state && isset( $state['id'], $state['status'] ) ? $state : null;
+	}
+
+	/**
+	 * Gives the current migration a key of the page that started it. A pull can replace the users
+	 * table and log the user out; the key still lets that page confirm or undo the migration.
+	 *
+	 * @param string $login Login of the user who started the migration; logged in again after Undo.
+	 * @return string Key for the browser; only its hash is stored.
+	 * @throws \RuntimeException When there is no migration.
+	 */
+	public function issue_key( string $login ): string {
+		$state = self::require_current();
+		$key   = bin2hex( random_bytes( 32 ) );
+
+		$state['key_hash'] = hash( 'sha256', $key );
+		$state['user']     = $login;
+		$this->save( $state );
+
+		return $key;
+	}
+
+	/**
+	 * Whether the key belongs to the current migration that waits for Confirm or Undo.
+	 *
+	 * @param string $key Key from the browser.
+	 */
+	public static function key_matches( string $key ): bool {
+		$state = self::current();
+
+		return null !== $state
+			&& '' !== $key
+			&& self::DONE === $state['status']
+			&& is_string( $state['key_hash'] ?? null )
+			&& (int) $state['finished'] > time() - self::KEY_SECONDS
+			&& hash_equals( $state['key_hash'], hash( 'sha256', $key ) );
 	}
 
 	/**
@@ -276,13 +312,7 @@ final class Runner {
 		$state = self::require_current();
 
 		if ( self::DONE === $state['status'] ) {
-			if ( self::PULL === $state['direction'] ) {
-				Target::confirm();
-			} else {
-				$this->remote( $state, 'run/confirm', array( 'run_id' => $state['id'] ) );
-			}
-
-			$state['status'] = self::CONFIRMED;
+			$state = $this->settle_target( $state, 'confirm' );
 			$this->save( $state );
 		}
 
@@ -300,15 +330,40 @@ final class Runner {
 		$state = self::require_current();
 
 		if ( self::DONE === $state['status'] ) {
-			if ( self::PULL === $state['direction'] ) {
-				Target::rollback();
-			} else {
-				$this->remote( $state, 'run/rollback', array( 'run_id' => $state['id'] ) );
-			}
-
-			$state['status'] = self::ROLLED_BACK;
+			$state = $this->settle_target( $state, 'rollback' );
 			$this->save( $state );
 		}
+
+		return $state;
+	}
+
+	/**
+	 * Confirms or undoes the migration on the target. After a push the target may have done it
+	 * already (its own notice, 7 days, a newer migration); the state then follows the target.
+	 *
+	 * @param array<string, mixed> $state   State.
+	 * @param string               $command "confirm" or "rollback".
+	 * @return array<string, mixed> State with the final status; "earlier" when the target ended it before.
+	 * @throws ClientError When the other site cannot be reached.
+	 */
+	private function settle_target( array $state, string $command ): array {
+		$outcome = 'rollback' === $command ? Target::ROLLED_BACK : Target::CONFIRMED;
+		$earlier = false;
+
+		if ( self::PULL === $state['direction'] ) {
+			'rollback' === $command ? Target::rollback() : Target::confirm();
+		} else {
+			$data = $this->remote( $state, 'run/' . $command, array( 'run_id' => $state['id'] ) )['data'];
+
+			// An older Warp answers only "done".
+			if ( in_array( $data['outcome'] ?? null, array( Target::CONFIRMED, Target::ROLLED_BACK ), true ) ) {
+				$outcome = $data['outcome'];
+				$earlier = true === ( $data['earlier'] ?? false );
+			}
+		}
+
+		$state['status']  = Target::ROLLED_BACK === $outcome ? self::ROLLED_BACK : self::CONFIRMED;
+		$state['earlier'] = $earlier;
 
 		return $state;
 	}
@@ -822,7 +877,7 @@ final class Runner {
 	 * @return array{0: \Closure(string, array<string, mixed>, string, bool): array{data: array<string, mixed>, payload: string}, 1: \Closure(string, array<string, mixed>, string, bool): array{data: array<string, mixed>, payload: string}}
 	 */
 	private function sides( array $state ): array {
-		$peer   = (string) $state['site'];
+		$peer   = (string) ( $state['host'] ?? $state['site'] );
 		$local  = static function ( string $route, array $data, string $payload, bool $deflate ) use ( $peer ): array {
 			unset( $deflate );
 			$result = FileRoutes::handle( $route, $data, $payload, $peer );

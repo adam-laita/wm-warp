@@ -264,12 +264,19 @@ final class MigrationView {
 					<button type="button" class="button button-primary" data-wm-warp-command="confirm"><?php esc_html_e( 'Confirm', 'wm-warp' ); ?></button>
 					<button type="button" class="button" data-wm-warp-command="rollback" data-confirm="<?php esc_attr_e( 'Undo the migration and restore the previous tables and files?', 'wm-warp' ); ?>"><?php esc_html_e( 'Undo', 'wm-warp' ); ?></button>
 				</p>
-				<p class="wm-warp__logged-out" data-wm-warp-logged-out hidden><?php esc_html_e( 'Your user account does not exist in the pulled database, so you were logged out. Log in with an account of the pulled site to confirm or undo the migration.', 'wm-warp' ); ?></p>
 			</div>
 
 			<div class="wm-warp__card wm-warp__final" data-wm-warp-final hidden>
 				<p data-wm-warp-final-text data-confirmed="<?php esc_attr_e( 'The migration is confirmed.', 'wm-warp' ); ?>" data-rolled-back="<?php esc_attr_e( 'The migration was undone; the previous data are back.', 'wm-warp' ); ?>" data-cancelled="<?php esc_attr_e( 'The migration was cancelled; the target was not changed.', 'wm-warp' ); ?>"></p>
 				<p><a class="button" href="<?php echo esc_url( AdminPage::url() ); ?>"><?php esc_html_e( 'Back to sites', 'wm-warp' ); ?></a></p>
+			</div>
+
+			<div class="notice notice-warning inline wm-warp__logged-out" data-wm-warp-logged-out hidden role="status">
+				<p><?php esc_html_e( 'Your user account does not exist in the pulled database, so you were logged out. Confirm and Undo on this page still work: Undo brings your account back and logs you in again. After Confirm, log in with an account of the pulled site.', 'wm-warp' ); ?></p>
+				<p>
+					<a class="button" href="<?php echo esc_url( wp_login_url( AdminPage::url() ) ); ?>"><?php esc_html_e( 'Log in', 'wm-warp' ); ?></a>
+					<a class="button" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Open the site', 'wm-warp' ); ?></a>
+				</p>
 			</div>
 
 			<div class="wm-warp__card wm-warp__failure" data-wm-warp-failure hidden>

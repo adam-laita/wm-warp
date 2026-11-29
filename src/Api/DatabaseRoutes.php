@@ -139,7 +139,7 @@ final class DatabaseRoutes {
 		$tables = array_map( array( TableInfo::class, 'from_array' ), is_array( $data['tables'] ?? null ) ? array_values( $data['tables'] ) : array() );
 
 		Target::settle( self::run_id( $data ) );
-		Importer::begin( self::run_id( $data ), $connection->name, is_string( $data['source_prefix'] ?? null ) ? $data['source_prefix'] : '', $tables );
+		Importer::begin( self::run_id( $data ), $connection->host(), is_string( $data['source_prefix'] ?? null ) ? $data['source_prefix'] : '', $tables );
 
 		return array( 'data' => array( 'started' => true ) );
 	}

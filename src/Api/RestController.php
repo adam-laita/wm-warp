@@ -132,7 +132,7 @@ final class RestController {
 		try {
 			$result = str_starts_with( $route, 'db/' )
 				? DatabaseRoutes::handle( $route, $opened['data'], $opened['payload'], $auth['connection'] )
-				: FileRoutes::handle( $route, $opened['data'], $opened['payload'], $auth['connection']->name );
+				: FileRoutes::handle( $route, $opened['data'], $opened['payload'], $peer );
 		} catch ( \Throwable $error ) {
 			Log::error(
 				'remote',

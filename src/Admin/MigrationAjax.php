@@ -40,6 +40,8 @@ final class MigrationAjax {
 	 */
 	public function register(): void {
 		add_action( 'wp_ajax_' . self::ACTION, array( $this, 'handle' ) );
+		// A pull can log the user out (the users table was replaced); Confirm and Undo then use the key.
+		add_action( 'wp_ajax_nopriv_' . self::ACTION, array( $this, 'handle' ) );
 	}
 
 	/**
@@ -48,7 +50,11 @@ final class MigrationAjax {
 	 * @throws \RuntimeException When the command is unknown (sent back as an error).
 	 */
 	public function handle(): void {
-		if ( ! current_user_can( AdminPage::CAPABILITY ) || false === check_ajax_referer( self::ACTION, 'nonce', false ) ) {
+		$command = isset( $_POST['command'] ) ? sanitize_key( wp_unslash( $_POST['command'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked right below.
+		$key     = isset( $_POST['key'] ) ? sanitize_key( wp_unslash( $_POST['key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The key is checked instead of the nonce.
+		$trusted = current_user_can( AdminPage::CAPABILITY ) && false !== check_ajax_referer( self::ACTION, 'nonce', false );
+
+		if ( ! $trusted && ! ( in_array( $command, array( 'confirm', 'rollback' ), true ) && Runner::key_matches( $key ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'Your session has expired. Reload the page.', 'wm-warp' ) ), 403 );
 		}
 
@@ -57,9 +63,9 @@ final class MigrationAjax {
 		}
 		wp_raise_memory_limit( 'admin' );
 
-		$command = isset( $_POST['command'] ) ? sanitize_key( wp_unslash( $_POST['command'] ) ) : '';
-		$runner  = new Runner( $this->identity, $this->outgoing );
-		$login   = wp_get_current_user()->user_login;
+		$runner = new Runner( $this->identity, $this->outgoing );
+		$login  = wp_get_current_user()->user_login;
+		$issued = '';
 
 		try {
 			$state = match ( $command ) {
@@ -70,6 +76,10 @@ final class MigrationAjax {
 				'rollback' => $runner->rollback(),
 				default    => throw new \RuntimeException( __( 'Unknown command.', 'wm-warp' ) ),
 			};
+
+			if ( 'start' === $command ) {
+				$issued = $runner->issue_key( $login );
+			}
 		} catch ( \Throwable $error ) {
 			Log::error(
 				'migration',
@@ -88,9 +98,13 @@ final class MigrationAjax {
 
 		$progress = self::progress( $state );
 
-		// A pull replaced the users of this site: log the same user in again, with a new nonce.
+		if ( '' !== $issued ) {
+			$progress['key'] = $issued;
+		}
+
+		// A pull replaced the users of this site: log in again the user who started it, with a new nonce.
 		if ( Runner::PULL === $state['direction'] && in_array( $command, array( 'step', 'rollback' ), true ) && in_array( $state['status'], array( Runner::DONE, Runner::ROLLED_BACK ), true ) ) {
-			$progress['nonce']     = self::log_in_again( $login );
+			$progress['nonce']     = self::log_in_again( is_string( $state['user'] ?? null ) ? $state['user'] : $login );
 			$progress['logged_in'] = '' !== $progress['nonce'];
 		}
 
@@ -205,6 +219,23 @@ final class MigrationAjax {
 	}
 
 	/**
+	 * Final text when the target had confirmed or undone the migration before (push).
+	 *
+	 * @param array<string, mixed> $state Runner state.
+	 */
+	private static function note_text( array $state ): string {
+		if ( true !== ( $state['earlier'] ?? false ) ) {
+			return '';
+		}
+
+		return Runner::ROLLED_BACK === $state['status']
+			/* translators: %s: domain of the other site. */
+			? sprintf( __( 'The migration was already undone on %s; its previous data are back.', 'wm-warp' ), (string) $state['host'] )
+			/* translators: %s: domain of the other site. */
+			: sprintf( __( 'The migration was already confirmed on %s.', 'wm-warp' ), (string) $state['host'] );
+	}
+
+	/**
 	 * Logs the user in again after the users table was replaced.
 	 *
 	 * @param string $login Login of the user who started the migration.
@@ -252,6 +283,7 @@ final class MigrationAjax {
 			'phase'    => self::phase_text( $state, $current, count( $tables ) ),
 			'stats'    => self::stats_text( (int) $state['bytes'], max( 1, $end - (int) $state['started'] ) ),
 			'summary'  => self::summary_text( $state ),
+			'note'     => self::note_text( $state ),
 			'warnings' => null === $files || Runner::RUNNING === $status ? array() : array_values( array_map( 'strval', array_slice( (array) $files['warnings'], 0, 50 ) ) ),
 			'error'    => null === $error ? null : array(
 				'message' => (string) $error['message'],
