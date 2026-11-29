@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp\Admin;
 
+use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\ConnectionStore;
 use const WM\Warp\VERSION;
 
@@ -23,6 +24,15 @@ final class SitesView {
 	 * @param ConnectionStore $outgoing Sites this site connected to.
 	 */
 	public function __construct( private ConnectionStore $outgoing ) {}
+
+	/**
+	 * Warp version of the other site from the last handshake, or an empty string.
+	 *
+	 * @param Connection $connection Connection.
+	 */
+	public static function remote_version( Connection $connection ): string {
+		return isset( $connection->remote['version'] ) && is_string( $connection->remote['version'] ) ? $connection->remote['version'] : '';
+	}
 
 	/**
 	 * Renders the list of sites.
@@ -55,10 +65,10 @@ final class SitesView {
 				<a class="button button-primary" href="<?php echo esc_url( $connect_url ); ?>"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> <?php esc_html_e( 'Connect a new site', 'wm-warp' ); ?></a>
 			</header>
 
-			<ul class="wm-warp__sites">
+			<ul class="wm-warp__sites" data-wm-warp-status data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-action="<?php echo esc_attr( SiteStatus::ACTION ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( SiteStatus::ACTION ) ); ?>" data-version="<?php echo esc_attr( VERSION ); ?>" data-incompatible="<?php esc_attr_e( 'Incompatible version', 'wm-warp' ); ?>">
 			<?php foreach ( $connections as $connection ) : ?>
 				<?php
-				$remote_version = isset( $connection->remote['version'] ) && is_string( $connection->remote['version'] ) ? $connection->remote['version'] : '';
+				$remote_version = self::remote_version( $connection );
 				$migrate        = static fn( string $direction ): string => AdminPage::url(
 					array(
 						'view'       => 'migrate',
@@ -67,18 +77,16 @@ final class SitesView {
 					)
 				);
 				?>
-				<li class="wm-warp__site">
+				<li class="wm-warp__site" data-connection="<?php echo esc_attr( $connection->id ); ?>">
 					<span class="wm-warp__site-icon dashicons dashicons-admin-site-alt3" aria-hidden="true"></span>
 					<div class="wm-warp__site-main">
 						<a class="wm-warp__site-host" href="<?php echo esc_url( $connection->url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $connection->host() ); ?></a>
-						<?php if ( '' !== $remote_version && VERSION !== $remote_version ) : ?>
-							<span class="wm-warp__badge" title="<?php esc_attr_e( 'The other site has a different version of Warp.', 'wm-warp' ); ?>">
-								<?php
-								/* translators: %s: Warp version on the other site. */
-								echo esc_html( sprintf( __( 'Warp %s', 'wm-warp' ), $remote_version ) );
-								?>
-							</span>
-						<?php endif; ?>
+						<span class="wm-warp__badge" data-wm-warp-version title="<?php esc_attr_e( 'The other site has a different version of Warp.', 'wm-warp' ); ?>" data-title="<?php esc_attr_e( 'The other site has a different version of Warp.', 'wm-warp' ); ?>" data-label="<?php /* translators: %s: Warp version on the other site. */ echo esc_attr( __( 'Warp %s', 'wm-warp' ) ); ?>"<?php echo '' === $remote_version || VERSION === $remote_version ? ' hidden' : ''; ?>>
+							<?php
+							/* translators: %s: Warp version on the other site. */
+							echo esc_html( sprintf( __( 'Warp %s', 'wm-warp' ), $remote_version ) );
+							?>
+						</span>
 						<span class="wm-warp__site-name">
 							<?php
 							echo esc_html(

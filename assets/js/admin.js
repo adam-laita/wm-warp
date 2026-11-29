@@ -55,6 +55,57 @@
 		} );
 	} );
 
+	// List of sites: ask every site for its current Warp version, one after another, and update its badge.
+	// A site that cannot be reached keeps the badge from the last handshake.
+	document.querySelectorAll( '[data-wm-warp-status]' ).forEach( function ( list ) {
+		var sites = Array.prototype.slice.call( list.querySelectorAll( '[data-connection]' ) );
+
+		var update = function ( site, status ) {
+			var badge = site.querySelector( '[data-wm-warp-version]' );
+
+			if ( ! badge ) {
+				return;
+			}
+
+			if ( ! status.compatible ) {
+				badge.textContent = list.getAttribute( 'data-incompatible' );
+				badge.title = status.message;
+				badge.hidden = false;
+			} else if ( status.reachable && status.version ) {
+				badge.textContent = badge.getAttribute( 'data-label' ).replace( '%s', status.version );
+				badge.title = badge.getAttribute( 'data-title' );
+				badge.hidden = status.version === list.getAttribute( 'data-version' );
+			}
+		};
+
+		var next = function () {
+			var site = sites.shift();
+
+			if ( ! site ) {
+				return;
+			}
+
+			var body = new FormData();
+			body.append( 'action', list.getAttribute( 'data-action' ) );
+			body.append( 'nonce', list.getAttribute( 'data-nonce' ) );
+			body.append( 'connection', site.getAttribute( 'data-connection' ) );
+
+			fetch( list.getAttribute( 'data-ajax' ), { method: 'POST', body: body, credentials: 'same-origin' } )
+				.then( function ( response ) {
+					return response.json();
+				} )
+				.then( function ( result ) {
+					if ( result && result.success ) {
+						update( site, result.data );
+					}
+				} )
+				.catch( function () {} )
+				.then( next );
+		};
+
+		next();
+	} );
+
 	// IP address of the other server: hints about Cloudflare while the section is open.
 	document.querySelectorAll( '[data-wm-warp-probe]' ).forEach( function ( section ) {
 		var form = section.closest( 'form' );

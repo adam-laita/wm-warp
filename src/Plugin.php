@@ -14,6 +14,7 @@ use WM\Warp\Admin\AdminPage;
 use WM\Warp\Admin\ConnectProbe;
 use WM\Warp\Admin\Flash;
 use WM\Warp\Admin\MigrationAjax;
+use WM\Warp\Admin\SiteStatus;
 use WM\Warp\Api\RestController;
 use WM\Warp\Security\Vault;
 use WM\Warp\Sites\ConnectionStore;
@@ -70,6 +71,7 @@ final class Plugin {
 			( new Actions( $identity, $outgoing, $incoming, $flash ) )->register();
 			( new MigrationAjax( $identity, $outgoing ) )->register();
 			( new ConnectProbe() )->register();
+			( new SiteStatus( $identity, $outgoing ) )->register();
 		}
 
 		Maintenance::register();

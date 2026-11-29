@@ -74,6 +74,7 @@ return array (
     'Generate a new key? The current key stops working; connected sites keep working.' => 'Vygenerovat nový klíč? Současný klíč přestane platit, připojené weby budou fungovat dál.',
     'Hold Ctrl (Cmd on a Mac) to select more tables.' => 'Více tabulek vyberete s klávesou Ctrl (na Macu Cmd).',
     'IP address of the other server' => 'IP adresa druhého serveru',
+    'Incompatible version' => 'Nekompatibilní verze',
     'Key of the other site' => 'Klíč druhého webu',
     'Key of this site' => 'Klíč tohoto webu',
     'Last request' => 'Poslední požadavek',

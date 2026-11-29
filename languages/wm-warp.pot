@@ -672,6 +672,10 @@ msgid "Connected sites"
 msgstr ""
 
 #: src/Admin/SitesView.php
+msgid "Incompatible version"
+msgstr ""
+
+#: src/Admin/SitesView.php
 msgid "The other site has a different version of Warp."
 msgstr ""
 
