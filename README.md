@@ -25,6 +25,10 @@ Download `wm-warp.zip` from the [latest release](https://github.com/adam-laita/w
 
 WM Warp is made for the needs of WebManiak and is provided as is, without any warranty. Issues, questions and feature requests are not handled and pull requests are not accepted. If you need something different, you are welcome to fork the plugin.
 
+## Security
+
+Found a security vulnerability? Please report it privately by email to [adam@laita.cz](mailto:adam@laita.cz), not in a public issue.
+
 ## Credits
 
 Big thanks to **WP Migrate** (Delicious Brains / WP Engine) and **WP Synchro**. For years they were the tools of choice here – the author even helped extend WP Synchro with feedback – and WM Warp takes a lot of inspiration from both. In the end the needs grew different enough to start a plugin of its own. Thanks also to **DevKit Pro** (dPlugins), whose Sync module was another source of inspiration.

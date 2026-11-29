@@ -88,6 +88,7 @@ final class FileRun {
 			'job'      => 0,
 			'qi'       => 0,
 			'qoff'     => 0,
+			'current'  => 0,
 			'ci'       => 0,
 			'ki'       => 0,
 			'pi'       => 0,
@@ -596,6 +597,7 @@ final class FileRun {
 			$finished += true === ( $head['final'] ?? false ) ? 1 : 0;
 		}
 
+		$files['current']  = (int) ( $queue[ min( $qi, $length_queue - 1 ) ][0] ?? 0 );
 		$files['qi']       = $qi;
 		$files['qoff']     = $qoff;
 		$files['sent']     = (int) $files['sent'] + $bytes;

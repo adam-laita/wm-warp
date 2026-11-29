@@ -1103,6 +1103,71 @@
 	background: linear-gradient(90deg, rgb(var(--wm-warp-purple-dark)), rgb(var(--wm-warp-pink)));
 }
 
+.wm-warp__stages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.5rem;
+	margin: 0 0 1.25rem;
+	padding: 0;
+	list-style: none;
+}
+
+.wm-warp__stage {
+	display: flex;
+	gap: 0.45rem;
+	align-items: center;
+	margin: 0;
+	color: rgb(var(--wm-warp-grey));
+}
+
+.wm-warp__stage-mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 1.25rem;
+	height: 1.25rem;
+	border: 2px solid rgb(var(--wm-warp-line));
+	border-radius: 50%;
+}
+
+.wm-warp__stage--active,
+.wm-warp__stage--done {
+	color: rgb(var(--wm-warp-purple-dark));
+}
+
+.wm-warp__stage--active {
+	font-weight: 600;
+}
+
+.wm-warp__stage--active .wm-warp__stage-mark {
+	border-color: rgb(var(--wm-warp-purple-light));
+	border-top-color: rgb(var(--wm-warp-pink));
+	animation: wm-warp-spin 0.9s linear infinite;
+}
+
+.wm-warp__stage--done .wm-warp__stage-mark {
+	border: 0;
+	background: rgb(var(--wm-warp-success));
+	color: rgb(255, 255, 255);
+	font-size: 1rem;
+	line-height: 1.25rem;
+}
+
+@keyframes wm-warp-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wm-warp__stage--active .wm-warp__stage-mark {
+		border-color: rgb(var(--wm-warp-pink));
+		animation: none;
+	}
+}
+
 .wm-warp__progress-bottom {
 	display: flex;
 	flex-wrap: wrap;

@@ -230,11 +230,46 @@
 				} );
 		};
 
+		// Stages: each item shows its label, a mark and, for screen readers, its state.
+		var renderStages = function ( stages ) {
+			var list = part( 'stages' );
+
+			if ( ! list ) {
+				return;
+			}
+
+			list.textContent = '';
+			stages.forEach( function ( stage ) {
+				var item = document.createElement( 'li' );
+				item.className = 'wm-warp__stage wm-warp__stage--' + stage.status;
+
+				var mark = document.createElement( 'span' );
+				mark.className = 'wm-warp__stage-mark' + ( 'done' === stage.status ? ' dashicons dashicons-yes' : '' );
+				mark.setAttribute( 'aria-hidden', 'true' );
+				item.appendChild( mark );
+				item.appendChild( document.createTextNode( stage.label ) );
+
+				if ( 'pending' !== stage.status ) {
+					var state = document.createElement( 'span' );
+					state.className = 'screen-reader-text';
+					state.textContent = ' (' + list.getAttribute( 'data-' + stage.status ) + ')';
+					item.appendChild( state );
+				}
+
+				if ( 'active' === stage.status ) {
+					item.setAttribute( 'aria-current', 'step' );
+				}
+
+				list.appendChild( item );
+			} );
+		};
+
 		var render = function ( progress ) {
 			part( 'phase' ).textContent = progress.phase;
 			part( 'bar' ).value = progress.percent;
 			part( 'percent' ).textContent = progress.percent + ' %';
 			part( 'stats' ).textContent = progress.stats;
+			renderStages( progress.stages || [] );
 			document.title = progress.percent + ' % · ' + root.querySelector( 'h2' ).textContent.trim();
 		};
 

@@ -237,6 +237,7 @@ final class MigrationView {
 					<p class="wm-warp__phase" data-wm-warp-phase aria-live="polite"></p>
 				</div>
 				<progress max="100" value="0" data-wm-warp-bar></progress>
+				<ol class="wm-warp__stages" data-wm-warp-stages data-done="<?php esc_attr_e( 'done', 'wm-warp' ); ?>" data-active="<?php esc_attr_e( 'in progress', 'wm-warp' ); ?>" aria-label="<?php esc_attr_e( 'Stages of the migration', 'wm-warp' ); ?>"></ol>
 				<div class="wm-warp__progress-bottom">
 					<p class="wm-warp__stats" data-wm-warp-stats></p>
 					<button type="button" class="button" data-wm-warp-cancel><?php esc_html_e( 'Cancel the migration', 'wm-warp' ); ?></button>

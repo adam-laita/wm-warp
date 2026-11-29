@@ -34,3 +34,17 @@ if ( ! function_exists( 'wp_parse_url' ) ) {
 		return parse_url( $url, $component ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 	}
 }
+
+if ( ! function_exists( '__' ) ) {
+	/**
+	 * Stand-in for __(): returns the text untranslated.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Text domain.
+	 */
+	function __( $text, $domain = 'default' ): string { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid -- Stand-in for the WordPress function.
+		unset( $domain );
+
+		return $text;
+	}
+}

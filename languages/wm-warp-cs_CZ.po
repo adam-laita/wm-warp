@@ -153,6 +153,26 @@ msgstr "Migrace už byla na %s potvrzená."
 msgid "Table %s"
 msgstr "Tabulka %s"
 
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Media Uploads"
+msgstr "Média (uploads)"
+
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Themes"
+msgstr "Šablony"
+
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Plugins"
+msgstr "Pluginy"
+
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Database"
+msgstr "Databáze"
+
+#: src/Admin/MigrationAjax.php
+msgid "Finish"
+msgstr "Dokončení"
+
 #: src/Admin/MigrationAjax.php
 msgid "Preparing…"
 msgstr "Připravuji…"
@@ -314,10 +334,6 @@ msgstr "vzdálený web"
 msgid "Back to sites"
 msgstr "Zpět na weby"
 
-#: src/Admin/MigrationView.php
-msgid "Database"
-msgstr "Databáze"
-
 #. translators: 1: table prefix, 2: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables with the prefix %1$s (%2$d)"
@@ -405,6 +421,18 @@ msgid "Cancel"
 msgstr "Zrušit"
 
 #: src/Admin/MigrationView.php
+msgid "done"
+msgstr "hotovo"
+
+#: src/Admin/MigrationView.php
+msgid "in progress"
+msgstr "probíhá"
+
+#: src/Admin/MigrationView.php
+msgid "Stages of the migration"
+msgstr "Fáze migrace"
+
+#: src/Admin/MigrationView.php
 msgid "Cancel the migration"
 msgstr "Zrušit migraci"
 
@@ -454,10 +482,6 @@ msgid "WordPress and page builders (Elementor, Bricks…) do not need PHP in upl
 msgstr "WordPress ani page buildery (Elementor, Bricks…) v uploads PHP nepotřebují, ukládají tam jen obrázky, CSS a fonty. PHP soubory tu bývají buď ochranné prázdné soubory, které si pluginy vytvoří samy, nebo škodlivý kód z napadeného webu. Zapněte jen, pokud víte, že je váš web potřebuje."
 
 #: src/Admin/MigrationView.php
-msgid "Media Uploads"
-msgstr "Média (uploads)"
-
-#: src/Admin/MigrationView.php
 msgid "Synchronize: transfer new and changed files, delete nothing"
 msgstr "Synchronizovat: přenést nové a změněné soubory, nic nemazat"
 
@@ -486,10 +510,6 @@ msgid "Transfer PHP files in uploads"
 msgstr "Přenášet PHP soubory v uploads"
 
 #: src/Admin/MigrationView.php
-msgid "Themes"
-msgstr "Šablony"
-
-#: src/Admin/MigrationView.php
 msgid "Only the active theme (with its parent theme)"
 msgstr "Jen aktivní šablona (i s rodičovskou)"
 
@@ -504,10 +524,6 @@ msgstr "Jen vybrané šablony"
 #: src/Admin/MigrationView.php
 msgid "All themes except the selected ones"
 msgstr "Všechny šablony kromě vybraných"
-
-#: src/Admin/MigrationView.php
-msgid "Plugins"
-msgstr "Pluginy"
 
 #: src/Admin/MigrationView.php
 msgid "All plugins"

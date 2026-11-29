@@ -281,6 +281,7 @@ final class MigrationAjax {
 			'status'   => $status,
 			'percent'  => $percent,
 			'phase'    => self::phase_text( $state, $current, count( $tables ) ),
+			'stages'   => self::stages( $state ),
 			'stats'    => self::stats_text( (int) $state['bytes'], max( 1, $end - (int) $state['started'] ) ),
 			'summary'  => self::summary_text( $state ),
 			'note'     => self::note_text( $state ),
@@ -294,6 +295,75 @@ final class MigrationAjax {
 				'details' => (string) wp_json_encode( $error['details'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
 			),
 		);
+	}
+
+	/**
+	 * Stages of the migration in the order they run, each pending, active or done: the database,
+	 * then every chosen group of files, then the finish (replacing files and tables).
+	 *
+	 * File groups are compared together before any of them is transferred, so while comparing, every
+	 * group compared so far is active; during the transfer the groups go one after another.
+	 *
+	 * @param array<string, mixed> $state Runner state.
+	 * @return list<array{label: string, status: string}>
+	 */
+	public static function stages( array $state ): array {
+		$finished = in_array( (string) $state['status'], array( Runner::DONE, Runner::CONFIRMED, Runner::ROLLED_BACK ), true );
+		$order    = array(
+			'prepare' => 0,
+			'tables'  => 1,
+			'files'   => 2,
+			'swap'    => 3,
+			'finish'  => 3,
+		);
+		$at       = $finished ? 4 : ( $order[ (string) $state['phase'] ] ?? 4 );
+		$files    = is_array( $state['files'] ?? null ) ? $state['files'] : null;
+		$step     = null === $files ? '' : (string) $files['step'];
+		$labels   = array(
+			'uploads' => __( 'Media Uploads', 'wm-warp' ),
+			'themes'  => __( 'Themes', 'wm-warp' ),
+			'plugins' => __( 'Plugins', 'wm-warp' ),
+		);
+		$stages   = array();
+
+		if ( true === ( $state['database'] ?? false ) ) {
+			$stages[] = array(
+				'label'  => __( 'Database', 'wm-warp' ),
+				'status' => $at >= 2 ? 'done' : 'active',
+			);
+		}
+
+		foreach ( null === $files ? array() : array_values( (array) $files['jobs'] ) as $index => $job ) {
+			if ( $at < 2 ) {
+				$status = 'pending';
+			} elseif ( $at > 2 || in_array( $step, array( 'copy', 'plan', 'swap', 'swapped' ), true ) ) {
+				$status = 'done';
+			} elseif ( 'transfer' === $step ) {
+				$current = (int) ( $files['current'] ?? 0 );
+				$status  = $index < $current ? 'done' : ( $index === $current ? 'active' : 'pending' );
+			} elseif ( 'scan' === $step ) {
+				$status = $index <= (int) $files['job'] ? 'active' : 'pending';
+			} else {
+				$status = 'active';
+			}
+
+			$group    = is_array( $job ) ? (string) $job['group'] : '';
+			$stages[] = array(
+				'label'  => $labels[ $group ] ?? $group,
+				'status' => $status,
+			);
+		}
+
+		if ( 0 === $at && array() !== $stages ) {
+			$stages[0]['status'] = 'active';
+		}
+
+		$stages[] = array(
+			'label'  => __( 'Finish', 'wm-warp' ),
+			'status' => $finished ? 'done' : ( 3 === $at ? 'active' : 'pending' ),
+		);
+
+		return $stages;
 	}
 
 	/**

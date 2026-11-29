@@ -151,6 +151,26 @@ msgstr ""
 msgid "Table %s"
 msgstr ""
 
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Media Uploads"
+msgstr ""
+
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Themes"
+msgstr ""
+
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Plugins"
+msgstr ""
+
+#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Database"
+msgstr ""
+
+#: src/Admin/MigrationAjax.php
+msgid "Finish"
+msgstr ""
+
 #: src/Admin/MigrationAjax.php
 msgid "Preparing…"
 msgstr ""
@@ -307,10 +327,6 @@ msgstr ""
 msgid "Back to sites"
 msgstr ""
 
-#: src/Admin/MigrationView.php
-msgid "Database"
-msgstr ""
-
 #. translators: 1: table prefix, 2: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables with the prefix %1$s (%2$d)"
@@ -398,6 +414,18 @@ msgid "Cancel"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "done"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "in progress"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Stages of the migration"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Cancel the migration"
 msgstr ""
 
@@ -447,10 +475,6 @@ msgid "WordPress and page builders (Elementor, Bricks…) do not need PHP in upl
 msgstr ""
 
 #: src/Admin/MigrationView.php
-msgid "Media Uploads"
-msgstr ""
-
-#: src/Admin/MigrationView.php
 msgid "Synchronize: transfer new and changed files, delete nothing"
 msgstr ""
 
@@ -479,10 +503,6 @@ msgid "Transfer PHP files in uploads"
 msgstr ""
 
 #: src/Admin/MigrationView.php
-msgid "Themes"
-msgstr ""
-
-#: src/Admin/MigrationView.php
 msgid "Only the active theme (with its parent theme)"
 msgstr ""
 
@@ -496,10 +516,6 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "All themes except the selected ones"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "Plugins"
 msgstr ""
 
 #: src/Admin/MigrationView.php
