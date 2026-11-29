@@ -102,8 +102,8 @@ final class MigrationAjax {
 			$progress['key'] = $issued;
 		}
 
-		// A pull replaced the users of this site: log in again the user who started it, with a new nonce.
-		if ( Runner::PULL === $state['direction'] && in_array( $command, array( 'step', 'rollback' ), true ) && in_array( $state['status'], array( Runner::DONE, Runner::ROLLED_BACK ), true ) ) {
+		// A pull or import replaced the users of this site: log in again the user who started it, with a new nonce.
+		if ( Runner::here( $state ) && in_array( $command, array( 'step', 'rollback' ), true ) && in_array( $state['status'], array( Runner::DONE, Runner::ROLLED_BACK ), true ) ) {
 			$progress['nonce']     = self::log_in_again( is_string( $state['user'] ?? null ) ? $state['user'] : $login );
 			$progress['logged_in'] = '' !== $progress['nonce'];
 		}
@@ -121,6 +121,8 @@ final class MigrationAjax {
 	private function start( Runner $runner ): array {
 		// Nonce checked in handle().
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$kind       = isset( $_POST['kind'] ) ? sanitize_key( wp_unslash( $_POST['kind'] ) ) : '';
+		$package    = isset( $_POST['package'] ) ? sanitize_key( wp_unslash( $_POST['package'] ) ) : '';
 		$connection = $this->outgoing->get( isset( $_POST['connection'] ) ? sanitize_key( wp_unslash( $_POST['connection'] ) ) : '' );
 		$direction  = isset( $_POST['direction'] ) && Runner::PUSH === $_POST['direction'] ? Runner::PUSH : Runner::PULL;
 		$database   = ! empty( $_POST['database'] );
@@ -133,7 +135,7 @@ final class MigrationAjax {
 		$regexes    = isset( $_POST['regex'] ) && is_array( $_POST['regex'] ) ? array_map( 'absint', wp_unslash( $_POST['regex'] ) ) : array();
 		// phpcs:enable
 
-		if ( null === $connection ) {
+		if ( null === $connection && ! in_array( $kind, array( Runner::EXPORT, Runner::IMPORT ), true ) ) {
 			throw new \RuntimeException( __( 'The site is no longer connected.', 'wm-warp' ) );
 		}
 
@@ -161,6 +163,18 @@ final class MigrationAjax {
 			}
 
 			$custom[] = new ReplaceRule( $find, $replace, $regex, in_array( $index, $cases, true ) );
+		}
+
+		if ( Runner::EXPORT === $kind ) {
+			return $runner->start_export( $database, $mode, $selected, $custom, self::files() );
+		}
+
+		if ( Runner::IMPORT === $kind ) {
+			return $runner->start_import( $package, $database, $mode, $selected, $protocol, $custom, self::files() );
+		}
+
+		if ( null === $connection ) {
+			throw new \RuntimeException( __( 'The site is no longer connected.', 'wm-warp' ) );
 		}
 
 		return $runner->start( $connection, $direction, $database, $mode, $selected, $protocol, $custom, self::files() );
@@ -277,8 +291,12 @@ final class MigrationAjax {
 		$end     = (int) $state['finished'] > 0 ? (int) $state['finished'] : time();
 		$error   = is_array( $state['error'] ?? null ) ? $state['error'] : null;
 
+		$package = Runner::EXPORT === ( $state['direction'] ?? '' ) && Runner::RUNNING !== $status ? (string) ( $state['package'] ?? '' ) : '';
+
 		return array(
 			'status'   => $status,
+			'package'  => $package,
+			'download' => '' === $package ? '' : PackageActions::download_url( $package ),
 			'percent'  => $percent,
 			'phase'    => self::phase_text( $state, $current, count( $tables ) ),
 			'stages'   => self::stages( $state ),
@@ -378,7 +396,7 @@ final class MigrationAjax {
 			'prepare' => __( 'Preparing…', 'wm-warp' ),
 			/* translators: 1: table name, 2: number of the table, 3: number of tables. */
 			'tables'  => sprintf( __( 'Transferring %1$s (%2$d of %3$d)', 'wm-warp' ), $current, min( $count, (int) $state['index'] + 1 ), $count ),
-			'files'   => self::files_text( is_array( $state['files'] ?? null ) ? $state['files'] : array() ),
+			'files'   => self::files_text( is_array( $state['files'] ?? null ) ? $state['files'] : array(), Runner::EXPORT === ( $state['direction'] ?? '' ) ),
 			'swap'    => __( 'Replacing the files…', 'wm-warp' ),
 			'finish'  => false === ( $state['database'] ?? true ) ? __( 'Finishing…', 'wm-warp' ) : __( 'Checking the data and replacing the tables…', 'wm-warp' ),
 			default   => '',
@@ -388,12 +406,16 @@ final class MigrationAjax {
 	/**
 	 * What is happening with the files now.
 	 *
-	 * @param array<string, mixed> $files File state.
+	 * @param array<string, mixed> $files  File state.
+	 * @param bool                 $export Whether this is an export (nothing to compare).
 	 */
-	private static function files_text( array $files ): string {
+	private static function files_text( array $files, bool $export = false ): string {
 		return match ( (string) ( $files['step'] ?? '' ) ) {
-			/* translators: %s: number of files. */
-			'scan'     => sprintf( __( 'Comparing files on both sites (%s found)…', 'wm-warp' ), self::number( (int) $files['scanned'] ) ),
+			'scan'     => $export
+				/* translators: %s: number of files. */
+				? sprintf( __( 'Listing files (%s found)…', 'wm-warp' ), self::number( (int) $files['scanned'] ) )
+				/* translators: %s: number of files. */
+				: sprintf( __( 'Comparing files on both sites (%s found)…', 'wm-warp' ), self::number( (int) $files['scanned'] ) ),
 			/* translators: 1: number of checked files, 2: number of files to check. */
 			'compare', 'hash' => sprintf( __( 'Comparing contents of files (%1$s of %2$s)…', 'wm-warp' ), self::number( (int) $files['ci'] ), self::number( (int) $files['checks'] ) ),
 			/* translators: 1: number of transferred files, 2: number of files to transfer. */
@@ -427,8 +449,12 @@ final class MigrationAjax {
 		}
 
 		$seconds = max( 1, (int) $state['finished'] - (int) $state['started'] );
-		/* translators: 1: data size, 2: duration. */
-		$text = sprintf( __( 'Transferred %1$s in %2$s.', 'wm-warp' ), self::size( (int) $state['bytes'] ), self::duration( $seconds ) );
+		$export  = Runner::EXPORT === ( $state['direction'] ?? '' );
+		$text    = $export
+			/* translators: 1: size of the package, 2: duration. */
+			? sprintf( __( 'Package of %1$s created in %2$s.', 'wm-warp' ), self::size( (int) ( $state['package_size'] ?? 0 ) ), self::duration( $seconds ) )
+			/* translators: 1: data size, 2: duration. */
+			: sprintf( __( 'Transferred %1$s in %2$s.', 'wm-warp' ), self::size( (int) $state['bytes'] ), self::duration( $seconds ) );
 
 		if ( null !== $summary ) {
 			$tables = (int) ( $summary['tables'] ?? 0 );
@@ -443,7 +469,10 @@ final class MigrationAjax {
 			$text .= ' ' . sprintf( __( 'Database: %s.', 'wm-warp' ), implode( ', ', $parts ) );
 		}
 
-		if ( null !== $files ) {
+		if ( null !== $files && $export ) {
+			/* translators: %s: number of files. */
+			$text .= ' ' . sprintf( _n( 'Files: %s file.', 'Files: %s files.', (int) $files['files'], 'wm-warp' ), self::number( (int) $files['files'] ) );
+		} elseif ( null !== $files ) {
 			$changed = (int) $files['files'];
 			$deleted = (int) $files['deleted'];
 			$items   = (int) $files['items'];

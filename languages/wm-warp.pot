@@ -26,7 +26,7 @@ msgstr ""
 msgid "Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site."
 msgstr ""
 
-#: src/Admin/Actions.php src/Admin/MigrationAjax.php
+#: src/Admin/Actions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Unknown command."
 msgstr ""
 
@@ -62,7 +62,7 @@ msgstr ""
 msgid "The site %s can no longer connect to this site."
 msgstr ""
 
-#: src/Admin/Actions.php src/Admin/AdminPage.php
+#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/PackageActions.php
 msgid "You do not have permission to access this page."
 msgstr ""
 
@@ -72,6 +72,10 @@ msgstr ""
 
 #: src/Admin/AdminPage.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Sites"
+msgstr ""
+
+#: src/Admin/AdminPage.php src/Admin/MigrationView.php
+msgid "Export / Import"
 msgstr ""
 
 #: src/Admin/AdminPage.php
@@ -90,6 +94,11 @@ msgstr ""
 
 #: src/Admin/AdminPage.php
 msgid "Warp sections"
+msgstr ""
+
+#. translators: 1: domain of the exported site, 2: date and time.
+#: src/Admin/AdminPage.php
+msgid "The import of the package from %1$s (%2$s) waits for confirmation. The previous data of this site are kept aside until then."
 msgstr ""
 
 #. translators: 1: domain of the other site, 2: date and time.
@@ -115,7 +124,7 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Your session has expired. Reload the page."
 msgstr ""
 
@@ -194,6 +203,11 @@ msgstr ""
 
 #. translators: %s: number of files.
 #: src/Admin/MigrationAjax.php
+msgid "Listing files (%s found)…"
+msgstr ""
+
+#. translators: %s: number of files.
+#: src/Admin/MigrationAjax.php
 msgid "Comparing files on both sites (%s found)…"
 msgstr ""
 
@@ -214,6 +228,11 @@ msgstr ""
 #. translators: 1: data size, 2: duration, 3: speed per second.
 #: src/Admin/MigrationAjax.php
 msgid "%1$s in %2$s (%3$s/s)"
+msgstr ""
+
+#. translators: 1: size of the package, 2: duration.
+#: src/Admin/MigrationAjax.php
+msgid "Package of %1$s created in %2$s."
 msgstr ""
 
 #. translators: 1: data size, 2: duration.
@@ -239,6 +258,13 @@ msgstr[1] ""
 #: src/Admin/MigrationAjax.php
 msgid "Database: %s."
 msgstr ""
+
+#. translators: %s: number of files.
+#: src/Admin/MigrationAjax.php
+msgid "Files: %s file."
+msgid_plural "Files: %s files."
+msgstr[0] ""
+msgstr[1] ""
 
 #. translators: %s: number of files.
 #: src/Admin/MigrationAjax.php
@@ -281,18 +307,62 @@ msgstr ""
 msgid "%1$d min %2$d s"
 msgstr ""
 
-#: src/Admin/MigrationView.php
-msgid "The migration is still running. Leaving the page stops it."
-msgstr ""
-
 #. translators: %s: domain of the other site.
 #: src/Admin/MigrationView.php
 msgid "Pull from %s"
 msgstr ""
 
-#. translators: %s: domain of the other site.
 #: src/Admin/MigrationView.php
 msgid "Push to %s"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "remote site"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "this site"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Export this site to a package"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "ZIP package"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "to download"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Back"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Import a package into this site"
+msgstr ""
+
+#. translators: %s: date and time of the export.
+#: src/Admin/MigrationView.php
+msgid "package from %s"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Create the package"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Import into this site"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The export is still running. Leaving the page stops it."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The migration is still running. Leaving the page stops it."
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -312,15 +382,11 @@ msgid "Source"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "Target"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Target, will be replaced"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "this site"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "remote site"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -330,6 +396,11 @@ msgstr ""
 #. translators: 1: table prefix, 2: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables with the prefix %1$s (%2$d)"
+msgstr ""
+
+#. translators: %d: number of tables.
+#: src/Admin/MigrationView.php
+msgid "All tables in the package (%d)"
 msgstr ""
 
 #. translators: %d: number of tables.
@@ -354,6 +425,10 @@ msgid "Find & replace"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "The address and path of this site are stored in the package and replaced during the import. Add rows only for other changes."
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Addresses and paths of the source are replaced with those of the target, also inside serialized data and JSON. Binary data are never changed."
 msgstr ""
 
@@ -371,10 +446,6 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "Both sites have the same address and path; nothing needs to be replaced."
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "automatic"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -426,32 +497,27 @@ msgid "Stages of the migration"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "Cancel the export"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Cancel the migration"
 msgstr ""
 
 #: src/Admin/MigrationView.php
-msgid "Done, check the site"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "The previous tables and files of this site are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
-msgstr ""
-
-#. translators: %s: domain of the other site.
-#: src/Admin/MigrationView.php
-msgid "The previous tables and files of %s are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "Open the site"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "Undo the migration and restore the previous tables and files?"
+msgid "The export was cancelled; no package was created."
 msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "The migration was cancelled; the target was not changed."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The package was deleted from the server."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Back to Export / Import"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -463,6 +529,18 @@ msgid "Log in"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "Open the site"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The export failed. No package was created."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The import failed. This site was not changed."
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "The migration failed. The target was not changed."
 msgstr ""
 
@@ -471,7 +549,60 @@ msgid "Technical details"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "automatic"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Done, check the site"
+msgstr ""
+
+#. translators: %s: domain of the other site.
+#: src/Admin/MigrationView.php
+msgid "The previous tables and files of %s are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The previous tables and files of this site are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Confirm also deletes the uploaded package from the server."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Undo the migration and restore the previous tables and files?"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The package is ready"
+msgstr ""
+
+#: src/Admin/MigrationView.php src/Admin/TransferView.php
+msgid "Download"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Wait until the download finishes. Then you can delete the package from the server, so it does not take up space."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Delete the package from the server? Make sure the download has finished."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Delete from the server"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The package stays in Export / Import → Packages on the server and is deleted automatically after 7 days."
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "WordPress and page builders (Elementor, Bricks…) do not need PHP in uploads; they store only images, CSS and fonts there. PHP files in uploads are either empty protection files that plugins create by themselves, or malicious code of a hacked site. Turn this on only if you know your site needs them."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "All media files"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -538,6 +669,11 @@ msgstr ""
 msgid "The source has nothing to transfer here."
 msgstr ""
 
+#. translators: %s: version.
+#: src/Admin/MigrationView.php
+msgid "version %s"
+msgstr ""
+
 #: src/Admin/MigrationView.php
 msgid "link, never transferred"
 msgstr ""
@@ -594,6 +730,39 @@ msgstr ""
 msgid "downgrade %1$s → %2$s"
 msgstr ""
 
+#: src/Admin/PackageActions.php
+msgid "A part of the upload did not arrive. Try it again."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "The file is empty."
+msgstr ""
+
+#. translators: 1: size of the package, 2: free space.
+#: src/Admin/PackageActions.php
+msgid "There is not enough free disk space on this server: the package has %1$s and its import needs about as much again, only %2$s is free."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "A part of the upload is missing. Start the upload again."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "The upload is larger than announced. Start it again."
+msgstr ""
+
+#: src/Admin/PackageActions.php src/Package/Packages.php
+msgid "The folder wp-content/wm-warp is not writable."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "The part could not be saved; the disk may be full."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "The package is being used by a running export or import."
+msgstr ""
+
 #: src/Admin/SettingsView.php
 msgid "Key of this site"
 msgstr ""
@@ -638,7 +807,7 @@ msgstr ""
 msgid "Last request"
 msgstr ""
 
-#: src/Admin/SettingsView.php
+#: src/Admin/SettingsView.php src/Admin/TransferView.php
 msgid "Actions"
 msgstr ""
 
@@ -767,6 +936,111 @@ msgstr ""
 
 #: src/Admin/SitesView.php
 msgid "Connect"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Manual transfer with a package, when the connection between the sites does not work: export this site into a ZIP package and import it on the other site."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Export"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "The database and chosen files of this site in one ZIP package to download. WordPress core files are not included."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Export this site"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "The package is still uploading. Leaving the page stops it."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Import"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Upload a ZIP package exported by Warp. Before anything changes, you choose what to import and check the find & replace."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Choose a ZIP package"
+msgstr ""
+
+#. translators: 1: file name, 2: percentage uploaded.
+#: src/Admin/TransferView.php
+msgid "Uploading %1$s: %2$s"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Checking the package…"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "A very large package can be uploaded by FTP instead: put it into wp-content/wm-warp/packages and reload this page."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Packages on the server"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "There are no packages on this server."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Package"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Contents"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Size"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Unknown file"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Delete the package from the server?"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Delete"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Packages are deleted automatically 7 days after they were created or uploaded."
+msgstr ""
+
+#. translators: %d: number of tables.
+#: src/Admin/TransferView.php
+msgid "database (%d table)"
+msgid_plural "database (%d tables)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/TransferView.php
+msgid "media"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "themes"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "plugins"
+msgstr ""
+
+#. translators: 1: name of a file group, 2: number of files.
+#: src/Admin/TransferView.php
+msgid "%1$s (%2$s files)"
 msgstr ""
 
 #: src/Api/Client.php
@@ -914,11 +1188,19 @@ msgid "Skipped, it changed on the source during the migration: %s"
 msgstr ""
 
 #: src/Migration/Runner.php
-msgid "Another migration is running on this site. Wait until it ends or cancel it."
+msgid "Choose what to migrate: the database, media, themes or plugins."
 msgstr ""
 
 #: src/Migration/Runner.php
-msgid "Choose what to migrate: the database, media, themes or plugins."
+msgid "Choose what to export: the database, media, themes or plugins."
+msgstr ""
+
+#: src/Migration/Runner.php
+msgid "Choose what to import: the database, media, themes or plugins."
+msgstr ""
+
+#: src/Migration/Runner.php
+msgid "Another migration is running on this site. Wait until it ends or cancel it."
 msgstr ""
 
 #: src/Migration/Runner.php
@@ -935,6 +1217,10 @@ msgid "The site of this migration is no longer connected."
 msgstr ""
 
 #: src/Migration/Runner.php
+msgid "the server (package)"
+msgstr ""
+
+#: src/Migration/Runner.php
 msgid "No plugin is chosen. Choose plugins or uncheck Plugins."
 msgstr ""
 
@@ -944,6 +1230,35 @@ msgstr ""
 
 #: src/Migration/Runner.php
 msgid "There is no migration on this site."
+msgstr ""
+
+#: src/Package/PackageReader.php
+msgid "The package is incomplete: the list of its files is missing."
+msgstr ""
+
+#. translators: %s: table name.
+#: src/Package/PackageReader.php
+msgid "The package is damaged: rows of the table %s do not match."
+msgstr ""
+
+#: src/Package/Packages.php
+msgid "The package is no longer on the server."
+msgstr ""
+
+#: src/Package/Packages.php
+msgid "The file is not a ZIP package, or it is incomplete."
+msgstr ""
+
+#: src/Package/Packages.php
+msgid "The ZIP file is not a Warp export package (warp-manifest.json is missing)."
+msgstr ""
+
+#: src/Package/Packages.php
+msgid "The ZIP file is not a Warp export package."
+msgstr ""
+
+#: src/Package/Packages.php
+msgid "The package was created by a newer version of Warp. Update Warp on this site first."
 msgstr ""
 
 #: src/Sites/Connector.php

@@ -26,6 +26,9 @@ use WM\Warp\Database\TableInfo;
 use WM\Warp\Files\Groups;
 use WM\Warp\Files\Items;
 use WM\Warp\Files\Stager;
+use WM\Warp\Package\PackageReader;
+use WM\Warp\Package\Packages;
+use WM\Warp\Package\PackageWriter;
 use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\Connector;
@@ -35,7 +38,9 @@ use WM\Warp\Support\LogEntry;
 use WM\Warp\Support\Storage;
 
 /**
- * Drives a pull or push of the database and files on the site where it was started.
+ * Drives a pull or push of the database and files on the site where it was started, and an export
+ * or import of a package: the package then takes the place of the other site (PackageWriter as the
+ * target of an export, PackageReader as the source of an import), so all four share one code path.
  *
  * The browser calls step() repeatedly; every step works for a few seconds and saves the state to a file
  * (it survives replacing the database). Rows are read in chunks whose size adapts to how long a chunk
@@ -46,8 +51,10 @@ use WM\Warp\Support\Storage;
  */
 final class Runner {
 
-	public const PULL = 'pull';
-	public const PUSH = 'push';
+	public const PULL   = 'pull';
+	public const PUSH   = 'push';
+	public const EXPORT = 'export';
+	public const IMPORT = 'import';
 
 	public const RUNNING     = 'running';
 	public const DONE        = 'done';
@@ -160,11 +167,7 @@ final class Runner {
 	 * @throws \RuntimeException When another migration is running or nothing is chosen.
 	 */
 	public function start( Connection $connection, string $direction, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files = array() ): array {
-		$previous = self::current();
-
-		if ( null !== $previous && self::RUNNING === $previous['status'] && time() - (int) $previous['updated'] < 120 ) {
-			throw new \RuntimeException( __( 'Another migration is running on this site. Wait until it ends or cancel it.', 'wm-warp' ) );
-		}
+		self::refuse_parallel();
 
 		( new Connector( $this->identity, $this->outgoing ) )->handshake( $connection );
 		$this->outgoing->save( $connection );
@@ -181,41 +184,198 @@ final class Runner {
 			$custom
 		);
 
-		$jobs = $this->jobs( $connection, $direction, $files );
+		$items = self::PULL === $direction
+			? fn(): array => ( new Client( $this->identity->site_id() ) )->send( Endpoint::of( $connection ), 'files/items', array(), $connection->secret, $connection->id, $connection->site_id )
+			: static fn(): array => self::local_items();
+		$jobs  = self::jobs( $items, $files );
 
 		if ( ! $database && array() === $jobs ) {
 			throw new \RuntimeException( __( 'Choose what to migrate: the database, media, themes or plugins.', 'wm-warp' ) );
 		}
 
-		$state = array(
-			'id'            => bin2hex( random_bytes( 16 ) ),
-			'direction'     => self::PULL === $direction ? self::PULL : self::PUSH,
-			'database'      => $database,
-			'files'         => array() === $jobs ? null : FileRun::initial( $jobs ),
-			'target_os'     => self::text( $target, 'os' ),
-			'connection'    => $connection->id,
-			'site'          => $connection->name,
-			'host'          => $connection->host(),
-			'status'        => self::RUNNING,
-			'phase'         => 'prepare',
-			'mode'          => $mode,
-			'selected'      => $selected,
-			'rules'         => array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $rules ),
-			'source_prefix' => self::text( $source, 'prefix' ),
-			'target_prefix' => self::text( $target, 'prefix' ),
-			'tables'        => array(),
-			'index'         => 0,
-			'budget'        => self::START_BUDGET,
-			'max_budget'    => self::max_budget( $direction, $remote ),
-			'retries'       => 0,
-			'bytes'         => 0,
-			'rows'          => 0,
-			'requests'      => 0,
-			'started'       => time(),
-			'updated'       => time(),
-			'finished'      => 0,
-			'error'         => null,
-			'summary'       => null,
+		return $this->begin(
+			array(
+				'id'            => bin2hex( random_bytes( 16 ) ),
+				'direction'     => self::PULL === $direction ? self::PULL : self::PUSH,
+				'database'      => $database,
+				'files'         => array() === $jobs ? null : FileRun::initial( $jobs ),
+				'target_os'     => self::text( $target, 'os' ),
+				'connection'    => $connection->id,
+				'site'          => $connection->name,
+				'host'          => $connection->host(),
+				'mode'          => $mode,
+				'selected'      => $selected,
+				'rules'         => array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $rules ),
+				'source_prefix' => self::text( $source, 'prefix' ),
+				'target_prefix' => self::text( $target, 'prefix' ),
+				'max_budget'    => self::max_budget( $direction, $remote ),
+			)
+		);
+	}
+
+	/**
+	 * Starts an export of this site into a package.
+	 *
+	 * @param bool          $database Whether to export the database.
+	 * @param string        $mode     Table selection (Schema::MODE_*).
+	 * @param string[]      $selected Chosen tables.
+	 * @phpstan-param list<string> $selected
+	 * @param ReplaceRule[] $custom   Custom find & replace rules (the address and path are replaced at import).
+	 * @phpstan-param list<ReplaceRule> $custom
+	 * @param array         $files    File groups from the form.
+	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @return array<string, mixed> State.
+	 * @throws \RuntimeException When another migration is running or nothing is chosen.
+	 */
+	public function start_export( bool $database, string $mode, array $selected, array $custom, array $files ): array {
+		self::refuse_parallel();
+
+		$local = Environment::describe( $this->identity->site_id() );
+		$jobs  = self::jobs( static fn(): array => self::local_items(), $files );
+
+		if ( ! $database && array() === $jobs ) {
+			throw new \RuntimeException( __( 'Choose what to export: the database, media, themes or plugins.', 'wm-warp' ) );
+		}
+
+		$id      = bin2hex( random_bytes( 16 ) );
+		$rules   = array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $custom );
+		$package = PackageWriter::start(
+			$id,
+			$local,
+			array(
+				'database' => $database,
+				'mode'     => $mode,
+				'selected' => $selected,
+				'rules'    => $rules,
+				'files'    => $files,
+			)
+		);
+
+		return $this->begin(
+			array(
+				'id'            => $id,
+				'direction'     => self::EXPORT,
+				'database'      => $database,
+				'files'         => array() === $jobs ? null : FileRun::initial( $jobs ),
+				'target_os'     => 'Linux',
+				'connection'    => '',
+				'site'          => self::text( $local, 'name' ),
+				'host'          => self::host( self::text( $local, 'home' ) ),
+				'package'       => $package,
+				'mode'          => $mode,
+				'selected'      => $selected,
+				'rules'         => $rules,
+				'source_prefix' => self::text( $local, 'prefix' ),
+				'target_prefix' => self::text( $local, 'prefix' ),
+				'max_budget'    => self::max_budget( self::EXPORT, $local ),
+			)
+		);
+	}
+
+	/**
+	 * Starts an import of an uploaded package into this site.
+	 *
+	 * @param string        $package  Package ID.
+	 * @param bool          $database Whether to import the database.
+	 * @param string        $mode     Table selection (Schema::MODE_*).
+	 * @param string[]      $selected Chosen tables (names in the package).
+	 * @phpstan-param list<string> $selected
+	 * @param bool          $protocol Whether to apply the protocol rule.
+	 * @param ReplaceRule[] $custom   Custom find & replace rules.
+	 * @phpstan-param list<ReplaceRule> $custom
+	 * @param array         $files    File groups from the form.
+	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @return array<string, mixed> State.
+	 * @throws \RuntimeException When another migration is running, nothing is chosen or the package is not usable.
+	 */
+	public function start_import( string $package, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files ): array {
+		self::refuse_parallel();
+
+		$id       = bin2hex( random_bytes( 16 ) );
+		$manifest = PackageReader::open( $id, $package );
+		$source   = is_array( $manifest['source'] ?? null ) ? $manifest['source'] : array();
+		$local    = Environment::describe( $this->identity->site_id() );
+		$jobs     = self::jobs( static fn(): array => PackageReader::items( $manifest ), $files );
+		$database = $database && array() !== PackageReader::tables( $manifest );
+
+		if ( ! $database && array() === $jobs ) {
+			throw new \RuntimeException( __( 'Choose what to import: the database, media, themes or plugins.', 'wm-warp' ) );
+		}
+
+		$rules = array_merge(
+			Rules::domain( self::text( $source, 'home' ), self::text( $local, 'home' ) ),
+			Rules::path( self::text( $source, 'path' ), self::text( $local, 'path' ) ),
+			$protocol ? Rules::protocol( self::text( $local, 'home' ) ) : array(),
+			$custom
+		);
+
+		return $this->begin(
+			array(
+				'id'            => $id,
+				'direction'     => self::IMPORT,
+				'database'      => $database,
+				'files'         => array() === $jobs ? null : FileRun::initial( $jobs ),
+				'target_os'     => PHP_OS_FAMILY,
+				'connection'    => '',
+				'site'          => self::text( $source, 'name' ),
+				'host'          => self::host( self::text( $source, 'home' ) ),
+				'package'       => $package,
+				'mode'          => $mode,
+				'selected'      => $selected,
+				'rules'         => array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $rules ),
+				'source_prefix' => self::text( $source, 'prefix' ),
+				'target_prefix' => self::text( $local, 'prefix' ),
+				'max_budget'    => self::max_budget( self::IMPORT, $local ),
+			)
+		);
+	}
+
+	/**
+	 * Whether this site receives the data of the run (pull, import).
+	 *
+	 * @param array<string, mixed> $state State.
+	 */
+	public static function here( array $state ): bool {
+		return in_array( $state['direction'] ?? '', array( self::PULL, self::IMPORT ), true );
+	}
+
+	/**
+	 * Refuses to start while another migration runs.
+	 *
+	 * @throws \RuntimeException When a migration is running.
+	 */
+	private static function refuse_parallel(): void {
+		$previous = self::current();
+
+		if ( null !== $previous && self::RUNNING === $previous['status'] && time() - (int) $previous['updated'] < 120 ) {
+			throw new \RuntimeException( __( 'Another migration is running on this site. Wait until it ends or cancel it.', 'wm-warp' ) );
+		}
+	}
+
+	/**
+	 * Saves the state of a new run.
+	 *
+	 * @param array<string, mixed> $values Values of the run.
+	 * @return array<string, mixed> State.
+	 */
+	private function begin( array $values ): array {
+		$previous = self::current();
+		$state    = $values + array(
+			'package'  => '',
+			'status'   => self::RUNNING,
+			'phase'    => 'prepare',
+			'tables'   => array(),
+			'index'    => 0,
+			'budget'   => self::START_BUDGET,
+			'retries'  => 0,
+			'bytes'    => 0,
+			'rows'     => 0,
+			'requests' => 0,
+			'started'  => time(),
+			'updated'  => time(),
+			'finished' => 0,
+			'error'    => null,
+			'summary'  => null,
 		);
 
 		if ( null !== $previous && self::DONE === $previous['status'] ) {
@@ -227,6 +387,29 @@ final class Runner {
 		$this->save( $state );
 
 		return $state;
+	}
+
+	/**
+	 * Plugins and themes of this site.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function local_items(): array {
+		return array(
+			Groups::PLUGINS => Items::plugins(),
+			Groups::THEMES  => Items::themes(),
+		);
+	}
+
+	/**
+	 * Host of an address.
+	 *
+	 * @param string $url Address.
+	 */
+	private static function host( string $url ): string {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+
+		return is_string( $host ) ? $host : $url;
 	}
 
 	/**
@@ -358,10 +541,17 @@ final class Runner {
 		$outcome = 'rollback' === $command ? Target::ROLLED_BACK : Target::CONFIRMED;
 		$earlier = false;
 
-		if ( self::PULL === $state['direction'] ) {
+		if ( self::here( $state ) ) {
 			'rollback' === $command ? Target::rollback() : Target::confirm();
+
+			// The package of a confirmed import is no longer needed (6.3); after Undo it stays for another try.
+			if ( self::IMPORT === $state['direction'] && 'confirm' === $command ) {
+				Packages::delete( (string) $state['package'] );
+			}
+		} elseif ( self::EXPORT === $state['direction'] ) {
+			$outcome = Target::CONFIRMED;
 		} else {
-			$data = $this->remote( $state, 'run/' . $command, array( 'run_id' => $state['id'] ) )['data'];
+			$data = $this->peer( $state, 'run/' . $command, array( 'run_id' => $state['id'] ) )['data'];
 
 			// An older Warp answers only "done".
 			if ( in_array( $data['outcome'] ?? null, array( Target::CONFIRMED, Target::ROLLED_BACK ), true ) ) {
@@ -383,7 +573,7 @@ final class Runner {
 	 * @return array<string, mixed>
 	 */
 	private function prepare( array $state ): array {
-		if ( self::PULL === $state['direction'] ) {
+		if ( self::here( $state ) ) {
 			Target::settle( (string) $state['id'] );
 		}
 
@@ -419,8 +609,8 @@ final class Runner {
 	private function prepare_tables( array $state ): array {
 		$selected = array_values( array_filter( (array) $state['selected'], 'is_string' ) );
 
-		if ( self::PULL === $state['direction'] ) {
-			$response = $this->remote(
+		if ( self::here( $state ) ) {
+			$response = $this->peer(
 				$state,
 				'db/tables',
 				array(
@@ -437,10 +627,10 @@ final class Runner {
 			throw new \RuntimeException( __( 'No table is chosen for the migration.', 'wm-warp' ) );
 		}
 
-		if ( self::PULL === $state['direction'] ) {
+		if ( self::here( $state ) ) {
 			Importer::begin( (string) $state['id'], (string) $state['site'], (string) $state['source_prefix'], $tables );
 		} else {
-			$this->remote(
+			$this->peer(
 				$state,
 				'db/begin',
 				array(
@@ -492,8 +682,8 @@ final class Runner {
 		$started = microtime( true );
 		$chunks  = array();
 
-		if ( self::PULL === $state['direction'] ) {
-			$response = $this->remote(
+		if ( self::here( $state ) ) {
+			$response = $this->peer(
 				$state,
 				'db/export',
 				array(
@@ -553,6 +743,7 @@ final class Runner {
 					'columns' => $chunk['table']->data_column_names(),
 					'seq'     => (int) ( $state['tables'][ $index + $position ]['chunks'] ?? 0 ) + 1,
 					'length'  => strlen( $encoded ),
+					'rows'    => count( $chunk['rows'] ),
 				);
 				$chunks[] = array(
 					'rows'   => count( $chunk['rows'] ),
@@ -562,7 +753,7 @@ final class Runner {
 				);
 			}
 
-			$this->remote(
+			$this->peer(
 				$state,
 				'db/import',
 				array(
@@ -621,6 +812,12 @@ final class Runner {
 	private function finish( array $state ): array {
 		$summary = true === $state['database'] ? $this->finish_tables( $state ) : null;
 
+		if ( self::EXPORT === $state['direction'] ) {
+			$state['package_size'] = (int) ( $this->peer( $state, 'package/close', array() )['data']['size'] ?? 0 );
+		} elseif ( self::IMPORT === $state['direction'] ) {
+			PackageReader::close();
+		}
+
 		FileRun::cleanup();
 
 		$state['status']   = self::DONE;
@@ -645,10 +842,10 @@ final class Runner {
 			$expected[ (string) $entry['info']['name'] ] = (int) $entry['rows'];
 		}
 
-		if ( self::PULL === $state['direction'] ) {
+		if ( self::here( $state ) ) {
 			$summary = Importer::finish( (string) $state['id'], $expected );
 		} else {
-			$summary = $this->remote(
+			$summary = $this->peer(
 				$state,
 				'db/finish',
 				array(
@@ -808,12 +1005,12 @@ final class Runner {
 	 * @return list<array<string, mixed>>
 	 */
 	private function remote_log( array $state, \Throwable $error ): array {
-		if ( ! $error instanceof ClientError || ! in_array( $error->reason, array( 'migration', 'remote_error', 'bad_response', 'storage' ), true ) ) {
+		if ( '' !== (string) ( $state['package'] ?? '' ) || ! $error instanceof ClientError || ! in_array( $error->reason, array( 'migration', 'remote_error', 'bad_response', 'storage' ), true ) ) {
 			return array();
 		}
 
 		try {
-			$entries = $this->remote( $state, 'log/run', array( 'run_id' => $state['id'] ), '', 15 )['data']['entries'] ?? array();
+			$entries = $this->peer( $state, 'log/run', array( 'run_id' => $state['id'] ), '', 15 )['data']['entries'] ?? array();
 		} catch ( \Throwable $failure ) {
 			return array();
 		}
@@ -843,14 +1040,44 @@ final class Runner {
 	 */
 	private function abort_target( array $state ): void {
 		try {
-			if ( self::PULL === $state['direction'] ) {
+			if ( self::here( $state ) ) {
 				Target::abort( (string) $state['id'] );
 			} else {
-				$this->remote( $state, 'run/abort', array( 'run_id' => $state['id'] ) );
+				$this->peer( $state, 'run/abort', array( 'run_id' => $state['id'] ) );
+			}
+
+			if ( self::IMPORT === $state['direction'] ) {
+				PackageReader::close();
 			}
 		} catch ( \Throwable $error ) {
 			unset( $error );
 		}
+	}
+
+	/**
+	 * Sends a request to the other side of the run: the other site, or the package of an export or import.
+	 *
+	 * @param array<string, mixed> $state   State.
+	 * @param string               $action  Route.
+	 * @param array<string, mixed> $data    Data.
+	 * @param string               $payload Binary payload.
+	 * @param int                  $timeout Timeout in seconds.
+	 * @param bool                 $deflate Compress the request body.
+	 * @return array{data: array<string, mixed>, payload: string}
+	 * @throws ClientError When the request fails.
+	 */
+	private function peer( array $state, string $action, array $data, string $payload = '', int $timeout = 120, bool $deflate = true ): array {
+		$data += array( 'run_id' => (string) $state['id'] );
+
+		if ( self::EXPORT === $state['direction'] ) {
+			return PackageWriter::handle( $action, $data, $payload );
+		}
+
+		if ( self::IMPORT === $state['direction'] ) {
+			return PackageReader::handle( $action, $data );
+		}
+
+		return $this->remote( $state, $action, $data, $payload, $timeout, $deflate );
 	}
 
 	/**
@@ -895,9 +1122,9 @@ final class Runner {
 				'payload' => $result['payload'],
 			);
 		};
-		$remote = fn( string $route, array $data, string $payload, bool $deflate ): array => $this->remote( $state, $route, $data, $payload, 120, $deflate );
+		$remote = fn( string $route, array $data, string $payload, bool $deflate ): array => $this->peer( $state, $route, $data, $payload, 120, $deflate );
 
-		return self::PULL === $state['direction'] ? array( $remote, $local ) : array( $local, $remote );
+		return self::here( $state ) ? array( $remote, $local ) : array( $local, $remote );
 	}
 
 	/**
@@ -912,22 +1139,22 @@ final class Runner {
 			$source,
 			$target,
 			(string) $state['id'],
-			self::PULL === $state['direction'] ? (string) wp_parse_url( home_url(), PHP_URL_HOST ) : (string) $state['host'],
-			self::PULL === $state['direction'] ? PHP_OS_FAMILY : (string) $state['target_os']
+			self::here( $state ) ? (string) wp_parse_url( home_url(), PHP_URL_HOST ) : ( self::EXPORT === $state['direction'] ? __( 'the server (package)', 'wm-warp' ) : (string) $state['host'] ),
+			self::here( $state ) ? PHP_OS_FAMILY : (string) $state['target_os']
 		);
 	}
 
 	/**
 	 * File jobs from the form: plugins and themes are resolved to items of the source.
 	 *
-	 * @param Connection $connection Other site.
-	 * @param string     $direction  Direction.
-	 * @param array      $files      File groups from the form.
+	 * @param \Closure $source_items Plugins and themes of the source: fn(): array.
+	 * @phpstan-param \Closure(): array<mixed> $source_items
+	 * @param array    $files File groups from the form.
 	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
 	 * @return list<array<string, mixed>>
 	 * @throws \RuntimeException When a selection is empty.
 	 */
-	private function jobs( Connection $connection, string $direction, array $files ): array {
+	private static function jobs( \Closure $source_items, array $files ): array {
 		$jobs   = array();
 		$source = null;
 
@@ -949,14 +1176,7 @@ final class Runner {
 				continue;
 			}
 
-			if ( null === $source ) {
-				$source = self::PULL === $direction
-					? ( new Client( $this->identity->site_id() ) )->send( Endpoint::of( $connection ), 'files/items', array(), $connection->secret, $connection->id, $connection->site_id )
-					: array(
-						Groups::PLUGINS => Items::plugins(),
-						Groups::THEMES  => Items::themes(),
-					);
-			}
+			$source ??= $source_items();
 
 			$items = self::choose_items( (array) ( $source[ $spec['group'] ] ?? array() ), $spec['mode'], $spec['selected'] );
 

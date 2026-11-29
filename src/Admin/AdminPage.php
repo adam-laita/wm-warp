@@ -123,6 +123,7 @@ final class AdminPage {
 		return new Tabs(
 			array(
 				'sites'    => __( 'Sites', 'wm-warp' ),
+				'transfer' => __( 'Export / Import', 'wm-warp' ),
 				'settings' => __( 'Settings', 'wm-warp' ),
 			)
 		);
@@ -189,8 +190,16 @@ final class AdminPage {
 				$connection = 'migrate' === $view && isset( $_GET['connection'] ) ? $this->outgoing->get( sanitize_key( wp_unslash( $_GET['connection'] ) ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$direction  = isset( $_GET['direction'] ) && Runner::PUSH === $_GET['direction'] ? Runner::PUSH : Runner::PULL; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
+				$package = isset( $_GET['package'] ) ? sanitize_key( wp_unslash( $_GET['package'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
 				if ( 'settings' === $current ) {
 					( new SettingsView( $this->identity, $this->incoming ) )->render();
+				} elseif ( 'transfer' === $current && 'export' === $view ) {
+					( new MigrationView( $this->identity ) )->render_export();
+				} elseif ( 'transfer' === $current && 'import' === $view ) {
+					( new MigrationView( $this->identity ) )->render_import( $package );
+				} elseif ( 'transfer' === $current ) {
+					( new TransferView() )->render();
 				} elseif ( null !== $connection ) {
 					( new MigrationView( $this->identity ) )->render( $connection, $direction );
 				} elseif ( 'connect' === $view ) {
@@ -212,7 +221,11 @@ final class AdminPage {
 		$run    = Runner::current();
 		$import = Target::pending();
 
-		if ( null !== $run && Runner::DONE === $run['status'] ) {
+		if ( null !== $run && Runner::DONE === $run['status'] && Runner::IMPORT === $run['direction'] ) {
+			$scope = 'run';
+			/* translators: 1: domain of the exported site, 2: date and time. */
+			$text = sprintf( __( 'The import of the package from %1$s (%2$s) waits for confirmation. The previous data of this site are kept aside until then.', 'wm-warp' ), (string) $run['host'], self::date( (int) $run['finished'] ) );
+		} elseif ( null !== $run && Runner::DONE === $run['status'] && Runner::EXPORT !== $run['direction'] ) {
 			$scope = 'run';
 			$text  = Runner::PULL === $run['direction']
 				/* translators: 1: domain of the other site, 2: date and time. */

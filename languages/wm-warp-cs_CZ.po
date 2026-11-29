@@ -28,7 +28,7 @@ msgstr "WebManiak"
 msgid "Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site."
 msgstr "Warp: migrace je vrácená, předchozí data jsou zpět. Váš účet v nich není, přihlaste se účtem tohoto webu."
 
-#: src/Admin/Actions.php src/Admin/MigrationAjax.php
+#: src/Admin/Actions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Unknown command."
 msgstr "Neznámý příkaz."
 
@@ -64,7 +64,7 @@ msgstr "Byl vygenerován nový klíč. Starý klíč už neplatí, připojené w
 msgid "The site %s can no longer connect to this site."
 msgstr "Web %s se už k tomuto webu nemůže připojit."
 
-#: src/Admin/Actions.php src/Admin/AdminPage.php
+#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/PackageActions.php
 msgid "You do not have permission to access this page."
 msgstr "K této stránce nemáte přístup."
 
@@ -75,6 +75,10 @@ msgstr "Warp"
 #: src/Admin/AdminPage.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Sites"
 msgstr "Weby"
+
+#: src/Admin/AdminPage.php src/Admin/MigrationView.php
+msgid "Export / Import"
+msgstr "Export / Import"
 
 #: src/Admin/AdminPage.php
 msgid "Settings"
@@ -93,6 +97,11 @@ msgstr "Warp %s"
 #: src/Admin/AdminPage.php
 msgid "Warp sections"
 msgstr "Sekce Warpu"
+
+#. translators: 1: domain of the exported site, 2: date and time.
+#: src/Admin/AdminPage.php
+msgid "The import of the package from %1$s (%2$s) waits for confirmation. The previous data of this site are kept aside until then."
+msgstr "Import balíčku z %1$s (%2$s) čeká na potvrzení. Do té doby jsou původní data tohoto webu odložená."
 
 #. translators: 1: domain of the other site, 2: date and time.
 #: src/Admin/AdminPage.php
@@ -117,7 +126,7 @@ msgstr "Potvrdit"
 msgid "Undo"
 msgstr "Vrátit zpět"
 
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Your session has expired. Reload the page."
 msgstr "Platnost přihlášení vypršela. Načtěte stránku znovu."
 
@@ -196,6 +205,11 @@ msgstr "Kontrolují se data a vyměňují tabulky…"
 
 #. translators: %s: number of files.
 #: src/Admin/MigrationAjax.php
+msgid "Listing files (%s found)…"
+msgstr "Zjišťuji soubory (nalezeno %s)…"
+
+#. translators: %s: number of files.
+#: src/Admin/MigrationAjax.php
 msgid "Comparing files on both sites (%s found)…"
 msgstr "Porovnávám soubory na obou webech (nalezeno %s)…"
 
@@ -217,6 +231,11 @@ msgstr "Připravuji pluginy a šablony…"
 #: src/Admin/MigrationAjax.php
 msgid "%1$s in %2$s (%3$s/s)"
 msgstr "%1$s za %2$s (%3$s/s)"
+
+#. translators: 1: size of the package, 2: duration.
+#: src/Admin/MigrationAjax.php
+msgid "Package of %1$s created in %2$s."
+msgstr "Balíček o velikosti %1$s vytvořen za %2$s."
 
 #. translators: 1: data size, 2: duration.
 #: src/Admin/MigrationAjax.php
@@ -243,6 +262,14 @@ msgstr[2] "%s řádků"
 #: src/Admin/MigrationAjax.php
 msgid "Database: %s."
 msgstr "Databáze: %s."
+
+#. translators: %s: number of files.
+#: src/Admin/MigrationAjax.php
+msgid "Files: %s file."
+msgid_plural "Files: %s files."
+msgstr[0] "Soubory: %s soubor."
+msgstr[1] "Soubory: %s soubory."
+msgstr[2] "Soubory: %s souborů."
 
 #. translators: %s: number of files.
 #: src/Admin/MigrationAjax.php
@@ -288,19 +315,63 @@ msgstr "%d s"
 msgid "%1$d min %2$d s"
 msgstr "%1$d min %2$d s"
 
-#: src/Admin/MigrationView.php
-msgid "The migration is still running. Leaving the page stops it."
-msgstr "Migrace ještě běží. Odchodem ze stránky se zastaví."
-
 #. translators: %s: domain of the other site.
 #: src/Admin/MigrationView.php
 msgid "Pull from %s"
 msgstr "Pull z %s"
 
-#. translators: %s: domain of the other site.
 #: src/Admin/MigrationView.php
 msgid "Push to %s"
 msgstr "Push na %s"
+
+#: src/Admin/MigrationView.php
+msgid "remote site"
+msgstr "vzdálený web"
+
+#: src/Admin/MigrationView.php
+msgid "this site"
+msgstr "tento web"
+
+#: src/Admin/MigrationView.php
+msgid "Export this site to a package"
+msgstr "Export tohoto webu do balíčku"
+
+#: src/Admin/MigrationView.php
+msgid "ZIP package"
+msgstr "Balíček ZIP"
+
+#: src/Admin/MigrationView.php
+msgid "to download"
+msgstr "ke stažení"
+
+#: src/Admin/MigrationView.php
+msgid "Back"
+msgstr "Zpět"
+
+#: src/Admin/MigrationView.php
+msgid "Import a package into this site"
+msgstr "Import balíčku do tohoto webu"
+
+#. translators: %s: date and time of the export.
+#: src/Admin/MigrationView.php
+msgid "package from %s"
+msgstr "balíček z %s"
+
+#: src/Admin/MigrationView.php
+msgid "Create the package"
+msgstr "Vytvořit balíček"
+
+#: src/Admin/MigrationView.php
+msgid "Import into this site"
+msgstr "Importovat do tohoto webu"
+
+#: src/Admin/MigrationView.php
+msgid "The export is still running. Leaving the page stops it."
+msgstr "Export ještě běží. Odchodem ze stránky se zastaví."
+
+#: src/Admin/MigrationView.php
+msgid "The migration is still running. Leaving the page stops it."
+msgstr "Migrace ještě běží. Odchodem ze stránky se zastaví."
 
 #: src/Admin/MigrationView.php
 msgid "Direction"
@@ -319,16 +390,12 @@ msgid "Source"
 msgstr "Zdroj"
 
 #: src/Admin/MigrationView.php
+msgid "Target"
+msgstr "Cíl"
+
+#: src/Admin/MigrationView.php
 msgid "Target, will be replaced"
 msgstr "Cíl, bude nahrazen"
-
-#: src/Admin/MigrationView.php
-msgid "this site"
-msgstr "tento web"
-
-#: src/Admin/MigrationView.php
-msgid "remote site"
-msgstr "vzdálený web"
 
 #: src/Admin/MigrationView.php
 msgid "Back to sites"
@@ -338,6 +405,11 @@ msgstr "Zpět na weby"
 #: src/Admin/MigrationView.php
 msgid "All tables with the prefix %1$s (%2$d)"
 msgstr "Všechny tabulky s prefixem %1$s (%2$d)"
+
+#. translators: %d: number of tables.
+#: src/Admin/MigrationView.php
+msgid "All tables in the package (%d)"
+msgstr "Všechny tabulky v balíčku (%d)"
 
 #. translators: %d: number of tables.
 #: src/Admin/MigrationView.php
@@ -361,6 +433,10 @@ msgid "Find & replace"
 msgstr "Najít a nahradit"
 
 #: src/Admin/MigrationView.php
+msgid "The address and path of this site are stored in the package and replaced during the import. Add rows only for other changes."
+msgstr "Adresa a cesta tohoto webu se uloží do balíčku a nahradí se až při importu. Řádky přidejte jen pro jiné změny."
+
+#: src/Admin/MigrationView.php
 msgid "Addresses and paths of the source are replaced with those of the target, also inside serialized data and JSON. Binary data are never changed."
 msgstr "Adresy a cesty zdrojového webu se nahradí adresami a cestami cílového webu, i uvnitř serializovaných dat a JSON. Binární data se nikdy nemění."
 
@@ -379,10 +455,6 @@ msgstr "Možnosti"
 #: src/Admin/MigrationView.php
 msgid "Both sites have the same address and path; nothing needs to be replaced."
 msgstr "Oba weby mají stejnou adresu i cestu, není potřeba nic nahrazovat."
-
-#: src/Admin/MigrationView.php
-msgid "automatic"
-msgstr "automaticky"
 
 #: src/Admin/MigrationView.php
 msgid "Convert to HTTPS"
@@ -433,33 +505,28 @@ msgid "Stages of the migration"
 msgstr "Fáze migrace"
 
 #: src/Admin/MigrationView.php
+msgid "Cancel the export"
+msgstr "Zrušit export"
+
+#: src/Admin/MigrationView.php
 msgid "Cancel the migration"
 msgstr "Zrušit migraci"
 
 #: src/Admin/MigrationView.php
-msgid "Done, check the site"
-msgstr "Hotovo, zkontrolujte web"
-
-#: src/Admin/MigrationView.php
-msgid "The previous tables and files of this site are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
-msgstr "Předchozí tabulky a soubory tohoto webu jsou odložené stranou. Potvrzením je smažete, Vrátit zpět obnoví předchozí stav. Migrace se potvrdí sama po 7 dnech nebo při další migraci."
-
-#. translators: %s: domain of the other site.
-#: src/Admin/MigrationView.php
-msgid "The previous tables and files of %s are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
-msgstr "Předchozí tabulky a soubory webu %s jsou odložené stranou. Potvrzením je smažete, Vrátit zpět obnoví předchozí stav. Migrace se potvrdí sama po 7 dnech nebo při další migraci."
-
-#: src/Admin/MigrationView.php
-msgid "Open the site"
-msgstr "Otevřít web"
-
-#: src/Admin/MigrationView.php
-msgid "Undo the migration and restore the previous tables and files?"
-msgstr "Vrátit migraci zpět a obnovit předchozí tabulky a soubory?"
+msgid "The export was cancelled; no package was created."
+msgstr "Export byl zrušen, balíček nevznikl."
 
 #: src/Admin/MigrationView.php
 msgid "The migration was cancelled; the target was not changed."
 msgstr "Migrace je zrušená, cílový web se nezměnil."
+
+#: src/Admin/MigrationView.php
+msgid "The package was deleted from the server."
+msgstr "Balíček byl smazán ze serveru."
+
+#: src/Admin/MigrationView.php
+msgid "Back to Export / Import"
+msgstr "Zpět na Export / Import"
 
 #: src/Admin/MigrationView.php
 msgid "Your user account does not exist in the pulled database, so you were logged out. Confirm and Undo on this page still work: Undo brings your account back and logs you in again. After Confirm, log in with an account of the pulled site."
@@ -470,6 +537,18 @@ msgid "Log in"
 msgstr "Přihlásit se"
 
 #: src/Admin/MigrationView.php
+msgid "Open the site"
+msgstr "Otevřít web"
+
+#: src/Admin/MigrationView.php
+msgid "The export failed. No package was created."
+msgstr "Export selhal. Balíček nevznikl."
+
+#: src/Admin/MigrationView.php
+msgid "The import failed. This site was not changed."
+msgstr "Import selhal. Tento web se nezměnil."
+
+#: src/Admin/MigrationView.php
 msgid "The migration failed. The target was not changed."
 msgstr "Migrace selhala. Cílový web se nezměnil."
 
@@ -478,8 +557,61 @@ msgid "Technical details"
 msgstr "Technické podrobnosti"
 
 #: src/Admin/MigrationView.php
+msgid "automatic"
+msgstr "automaticky"
+
+#: src/Admin/MigrationView.php
+msgid "Done, check the site"
+msgstr "Hotovo, zkontrolujte web"
+
+#. translators: %s: domain of the other site.
+#: src/Admin/MigrationView.php
+msgid "The previous tables and files of %s are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
+msgstr "Předchozí tabulky a soubory webu %s jsou odložené stranou. Potvrzením je smažete, Vrátit zpět obnoví předchozí stav. Migrace se potvrdí sama po 7 dnech nebo při další migraci."
+
+#: src/Admin/MigrationView.php
+msgid "The previous tables and files of this site are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration."
+msgstr "Předchozí tabulky a soubory tohoto webu jsou odložené stranou. Potvrzením je smažete, Vrátit zpět obnoví předchozí stav. Migrace se potvrdí sama po 7 dnech nebo při další migraci."
+
+#: src/Admin/MigrationView.php
+msgid "Confirm also deletes the uploaded package from the server."
+msgstr "Potvrzení také smaže nahraný balíček ze serveru."
+
+#: src/Admin/MigrationView.php
+msgid "Undo the migration and restore the previous tables and files?"
+msgstr "Vrátit migraci zpět a obnovit předchozí tabulky a soubory?"
+
+#: src/Admin/MigrationView.php
+msgid "The package is ready"
+msgstr "Balíček je připravený"
+
+#: src/Admin/MigrationView.php src/Admin/TransferView.php
+msgid "Download"
+msgstr "Stáhnout"
+
+#: src/Admin/MigrationView.php
+msgid "Wait until the download finishes. Then you can delete the package from the server, so it does not take up space."
+msgstr "Počkejte, až se stažení dokončí. Potom můžete balíček smazat ze serveru, aby nezabíral místo."
+
+#: src/Admin/MigrationView.php
+msgid "Delete the package from the server? Make sure the download has finished."
+msgstr "Smazat balíček ze serveru? Ujistěte se, že se stažení dokončilo."
+
+#: src/Admin/MigrationView.php
+msgid "Delete from the server"
+msgstr "Smazat ze serveru"
+
+#: src/Admin/MigrationView.php
+msgid "The package stays in Export / Import → Packages on the server and is deleted automatically after 7 days."
+msgstr "Balíček zůstane v Export / Import → Balíčky na serveru a po 7 dnech se sám smaže."
+
+#: src/Admin/MigrationView.php
 msgid "WordPress and page builders (Elementor, Bricks…) do not need PHP in uploads; they store only images, CSS and fonts there. PHP files in uploads are either empty protection files that plugins create by themselves, or malicious code of a hacked site. Turn this on only if you know your site needs them."
 msgstr "WordPress ani page buildery (Elementor, Bricks…) v uploads PHP nepotřebují, ukládají tam jen obrázky, CSS a fonty. PHP soubory tu bývají buď ochranné prázdné soubory, které si pluginy vytvoří samy, nebo škodlivý kód z napadeného webu. Zapněte jen, pokud víte, že je váš web potřebuje."
+
+#: src/Admin/MigrationView.php
+msgid "All media files"
+msgstr "Všechna média"
 
 #: src/Admin/MigrationView.php
 msgid "Synchronize: transfer new and changed files, delete nothing"
@@ -545,6 +677,11 @@ msgstr "Všechny pluginy kromě vybraných"
 msgid "The source has nothing to transfer here."
 msgstr "Zdroj tu nemá nic k přenosu."
 
+#. translators: %s: version.
+#: src/Admin/MigrationView.php
+msgid "version %s"
+msgstr "verze %s"
+
 #: src/Admin/MigrationView.php
 msgid "link, never transferred"
 msgstr "odkaz, nikdy se nepřenáší"
@@ -601,6 +738,39 @@ msgstr "aktualizace %1$s → %2$s"
 msgid "downgrade %1$s → %2$s"
 msgstr "snížení verze %1$s → %2$s"
 
+#: src/Admin/PackageActions.php
+msgid "A part of the upload did not arrive. Try it again."
+msgstr "Část nahrávaného souboru nedorazila. Zkuste to znovu."
+
+#: src/Admin/PackageActions.php
+msgid "The file is empty."
+msgstr "Soubor je prázdný."
+
+#. translators: 1: size of the package, 2: free space.
+#: src/Admin/PackageActions.php
+msgid "There is not enough free disk space on this server: the package has %1$s and its import needs about as much again, only %2$s is free."
+msgstr "Na tomto serveru není dost volného místa: balíček má %1$s a jeho import potřebuje zhruba stejně tolik navíc, volných je jen %2$s."
+
+#: src/Admin/PackageActions.php
+msgid "A part of the upload is missing. Start the upload again."
+msgstr "Část nahrávaného souboru chybí. Začněte nahrávat znovu."
+
+#: src/Admin/PackageActions.php
+msgid "The upload is larger than announced. Start it again."
+msgstr "Nahrávaný soubor je větší, než bylo ohlášeno. Začněte znovu."
+
+#: src/Admin/PackageActions.php src/Package/Packages.php
+msgid "The folder wp-content/wm-warp is not writable."
+msgstr "Do složky wp-content/wm-warp nelze zapisovat."
+
+#: src/Admin/PackageActions.php
+msgid "The part could not be saved; the disk may be full."
+msgstr "Část souboru se nepodařilo uložit, disk je možná plný."
+
+#: src/Admin/PackageActions.php
+msgid "The package is being used by a running export or import."
+msgstr "Balíček používá právě běžící export nebo import."
+
 #: src/Admin/SettingsView.php
 msgid "Key of this site"
 msgstr "Klíč tohoto webu"
@@ -645,7 +815,7 @@ msgstr "Připojeno"
 msgid "Last request"
 msgstr "Poslední požadavek"
 
-#: src/Admin/SettingsView.php
+#: src/Admin/SettingsView.php src/Admin/TransferView.php
 msgid "Actions"
 msgstr "Akce"
 
@@ -775,6 +945,112 @@ msgstr "Použijte, jen když víte, proč certifikát neplatí, například nov�
 #: src/Admin/SitesView.php
 msgid "Connect"
 msgstr "Připojit"
+
+#: src/Admin/TransferView.php
+msgid "Manual transfer with a package, when the connection between the sites does not work: export this site into a ZIP package and import it on the other site."
+msgstr "Ruční přenos balíčkem, když spojení mezi weby nejde: exportujte tento web do balíčku ZIP a na druhém webu ho importujte."
+
+#: src/Admin/TransferView.php
+msgid "Export"
+msgstr "Export"
+
+#: src/Admin/TransferView.php
+msgid "The database and chosen files of this site in one ZIP package to download. WordPress core files are not included."
+msgstr "Databáze a vybrané soubory tohoto webu v jednom balíčku ZIP ke stažení. Soubory jádra WordPressu v něm nejsou."
+
+#: src/Admin/TransferView.php
+msgid "Export this site"
+msgstr "Exportovat tento web"
+
+#: src/Admin/TransferView.php
+msgid "The package is still uploading. Leaving the page stops it."
+msgstr "Balíček se ještě nahrává. Odchodem ze stránky se nahrávání zastaví."
+
+#: src/Admin/TransferView.php
+msgid "Import"
+msgstr "Import"
+
+#: src/Admin/TransferView.php
+msgid "Upload a ZIP package exported by Warp. Before anything changes, you choose what to import and check the find & replace."
+msgstr "Nahrajte balíček ZIP vyexportovaný Warpem. Než se cokoli změní, vyberete, co importovat, a zkontrolujete náhrady."
+
+#: src/Admin/TransferView.php
+msgid "Choose a ZIP package"
+msgstr "Vybrat balíček ZIP"
+
+#. translators: 1: file name, 2: percentage uploaded.
+#: src/Admin/TransferView.php
+msgid "Uploading %1$s: %2$s"
+msgstr "Nahrávám %1$s: %2$s"
+
+#: src/Admin/TransferView.php
+msgid "Checking the package…"
+msgstr "Kontroluji balíček…"
+
+#: src/Admin/TransferView.php
+msgid "A very large package can be uploaded by FTP instead: put it into wp-content/wm-warp/packages and reload this page."
+msgstr "Velmi velký balíček můžete místo toho nahrát přes FTP: vložte ho do wp-content/wm-warp/packages a obnovte tuto stránku."
+
+#: src/Admin/TransferView.php
+msgid "Packages on the server"
+msgstr "Balíčky na serveru"
+
+#: src/Admin/TransferView.php
+msgid "There are no packages on this server."
+msgstr "Na tomto serveru nejsou žádné balíčky."
+
+#: src/Admin/TransferView.php
+msgid "Package"
+msgstr "Balíček"
+
+#: src/Admin/TransferView.php
+msgid "Contents"
+msgstr "Obsah"
+
+#: src/Admin/TransferView.php
+msgid "Size"
+msgstr "Velikost"
+
+#: src/Admin/TransferView.php
+msgid "Unknown file"
+msgstr "Neznámý soubor"
+
+#: src/Admin/TransferView.php
+msgid "Delete the package from the server?"
+msgstr "Smazat balíček ze serveru?"
+
+#: src/Admin/TransferView.php
+msgid "Delete"
+msgstr "Smazat"
+
+#: src/Admin/TransferView.php
+msgid "Packages are deleted automatically 7 days after they were created or uploaded."
+msgstr "Balíčky se samy smažou 7 dní po vytvoření nebo nahrání."
+
+#. translators: %d: number of tables.
+#: src/Admin/TransferView.php
+msgid "database (%d table)"
+msgid_plural "database (%d tables)"
+msgstr[0] "databáze (%d tabulka)"
+msgstr[1] "databáze (%d tabulky)"
+msgstr[2] "databáze (%d tabulek)"
+
+#: src/Admin/TransferView.php
+msgid "media"
+msgstr "média"
+
+#: src/Admin/TransferView.php
+msgid "themes"
+msgstr "šablony"
+
+#: src/Admin/TransferView.php
+msgid "plugins"
+msgstr "pluginy"
+
+#. translators: 1: name of a file group, 2: number of files.
+#: src/Admin/TransferView.php
+msgid "%1$s (%2$s files)"
+msgstr "%1$s (souborů: %2$s)"
 
 #: src/Api/Client.php
 msgid "The address of the other site leads back to this site. If you are moving a site to another hosting with the same domain, enter the IP address of the other server."
@@ -921,12 +1197,20 @@ msgid "Skipped, it changed on the source during the migration: %s"
 msgstr "Přeskočeno, na zdroji se během migrace změnil: %s"
 
 #: src/Migration/Runner.php
-msgid "Another migration is running on this site. Wait until it ends or cancel it."
-msgstr "Na tomto webu běží jiná migrace. Počkejte, až skončí, nebo ji zrušte."
-
-#: src/Migration/Runner.php
 msgid "Choose what to migrate: the database, media, themes or plugins."
 msgstr "Vyberte, co se má přenést: databázi, média, šablony nebo pluginy."
+
+#: src/Migration/Runner.php
+msgid "Choose what to export: the database, media, themes or plugins."
+msgstr "Vyberte, co exportovat: databázi, média, šablony nebo pluginy."
+
+#: src/Migration/Runner.php
+msgid "Choose what to import: the database, media, themes or plugins."
+msgstr "Vyberte, co importovat: databázi, média, šablony nebo pluginy."
+
+#: src/Migration/Runner.php
+msgid "Another migration is running on this site. Wait until it ends or cancel it."
+msgstr "Na tomto webu běží jiná migrace. Počkejte, až skončí, nebo ji zrušte."
 
 #: src/Migration/Runner.php
 msgid "No table is chosen for the migration."
@@ -942,6 +1226,10 @@ msgid "The site of this migration is no longer connected."
 msgstr "Web této migrace už není připojený."
 
 #: src/Migration/Runner.php
+msgid "the server (package)"
+msgstr "server (balíček)"
+
+#: src/Migration/Runner.php
 msgid "No plugin is chosen. Choose plugins or uncheck Plugins."
 msgstr "Není vybraný žádný plugin. Vyberte pluginy, nebo odškrtněte Pluginy."
 
@@ -952,6 +1240,35 @@ msgstr "Není vybraná žádná šablona. Vyberte šablony, nebo odškrtněte Š
 #: src/Migration/Runner.php
 msgid "There is no migration on this site."
 msgstr "Na tomto webu žádná migrace není."
+
+#: src/Package/PackageReader.php
+msgid "The package is incomplete: the list of its files is missing."
+msgstr "Balíček je neúplný: chybí v něm seznam souborů."
+
+#. translators: %s: table name.
+#: src/Package/PackageReader.php
+msgid "The package is damaged: rows of the table %s do not match."
+msgstr "Balíček je poškozený: řádky tabulky %s nesouhlasí."
+
+#: src/Package/Packages.php
+msgid "The package is no longer on the server."
+msgstr "Balíček už na serveru není."
+
+#: src/Package/Packages.php
+msgid "The file is not a ZIP package, or it is incomplete."
+msgstr "Soubor není balíček ZIP, nebo je neúplný."
+
+#: src/Package/Packages.php
+msgid "The ZIP file is not a Warp export package (warp-manifest.json is missing)."
+msgstr "Soubor ZIP není balíček exportu z Warpu (chybí warp-manifest.json)."
+
+#: src/Package/Packages.php
+msgid "The ZIP file is not a Warp export package."
+msgstr "Soubor ZIP není balíček exportu z Warpu."
+
+#: src/Package/Packages.php
+msgid "The package was created by a newer version of Warp. Update Warp on this site first."
+msgstr "Balíček vytvořila novější verze Warpu. Nejdřív aktualizujte Warp na tomto webu."
 
 #: src/Sites/Connector.php
 msgid "This is not a valid Warp key. Copy the whole key from the Settings tab of the other site."

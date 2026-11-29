@@ -13,17 +13,21 @@ use WM\Warp\Api\Client;
 use WM\Warp\Api\ClientError;
 use WM\Warp\Api\Endpoint;
 use WM\Warp\Api\Environment;
+use WM\Warp\Database\ReplaceRule;
 use WM\Warp\Database\Schema;
 use WM\Warp\Files\Groups;
 use WM\Warp\Files\Items;
 use WM\Warp\Migration\Rules;
 use WM\Warp\Migration\Runner;
+use WM\Warp\Package\PackageReader;
+use WM\Warp\Package\Packages;
 use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\SiteIdentity;
 
 /**
- * Pull or push form of one site. The browser runs the migration through MigrationAjax and shows
- * the progress and the result in the same page.
+ * Form of a pull, push, export or import. The browser runs it through MigrationAjax and shows the
+ * progress and the result in the same page. Export and import use the same form as a migration (6.1);
+ * the package takes the place of the other site.
  */
 final class MigrationView {
 
@@ -35,7 +39,7 @@ final class MigrationView {
 	public function __construct( private SiteIdentity $identity ) {}
 
 	/**
-	 * Renders the page.
+	 * Renders the pull or push page of a connected site.
 	 *
 	 * @param Connection $connection Other site.
 	 * @param string     $direction  Runner::PULL or Runner::PUSH.
@@ -58,70 +62,203 @@ final class MigrationView {
 			$error = $exception->getMessage();
 		}
 
-		$prefix   = self::text( $source, 'prefix' );
-		$prefixed = array_filter( $tables, static fn( array $table ): bool => str_starts_with( $table['name'], $prefix ) );
-		$https    = str_starts_with( self::text( $target, 'home' ), 'https://' );
-		$rules    = array_merge(
-			Rules::domain( self::text( $source, 'home' ), self::text( $target, 'home' ) ),
-			array_slice( Rules::path( self::text( $source, 'path' ), self::text( $target, 'path' ) ), 0, 1 )
-		);
-		$protocol = Rules::protocol( self::text( $target, 'home' ) );
-		$switch   = AdminPage::url(
+		$this->render_page(
 			array(
-				'view'       => 'migrate',
-				'connection' => $connection->id,
-				'direction'  => $pull ? Runner::PUSH : Runner::PULL,
+				'kind'       => $direction,
+				/* translators: %s: domain of the other site. */
+				'title'      => $pull ? sprintf( __( 'Pull from %s', 'wm-warp' ), $host ) : sprintf( __( 'Push to %s', 'wm-warp' ), $host ),
+				'back'       => AdminPage::url(),
+				'back_label' => __( 'Sites', 'wm-warp' ),
+				'switch'     => AdminPage::url(
+					array(
+						'view'       => 'migrate',
+						'connection' => $connection->id,
+						'direction'  => $pull ? Runner::PUSH : Runner::PULL,
+					)
+				),
+				'source'     => array( AdminPage::host( self::text( $source, 'home' ) ), $pull ? __( 'remote site', 'wm-warp' ) : __( 'this site', 'wm-warp' ) ),
+				'target'     => array( AdminPage::host( self::text( $target, 'home' ) ), $pull ? __( 'this site', 'wm-warp' ) : __( 'remote site', 'wm-warp' ) ),
+				'hidden'     => array(
+					'connection' => $connection->id,
+					'direction'  => $direction,
+				),
+				'error'      => $error,
+				'tables'     => $tables,
+				'prefix'     => self::text( $source, 'prefix' ),
+				'rules'      => array_merge(
+					Rules::domain( self::text( $source, 'home' ), self::text( $target, 'home' ) ),
+					array_slice( Rules::path( self::text( $source, 'path' ), self::text( $target, 'path' ) ), 0, 1 )
+				),
+				'protocol'   => Rules::protocol( self::text( $target, 'home' ) ),
+				'https'      => str_starts_with( self::text( $target, 'home' ), 'https://' ),
+				'items'      => $items,
+				'host'       => $host,
+				'open_url'   => $pull ? '' : $connection->url,
 			)
 		);
+	}
+
+	/**
+	 * Renders the export form of this site.
+	 */
+	public function render_export(): void {
+		$local = Environment::describe( $this->identity->site_id() );
+
+		$this->render_page(
+			array(
+				'kind'       => Runner::EXPORT,
+				'title'      => __( 'Export this site to a package', 'wm-warp' ),
+				'back'       => AdminPage::url( array( 'tab' => 'transfer' ) ),
+				'back_label' => __( 'Export / Import', 'wm-warp' ),
+				'switch'     => '',
+				'source'     => array( AdminPage::host( self::text( $local, 'home' ) ), __( 'this site', 'wm-warp' ) ),
+				'target'     => array( __( 'ZIP package', 'wm-warp' ), __( 'to download', 'wm-warp' ) ),
+				'hidden'     => array( 'kind' => Runner::EXPORT ),
+				'error'      => '',
+				'tables'     => Schema::tables(),
+				'prefix'     => self::text( $local, 'prefix' ),
+				'rules'      => array(),
+				'protocol'   => array(),
+				'https'      => false,
+				'items'      => array(
+					'plugins_source' => Items::plugins(),
+					'plugins_target' => array(),
+					'themes_source'  => Items::themes(),
+					'themes_target'  => array(),
+				),
+				'host'       => '',
+				'open_url'   => '',
+			)
+		);
+	}
+
+	/**
+	 * Renders the import form of an uploaded package.
+	 *
+	 * @param string $package Package ID.
+	 */
+	public function render_import( string $package ): void {
+		$back = AdminPage::url( array( 'tab' => 'transfer' ) );
+
+		try {
+			$manifest = Packages::manifest( $package );
+		} catch ( \UnexpectedValueException $exception ) {
+			?>
+			<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( $exception->getMessage() ); ?></p></div>
+			<p><a class="button" href="<?php echo esc_url( $back ); ?>"><?php esc_html_e( 'Back', 'wm-warp' ); ?></a></p>
+			<?php
+			return;
+		}
+
+		$local  = Environment::describe( $this->identity->site_id() );
+		$source = is_array( $manifest['source'] ?? null ) ? $manifest['source'] : array();
+		$items  = PackageReader::items( $manifest );
+		$tables = PackageReader::choose_tables( $manifest, array( 'mode' => Schema::MODE_ALL ) )['all'];
+		$files  = PackageReader::files( $manifest );
+
+		$this->render_page(
+			array(
+				'kind'       => Runner::IMPORT,
+				'title'      => __( 'Import a package into this site', 'wm-warp' ),
+				'back'       => $back,
+				'back_label' => __( 'Export / Import', 'wm-warp' ),
+				'switch'     => '',
+				'source'     => array(
+					AdminPage::host( self::text( $source, 'home' ) ),
+					/* translators: %s: date and time of the export. */
+					sprintf( __( 'package from %s', 'wm-warp' ), AdminPage::date( (int) ( $manifest['created'] ?? 0 ) ) ),
+				),
+				'target'     => array( AdminPage::host( self::text( $local, 'home' ) ), __( 'this site', 'wm-warp' ) ),
+				'hidden'     => array(
+					'kind'    => Runner::IMPORT,
+					'package' => $package,
+				),
+				'error'      => '',
+				'tables'     => $tables,
+				'prefix'     => self::text( $source, 'prefix' ),
+				'rules'      => array_merge(
+					Rules::domain( self::text( $source, 'home' ), self::text( $local, 'home' ) ),
+					array_slice( Rules::path( self::text( $source, 'path' ), self::text( $local, 'path' ) ), 0, 1 )
+				),
+				'protocol'   => Rules::protocol( self::text( $local, 'home' ) ),
+				'https'      => str_starts_with( self::text( $local, 'home' ), 'https://' ),
+				'items'      => array(
+					'plugins_source' => self::list( $items[ Groups::PLUGINS ] ?? null ),
+					'plugins_target' => Items::plugins(),
+					'themes_source'  => self::list( $items[ Groups::THEMES ] ?? null ),
+					'themes_target'  => Items::themes(),
+				),
+				'available'  => array_merge( array() === $tables ? array() : array( 'database' ), array_keys( $files ) ),
+				'host'       => AdminPage::host( self::text( $source, 'home' ) ),
+				'open_url'   => '',
+			)
+		);
+	}
+
+	/**
+	 * Renders the form, progress and result.
+	 *
+	 * @param array<string, mixed> $page What to show (see the callers).
+	 */
+	private function render_page( array $page ): void {
+		$kind      = (string) $page['kind'];
+		$here      = in_array( $kind, array( Runner::PULL, Runner::IMPORT ), true );
+		$export    = Runner::EXPORT === $kind;
+		$available = isset( $page['available'] ) ? (array) $page['available'] : array( 'database', Groups::UPLOADS, Groups::THEMES, Groups::PLUGINS );
+		$tables    = (array) $page['tables'];
+		$prefix    = (string) $page['prefix'];
+		$prefixed  = array_filter( $tables, static fn( array $table ): bool => str_starts_with( $table['name'], $prefix ) );
+		$rules     = (array) $page['rules'];
+		$host      = (string) $page['host'];
+		$icon      = $here ? 'dashicons-download' : 'dashicons-upload';
+		$submit    = match ( $kind ) {
+			Runner::EXPORT => __( 'Create the package', 'wm-warp' ),
+			Runner::IMPORT => __( 'Import into this site', 'wm-warp' ),
+			default        => (string) $page['title'],
+		};
+		$noun = match ( $kind ) {
+			Runner::EXPORT => 'export',
+			Runner::IMPORT => 'import',
+			default        => 'migration',
+		};
 		?>
-		<p class="wm-warp__back"><a href="<?php echo esc_url( AdminPage::url() ); ?>"><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span> <?php esc_html_e( 'Sites', 'wm-warp' ); ?></a></p>
-		<div class="wm-warp__migration" data-wm-warp-migration data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( MigrationAjax::ACTION ) ); ?>" data-direction="<?php echo esc_attr( $direction ); ?>" data-leave="<?php esc_attr_e( 'The migration is still running. Leaving the page stops it.', 'wm-warp' ); ?>">
+		<p class="wm-warp__back"><a href="<?php echo esc_url( (string) $page['back'] ); ?>"><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span> <?php echo esc_html( (string) $page['back_label'] ); ?></a></p>
+		<div class="wm-warp__migration" data-wm-warp-migration data-kind="<?php echo esc_attr( $kind ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( MigrationAjax::ACTION ) ); ?>" data-package-nonce="<?php echo esc_attr( $export ? wp_create_nonce( PackageActions::AJAX ) : '' ); ?>" data-leave="<?php echo esc_attr( $export ? __( 'The export is still running. Leaving the page stops it.', 'wm-warp' ) : __( 'The migration is still running. Leaving the page stops it.', 'wm-warp' ) ); ?>">
 			<div class="wm-warp__migration-head">
-				<h2>
-					<?php
-					echo esc_html(
-						$pull
-							/* translators: %s: domain of the other site. */
-							? sprintf( __( 'Pull from %s', 'wm-warp' ), $host )
-							/* translators: %s: domain of the other site. */
-							: sprintf( __( 'Push to %s', 'wm-warp' ), $host )
-					);
-					?>
-				</h2>
-				<div class="wm-warp__switch" role="group" aria-label="<?php esc_attr_e( 'Direction', 'wm-warp' ); ?>">
-					<?php foreach ( array( Runner::PULL, Runner::PUSH ) as $option ) : ?>
-						<?php
-						$icon  = Runner::PULL === $option ? 'dashicons-download' : 'dashicons-upload';
-						$label = Runner::PULL === $option ? __( 'Pull', 'wm-warp' ) : __( 'Push', 'wm-warp' );
-						?>
-						<?php if ( $option === $direction ) : ?>
-							<span class="is-active" aria-current="true"><span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $label ); ?></span>
-						<?php else : ?>
-							<a href="<?php echo esc_url( $switch ); ?>"><span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $label ); ?></a>
-						<?php endif; ?>
-					<?php endforeach; ?>
-				</div>
+				<h2><?php echo esc_html( (string) $page['title'] ); ?></h2>
+				<?php if ( '' !== (string) $page['switch'] ) : ?>
+					<div class="wm-warp__switch" role="group" aria-label="<?php esc_attr_e( 'Direction', 'wm-warp' ); ?>">
+						<?php foreach ( array( Runner::PULL, Runner::PUSH ) as $option ) : ?>
+							<?php
+							$option_icon = Runner::PULL === $option ? 'dashicons-download' : 'dashicons-upload';
+							$label       = Runner::PULL === $option ? __( 'Pull', 'wm-warp' ) : __( 'Push', 'wm-warp' );
+							?>
+							<?php if ( $option === $kind ) : ?>
+								<span class="is-active" aria-current="true"><span class="dashicons <?php echo esc_attr( $option_icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $label ); ?></span>
+							<?php else : ?>
+								<a href="<?php echo esc_url( (string) $page['switch'] ); ?>"><span class="dashicons <?php echo esc_attr( $option_icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $label ); ?></a>
+							<?php endif; ?>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
 			</div>
 
 			<div class="wm-warp__route">
-				<?php
-				foreach ( array( 'source', 'target' ) as $side ) :
-					$here = ( 'target' === $side ) === $pull;
-					?>
+				<?php foreach ( array( 'source', 'target' ) as $side ) : ?>
 					<?php if ( 'target' === $side ) : ?>
 						<span class="wm-warp__route-arrow dashicons dashicons-arrow-right-alt" aria-hidden="true"></span>
 					<?php endif; ?>
 					<div class="wm-warp__route-site wm-warp__route-site--<?php echo esc_attr( $side ); ?>">
-						<span class="wm-warp__route-label"><?php echo esc_html( 'source' === $side ? __( 'Source', 'wm-warp' ) : __( 'Target, will be replaced', 'wm-warp' ) ); ?></span>
-						<strong><?php echo esc_html( AdminPage::host( self::text( 'source' === $side ? $source : $target, 'home' ) ) ); ?></strong>
-						<span class="wm-warp__muted"><?php echo esc_html( $here ? __( 'this site', 'wm-warp' ) : __( 'remote site', 'wm-warp' ) ); ?></span>
+						<span class="wm-warp__route-label"><?php echo esc_html( 'source' === $side ? __( 'Source', 'wm-warp' ) : ( $export ? __( 'Target', 'wm-warp' ) : __( 'Target, will be replaced', 'wm-warp' ) ) ); ?></span>
+						<strong><?php echo esc_html( (string) $page[ $side ][0] ); ?></strong>
+						<span class="wm-warp__muted"><?php echo esc_html( (string) $page[ $side ][1] ); ?></span>
 					</div>
 				<?php endforeach; ?>
 			</div>
 
-			<?php if ( '' !== $error ) : ?>
-				<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( $error ); ?></p></div>
-				<p><a class="button" href="<?php echo esc_url( AdminPage::url() ); ?>"><?php esc_html_e( 'Back to sites', 'wm-warp' ); ?></a></p>
+			<?php if ( '' !== (string) $page['error'] ) : ?>
+				<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( (string) $page['error'] ); ?></p></div>
+				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php esc_html_e( 'Back to sites', 'wm-warp' ); ?></a></p>
 			</div>
 				<?php
 				return;
@@ -129,9 +266,11 @@ final class MigrationView {
 			?>
 
 			<form class="wm-warp__migration-form" data-wm-warp-migration-form>
-				<input type="hidden" name="connection" value="<?php echo esc_attr( $connection->id ); ?>">
-				<input type="hidden" name="direction" value="<?php echo esc_attr( $direction ); ?>">
+				<?php foreach ( (array) $page['hidden'] as $name => $value ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( (string) $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>">
+				<?php endforeach; ?>
 
+				<?php if ( in_array( 'database', $available, true ) ) : ?>
 				<fieldset class="wm-warp__section" data-wm-warp-group>
 					<legend><label><input type="checkbox" name="database" value="1" checked data-wm-warp-group-toggle> <span class="dashicons dashicons-database" aria-hidden="true"></span> <?php esc_html_e( 'Database', 'wm-warp' ); ?></label></legend>
 					<div class="wm-warp__section-body" data-wm-warp-group-body>
@@ -145,8 +284,13 @@ final class MigrationView {
 					<label class="wm-warp__choice">
 						<input type="radio" name="mode" value="<?php echo esc_attr( Schema::MODE_ALL ); ?>">
 						<?php
-						/* translators: %d: number of tables. */
-						echo esc_html( sprintf( __( 'All tables in the database (%d)', 'wm-warp' ), count( $tables ) ) );
+						echo esc_html(
+							Runner::IMPORT === $kind
+								/* translators: %d: number of tables. */
+								? sprintf( __( 'All tables in the package (%d)', 'wm-warp' ), count( $tables ) )
+								/* translators: %d: number of tables. */
+								: sprintf( __( 'All tables in the database (%d)', 'wm-warp' ), count( $tables ) )
+						);
 						?>
 					</label>
 					<label class="wm-warp__choice">
@@ -167,7 +311,15 @@ final class MigrationView {
 				<fieldset class="wm-warp__section" data-wm-warp-database-only>
 					<legend><span class="wm-warp__legend"><span class="dashicons dashicons-search" aria-hidden="true"></span> <?php esc_html_e( 'Find & replace', 'wm-warp' ); ?></span></legend>
 					<div class="wm-warp__section-body">
-					<p class="description"><?php esc_html_e( 'Addresses and paths of the source are replaced with those of the target, also inside serialized data and JSON. Binary data are never changed.', 'wm-warp' ); ?></p>
+					<p class="description">
+						<?php
+						echo esc_html(
+							$export
+								? __( 'The address and path of this site are stored in the package and replaced during the import. Add rows only for other changes.', 'wm-warp' )
+								: __( 'Addresses and paths of the source are replaced with those of the target, also inside serialized data and JSON. Binary data are never changed.', 'wm-warp' )
+						);
+						?>
+					</p>
 					<table class="wm-warp__rules">
 						<thead>
 							<tr>
@@ -177,29 +329,16 @@ final class MigrationView {
 							</tr>
 						</thead>
 						<tbody data-wm-warp-rules>
-							<?php if ( array() === $rules ) : ?>
+							<?php if ( array() === $rules && ! $export ) : ?>
 								<tr class="wm-warp__rule wm-warp__rule--auto">
 									<td colspan="3"><?php esc_html_e( 'Both sites have the same address and path; nothing needs to be replaced.', 'wm-warp' ); ?></td>
 								</tr>
 							<?php endif; ?>
 							<?php foreach ( $rules as $rule ) : ?>
-								<tr class="wm-warp__rule wm-warp__rule--auto">
-									<td><code><?php echo esc_html( $rule->find ); ?></code></td>
-									<td><code><?php echo esc_html( $rule->replace ); ?></code></td>
-									<td><?php esc_html_e( 'automatic', 'wm-warp' ); ?></td>
-								</tr>
+								<?php self::render_rule( $rule, '' ); ?>
 							<?php endforeach; ?>
-							<?php foreach ( $protocol as $rule ) : ?>
-								<tr class="wm-warp__rule wm-warp__rule--auto">
-									<td><code><?php echo esc_html( $rule->find ); ?></code></td>
-									<td><code><?php echo esc_html( $rule->replace ); ?></code></td>
-									<td>
-										<label>
-											<input type="checkbox" name="protocol" value="1"<?php checked( $https ); ?>>
-											<?php echo esc_html( $https ? __( 'Convert to HTTPS', 'wm-warp' ) : __( 'Convert to HTTP', 'wm-warp' ) ); ?>
-										</label>
-									</td>
-								</tr>
+							<?php foreach ( (array) $page['protocol'] as $rule ) : ?>
+								<?php self::render_rule( $rule, true === $page['https'] ? __( 'Convert to HTTPS', 'wm-warp' ) : __( 'Convert to HTTP', 'wm-warp' ), true === $page['https'] ); ?>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
@@ -221,13 +360,14 @@ final class MigrationView {
 					<p><button type="button" class="button" data-wm-warp-add-rule><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> <?php esc_html_e( 'Add a row', 'wm-warp' ); ?></button></p>
 					</div>
 				</fieldset>
+				<?php endif; ?>
 
-				<?php $this->render_files( $pull, $items ); ?>
+				<?php $this->render_files( $kind, (array) $page['items'], $available ); ?>
 
 				<div class="notice notice-error inline" data-wm-warp-form-error hidden role="alert"><p></p></div>
 				<div class="wm-warp__submitbar">
-					<button type="submit" class="button button-primary button-hero"><span class="dashicons <?php echo $pull ? 'dashicons-download' : 'dashicons-upload'; ?>" aria-hidden="true"></span> <?php echo esc_html( $pull ? sprintf( /* translators: %s: domain of the other site. */ __( 'Pull from %s', 'wm-warp' ), $host ) : sprintf( /* translators: %s: domain of the other site. */ __( 'Push to %s', 'wm-warp' ), $host ) ); ?></button>
-					<a class="button button-large" href="<?php echo esc_url( AdminPage::url() ); ?>"><?php esc_html_e( 'Cancel', 'wm-warp' ); ?></a>
+					<button type="submit" class="button button-primary button-hero"><span class="dashicons <?php echo esc_attr( $export ? 'dashicons-archive' : $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $submit ); ?></button>
+					<a class="button button-large" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php esc_html_e( 'Cancel', 'wm-warp' ); ?></a>
 				</div>
 			</form>
 
@@ -240,38 +380,18 @@ final class MigrationView {
 				<ol class="wm-warp__stages" data-wm-warp-stages data-done="<?php esc_attr_e( 'done', 'wm-warp' ); ?>" data-active="<?php esc_attr_e( 'in progress', 'wm-warp' ); ?>" aria-label="<?php esc_attr_e( 'Stages of the migration', 'wm-warp' ); ?>"></ol>
 				<div class="wm-warp__progress-bottom">
 					<p class="wm-warp__stats" data-wm-warp-stats></p>
-					<button type="button" class="button" data-wm-warp-cancel><?php esc_html_e( 'Cancel the migration', 'wm-warp' ); ?></button>
+					<button type="button" class="button" data-wm-warp-cancel><?php echo esc_html( $export ? __( 'Cancel the export', 'wm-warp' ) : __( 'Cancel the migration', 'wm-warp' ) ); ?></button>
 				</div>
 			</div>
 
-			<div class="wm-warp__card wm-warp__result" data-wm-warp-result hidden>
-				<h3><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> <?php esc_html_e( 'Done, check the site', 'wm-warp' ); ?></h3>
-				<p data-wm-warp-summary></p>
-				<ul class="wm-warp__warnings" data-wm-warp-warnings hidden></ul>
-				<p class="description">
-					<?php
-					echo esc_html(
-						$pull
-							? __( 'The previous tables and files of this site are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration.', 'wm-warp' )
-							/* translators: %s: domain of the other site. */
-							: sprintf( __( 'The previous tables and files of %s are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration.', 'wm-warp' ), $host )
-					);
-					?>
-				</p>
-				<p class="wm-warp__buttons">
-					<?php if ( ! $pull ) : ?>
-						<a class="button" href="<?php echo esc_url( $connection->url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open the site', 'wm-warp' ); ?></a>
-					<?php endif; ?>
-					<button type="button" class="button button-primary" data-wm-warp-command="confirm"><?php esc_html_e( 'Confirm', 'wm-warp' ); ?></button>
-					<button type="button" class="button" data-wm-warp-command="rollback" data-confirm="<?php esc_attr_e( 'Undo the migration and restore the previous tables and files?', 'wm-warp' ); ?>"><?php esc_html_e( 'Undo', 'wm-warp' ); ?></button>
-				</p>
-			</div>
+			<?php $export ? $this->render_export_result() : $this->render_result( $kind, $host, (string) $page['open_url'] ); ?>
 
 			<div class="wm-warp__card wm-warp__final" data-wm-warp-final hidden>
-				<p data-wm-warp-final-text data-confirmed="<?php esc_attr_e( 'The migration is confirmed.', 'wm-warp' ); ?>" data-rolled-back="<?php esc_attr_e( 'The migration was undone; the previous data are back.', 'wm-warp' ); ?>" data-cancelled="<?php esc_attr_e( 'The migration was cancelled; the target was not changed.', 'wm-warp' ); ?>"></p>
-				<p><a class="button" href="<?php echo esc_url( AdminPage::url() ); ?>"><?php esc_html_e( 'Back to sites', 'wm-warp' ); ?></a></p>
+				<p data-wm-warp-final-text data-confirmed="<?php esc_attr_e( 'The migration is confirmed.', 'wm-warp' ); ?>" data-rolled-back="<?php esc_attr_e( 'The migration was undone; the previous data are back.', 'wm-warp' ); ?>" data-cancelled="<?php echo esc_attr( $export ? __( 'The export was cancelled; no package was created.', 'wm-warp' ) : __( 'The migration was cancelled; the target was not changed.', 'wm-warp' ) ); ?>" data-deleted="<?php esc_attr_e( 'The package was deleted from the server.', 'wm-warp' ); ?>"></p>
+				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php echo esc_html( 'migration' === $noun ? __( 'Back to sites', 'wm-warp' ) : __( 'Back to Export / Import', 'wm-warp' ) ); ?></a></p>
 			</div>
 
+			<?php if ( $here ) : ?>
 			<div class="notice notice-warning inline wm-warp__logged-out" data-wm-warp-logged-out hidden role="status">
 				<p><?php esc_html_e( 'Your user account does not exist in the pulled database, so you were logged out. Confirm and Undo on this page still work: Undo brings your account back and logs you in again. After Confirm, log in with an account of the pulled site.', 'wm-warp' ); ?></p>
 				<p>
@@ -279,10 +399,21 @@ final class MigrationView {
 					<a class="button" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Open the site', 'wm-warp' ); ?></a>
 				</p>
 			</div>
+			<?php endif; ?>
 
 			<div class="wm-warp__card wm-warp__failure" data-wm-warp-failure hidden>
 				<div class="notice notice-error inline" role="alert">
-					<p><strong><?php esc_html_e( 'The migration failed. The target was not changed.', 'wm-warp' ); ?></strong></p>
+					<p><strong>
+						<?php
+						echo esc_html(
+							match ( $noun ) {
+								'export' => __( 'The export failed. No package was created.', 'wm-warp' ),
+								'import' => __( 'The import failed. This site was not changed.', 'wm-warp' ),
+								default  => __( 'The migration failed. The target was not changed.', 'wm-warp' ),
+							}
+						);
+						?>
+					</strong></p>
 					<p data-wm-warp-error-message></p>
 					<p data-wm-warp-error-where></p>
 				</div>
@@ -290,8 +421,89 @@ final class MigrationView {
 					<summary><?php esc_html_e( 'Technical details', 'wm-warp' ); ?></summary>
 					<pre data-wm-warp-error-details></pre>
 				</details>
-				<p><a class="button" href="<?php echo esc_url( AdminPage::url() ); ?>"><?php esc_html_e( 'Back to sites', 'wm-warp' ); ?></a></p>
+				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php esc_html_e( 'Back', 'wm-warp' ); ?></a></p>
 			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * One automatic find & replace row.
+	 *
+	 * @param ReplaceRule $rule    Rule.
+	 * @param string      $option  Label of the checkbox of the protocol rule, empty for an automatic row.
+	 * @param bool        $checked Whether the checkbox is checked.
+	 */
+	private static function render_rule( ReplaceRule $rule, string $option, bool $checked = false ): void {
+		?>
+		<tr class="wm-warp__rule wm-warp__rule--auto">
+			<td><code><?php echo esc_html( $rule->find ); ?></code></td>
+			<td><code><?php echo esc_html( $rule->replace ); ?></code></td>
+			<td>
+				<?php if ( '' === $option ) : ?>
+					<?php esc_html_e( 'automatic', 'wm-warp' ); ?>
+				<?php else : ?>
+					<label><input type="checkbox" name="protocol" value="1"<?php checked( $checked ); ?>> <?php echo esc_html( $option ); ?></label>
+				<?php endif; ?>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * Result of a pull, push or import: Confirm or Undo.
+	 *
+	 * @param string $kind     Kind of the run.
+	 * @param string $host     Domain of the other site.
+	 * @param string $open_url Address of the other site (push).
+	 */
+	private function render_result( string $kind, string $host, string $open_url ): void {
+		?>
+		<div class="wm-warp__card wm-warp__result" data-wm-warp-result hidden>
+			<h3><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> <?php esc_html_e( 'Done, check the site', 'wm-warp' ); ?></h3>
+			<p data-wm-warp-summary></p>
+			<ul class="wm-warp__warnings" data-wm-warp-warnings hidden></ul>
+			<p class="description">
+				<?php
+				echo esc_html(
+					Runner::PUSH === $kind
+						/* translators: %s: domain of the other site. */
+						? sprintf( __( 'The previous tables and files of %s are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration.', 'wm-warp' ), $host )
+						: __( 'The previous tables and files of this site are kept aside. Confirm to delete them, or undo to get the previous state back. The migration is confirmed automatically after 7 days or with the next migration.', 'wm-warp' )
+				);
+				?>
+			</p>
+			<?php if ( Runner::IMPORT === $kind ) : ?>
+				<p class="description"><?php esc_html_e( 'Confirm also deletes the uploaded package from the server.', 'wm-warp' ); ?></p>
+			<?php endif; ?>
+			<p class="wm-warp__buttons">
+				<?php if ( '' !== $open_url ) : ?>
+					<a class="button" href="<?php echo esc_url( $open_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open the site', 'wm-warp' ); ?></a>
+				<?php endif; ?>
+				<button type="button" class="button button-primary" data-wm-warp-command="confirm"><?php esc_html_e( 'Confirm', 'wm-warp' ); ?></button>
+				<button type="button" class="button" data-wm-warp-command="rollback" data-confirm="<?php esc_attr_e( 'Undo the migration and restore the previous tables and files?', 'wm-warp' ); ?>"><?php esc_html_e( 'Undo', 'wm-warp' ); ?></button>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Result of an export: Download and Delete from the server (6.3b).
+	 */
+	private function render_export_result(): void {
+		?>
+		<div class="wm-warp__card wm-warp__result" data-wm-warp-result hidden>
+			<h3><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> <?php esc_html_e( 'The package is ready', 'wm-warp' ); ?></h3>
+			<p data-wm-warp-summary></p>
+			<ul class="wm-warp__warnings" data-wm-warp-warnings hidden></ul>
+			<p class="wm-warp__buttons">
+				<a class="button button-primary button-hero" href="#" data-wm-warp-download><span class="dashicons dashicons-download" aria-hidden="true"></span> <?php esc_html_e( 'Download', 'wm-warp' ); ?></a>
+			</p>
+			<div data-wm-warp-after-download hidden>
+				<p class="description"><?php esc_html_e( 'Wait until the download finishes. Then you can delete the package from the server, so it does not take up space.', 'wm-warp' ); ?></p>
+				<p><button type="button" class="button" data-wm-warp-delete-package data-confirm="<?php esc_attr_e( 'Delete the package from the server? Make sure the download has finished.', 'wm-warp' ); ?>"><?php esc_html_e( 'Delete from the server', 'wm-warp' ); ?></button></p>
+			</div>
+			<p class="description"><?php esc_html_e( 'The package stays in Export / Import → Packages on the server and is deleted automatically after 7 days.', 'wm-warp' ); ?></p>
 		</div>
 		<?php
 	}
@@ -299,18 +511,23 @@ final class MigrationView {
 	/**
 	 * Sections of the file groups: Media, Themes, Plugins. All unchecked by default (4.4).
 	 *
-	 * @param bool                                      $pull  Whether this is a pull.
-	 * @param array<string, list<array<string, mixed>>> $items Plugins and themes: source and target.
+	 * @param string                                    $kind      Kind of the run.
+	 * @param array<string, list<array<string, mixed>>> $items     Plugins and themes: source and target.
+	 * @param array                                     $available Sections the source has.
+	 * @phpstan-param array<mixed> $available
 	 */
-	private function render_files( bool $pull, array $items ): void {
+	private function render_files( string $kind, array $items, array $available ): void {
+		$export   = Runner::EXPORT === $kind;
 		$php_help = __( 'WordPress and page builders (Elementor, Bricks…) do not need PHP in uploads; they store only images, CSS and fonts there. PHP files in uploads are either empty protection files that plugins create by themselves, or malicious code of a hacked site. Turn this on only if you know your site needs them.', 'wm-warp' );
-		?>
+
+		if ( in_array( Groups::UPLOADS, $available, true ) ) :
+			?>
 		<fieldset class="wm-warp__section" data-wm-warp-group>
 			<legend><label><input type="checkbox" name="files_uploads" value="1" data-wm-warp-group-toggle> <span class="dashicons dashicons-admin-media" aria-hidden="true"></span> <?php esc_html_e( 'Media Uploads', 'wm-warp' ); ?></label></legend>
 			<div class="wm-warp__section-body" data-wm-warp-group-body hidden>
 				<label class="wm-warp__choice">
 					<input type="radio" name="uploads_mode" value="sync" checked>
-					<?php esc_html_e( 'Synchronize: transfer new and changed files, delete nothing', 'wm-warp' ); ?>
+					<?php echo esc_html( $export ? __( 'All media files', 'wm-warp' ) : __( 'Synchronize: transfer new and changed files, delete nothing', 'wm-warp' ) ); ?>
 				</label>
 				<label class="wm-warp__choice">
 					<input type="radio" name="uploads_mode" value="since">
@@ -319,11 +536,13 @@ final class MigrationView {
 				<p class="wm-warp__indent" data-wm-warp-since hidden>
 					<label><?php esc_html_e( 'Changed on or after', 'wm-warp' ); ?> <input type="date" name="uploads_since"></label>
 				</p>
-				<label class="wm-warp__choice">
-					<input type="radio" name="uploads_mode" value="mirror">
-					<?php esc_html_e( 'Replace all: the target becomes an exact copy, files only on the target are removed', 'wm-warp' ); ?>
-				</label>
-				<p class="description wm-warp__indent"><?php esc_html_e( 'Only differences are transferred. Replaced and removed files are kept aside until you confirm the migration.', 'wm-warp' ); ?></p>
+				<?php if ( ! $export ) : ?>
+					<label class="wm-warp__choice">
+						<input type="radio" name="uploads_mode" value="mirror">
+						<?php esc_html_e( 'Replace all: the target becomes an exact copy, files only on the target are removed', 'wm-warp' ); ?>
+					</label>
+					<p class="description wm-warp__indent"><?php esc_html_e( 'Only differences are transferred. Replaced and removed files are kept aside until you confirm the migration.', 'wm-warp' ); ?></p>
+				<?php endif; ?>
 				<details class="wm-warp__more">
 					<summary><?php esc_html_e( 'Excluded files and PHP', 'wm-warp' ); ?></summary>
 					<?php $this->render_excludes( 'uploads' ); ?>
@@ -335,44 +554,54 @@ final class MigrationView {
 				</details>
 			</div>
 		</fieldset>
-		<?php
-		$this->render_items(
-			'themes',
-			__( 'Themes', 'wm-warp' ),
-			array(
-				'active'   => __( 'Only the active theme (with its parent theme)', 'wm-warp' ),
-				'all'      => __( 'All themes', 'wm-warp' ),
-				'selected' => __( 'Only selected themes', 'wm-warp' ),
-				'except'   => __( 'All themes except the selected ones', 'wm-warp' ),
-			),
-			$items['themes_source'],
-			$items['themes_target']
-		);
-		$this->render_items(
-			'plugins',
-			__( 'Plugins', 'wm-warp' ),
-			array(
-				'all'      => __( 'All plugins', 'wm-warp' ),
-				'active'   => __( 'Only active plugins', 'wm-warp' ),
-				'selected' => __( 'Only selected plugins', 'wm-warp' ),
-				'except'   => __( 'All plugins except the selected ones', 'wm-warp' ),
-			),
-			$items['plugins_source'],
-			$items['plugins_target']
-		);
-		unset( $pull );
+			<?php
+		endif;
+
+		if ( in_array( Groups::THEMES, $available, true ) ) {
+			$this->render_items(
+				$kind,
+				'themes',
+				__( 'Themes', 'wm-warp' ),
+				array(
+					'active'   => __( 'Only the active theme (with its parent theme)', 'wm-warp' ),
+					'all'      => __( 'All themes', 'wm-warp' ),
+					'selected' => __( 'Only selected themes', 'wm-warp' ),
+					'except'   => __( 'All themes except the selected ones', 'wm-warp' ),
+				),
+				$items['themes_source'],
+				$items['themes_target']
+			);
+		}
+
+		if ( in_array( Groups::PLUGINS, $available, true ) ) {
+			$this->render_items(
+				$kind,
+				'plugins',
+				__( 'Plugins', 'wm-warp' ),
+				array(
+					'all'      => __( 'All plugins', 'wm-warp' ),
+					'active'   => __( 'Only active plugins', 'wm-warp' ),
+					'selected' => __( 'Only selected plugins', 'wm-warp' ),
+					'except'   => __( 'All plugins except the selected ones', 'wm-warp' ),
+				),
+				$items['plugins_source'],
+				$items['plugins_target']
+			);
+		}
 	}
 
 	/**
 	 * Section of plugins or themes with the list of the source and the version change on the target.
 	 *
+	 * @param string                     $kind   Kind of the run.
 	 * @param string                     $group  Group.
 	 * @param string                     $title  Title.
 	 * @param array<string, string>      $modes  Modes; the first is the default.
 	 * @param list<array<string, mixed>> $source Items of the source.
 	 * @param list<array<string, mixed>> $target Items of the target.
 	 */
-	private function render_items( string $group, string $title, array $modes, array $source, array $target ): void {
+	private function render_items( string $kind, string $group, string $title, array $modes, array $source, array $target ): void {
+		$export   = Runner::EXPORT === $kind;
 		$versions = array();
 		foreach ( $target as $item ) {
 			$versions[ (string) $item['item'] ] = (string) $item['version'];
@@ -395,7 +624,13 @@ final class MigrationView {
 						<?php foreach ( $source as $item ) : ?>
 							<?php
 							$name   = (string) $item['item'];
-							$status = self::version_status( (string) $item['version'], $versions[ $name ] ?? null );
+							$status = $export
+								? array(
+									'kind' => 'same',
+									/* translators: %s: version. */
+									'text' => sprintf( __( 'version %s', 'wm-warp' ), (string) $item['version'] ),
+								)
+								: self::version_status( (string) $item['version'], $versions[ $name ] ?? null );
 							$link   = true === ( $item['link'] ?? false );
 							?>
 							<li class="wm-warp__item<?php echo 'downgrade' === $status['kind'] ? ' wm-warp__item--warning' : ''; ?>" data-active="<?php echo true === ( $item['active'] ?? false ) ? '1' : '0'; ?>">
@@ -409,7 +644,9 @@ final class MigrationView {
 					</ul>
 					<p class="description wm-warp__items-empty" data-wm-warp-items-empty hidden><?php esc_html_e( 'Nothing on the source matches this choice.', 'wm-warp' ); ?></p>
 				<?php endif; ?>
-				<p class="description"><?php esc_html_e( 'Each chosen item is replaced as a whole folder, so no files of the old version stay behind. Items that are only on the target stay as they are.', 'wm-warp' ); ?></p>
+				<?php if ( ! $export ) : ?>
+					<p class="description"><?php esc_html_e( 'Each chosen item is replaced as a whole folder, so no files of the old version stay behind. Items that are only on the target stay as they are.', 'wm-warp' ); ?></p>
+				<?php endif; ?>
 				<details class="wm-warp__more">
 					<summary><?php esc_html_e( 'Excluded files', 'wm-warp' ); ?></summary>
 					<?php $this->render_excludes( $group ); ?>
@@ -501,16 +738,23 @@ final class MigrationView {
 			'plugins' => Items::plugins(),
 			'themes'  => Items::themes(),
 		);
-		$list   = static function ( mixed $items ): array {
-			return array_values( array_filter( is_array( $items ) ? $items : array(), static fn( mixed $item ): bool => is_array( $item ) && is_string( $item['item'] ?? null ) ) );
-		};
 
 		return array(
-			'plugins_source' => $list( $pull ? ( $remote['plugins'] ?? null ) : $local['plugins'] ),
-			'plugins_target' => $list( $pull ? $local['plugins'] : ( $remote['plugins'] ?? null ) ),
-			'themes_source'  => $list( $pull ? ( $remote['themes'] ?? null ) : $local['themes'] ),
-			'themes_target'  => $list( $pull ? $local['themes'] : ( $remote['themes'] ?? null ) ),
+			'plugins_source' => self::list( $pull ? ( $remote['plugins'] ?? null ) : $local['plugins'] ),
+			'plugins_target' => self::list( $pull ? $local['plugins'] : ( $remote['plugins'] ?? null ) ),
+			'themes_source'  => self::list( $pull ? ( $remote['themes'] ?? null ) : $local['themes'] ),
+			'themes_target'  => self::list( $pull ? $local['themes'] : ( $remote['themes'] ?? null ) ),
 		);
+	}
+
+	/**
+	 * Valid plugins or themes from a list.
+	 *
+	 * @param mixed $items Items.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function list( mixed $items ): array {
+		return array_values( array_filter( is_array( $items ) ? $items : array(), static fn( mixed $item ): bool => is_array( $item ) && is_string( $item['item'] ?? null ) ) );
 	}
 
 	/**

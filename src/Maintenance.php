@@ -11,11 +11,13 @@ namespace WM\Warp;
 
 use WM\Warp\Migration\Target;
 use WM\Warp\Migration\Runner;
+use WM\Warp\Package\Packages;
 use WM\Warp\Support\Log;
 
 /**
  * A migration that nobody confirmed is confirmed automatically after 7 days, so the set-aside tables
- * and files do not take up space forever. Runs daily through WP-Cron and on visits of the admin.
+ * and files do not take up space forever; packages older than 7 days are deleted (6.3b). Runs daily
+ * through WP-Cron and on visits of the admin.
  */
 final class Maintenance {
 
@@ -52,6 +54,9 @@ final class Maintenance {
 			}
 
 			Runner::expire( $limit );
+
+			$run = Runner::current();
+			Packages::cleanup( time() - Packages::KEEP_SECONDS, null !== $run && in_array( $run['status'], array( Runner::RUNNING, Runner::DONE ), true ) ? (string) ( $run['package'] ?? '' ) : '' );
 
 			if ( wp_doing_cron() ) {
 				Log::cleanup();
