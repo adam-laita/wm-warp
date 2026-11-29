@@ -253,7 +253,15 @@ final class Runner {
 					$this->save( $state );
 				} while ( 'tables' === $state['phase'] && microtime( true ) < $deadline );
 			} elseif ( 'files' === $state['phase'] ) {
-				$state = $this->file_run( $state )->work( $state, $deadline, fn( array $current ) => $this->save( $current ) );
+				// Each saved state is confirmed by the target; after an error the migration goes on from the last one.
+				$state = $this->file_run( $state )->work(
+					$state,
+					$deadline,
+					function ( array $current ) use ( &$state ): void {
+						$state = $current;
+						$this->save( $current );
+					}
+				);
 				if ( 'swap' === $state['files']['step'] ) {
 					$state['phase'] = 'swap';
 				}

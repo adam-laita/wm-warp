@@ -138,6 +138,11 @@ final class Stager {
 
 			$position += $part['length'];
 
+			if ( $part['offset'] > 0 && self::already_complete( $target, $part ) ) {
+				$written += $part['final'] ? 1 : 0;
+				continue;
+			}
+
 			Fs::write( $target . self::PART_SUFFIX, $part['offset'], $data );
 
 			if ( ! $part['final'] ) {
@@ -158,6 +163,33 @@ final class Stager {
 		}
 
 		return array( 'written' => $written );
+	}
+
+	/**
+	 * Whether a later part arrived again for a file that is already complete.
+	 *
+	 * A request the source repeats after a network error may have been written here already: the
+	 * file was then completed and its partial file is gone. Writing the part again would start a new
+	 * partial file without its beginning, so the part is skipped when the complete file matches.
+	 *
+	 * @param string                                                                                                         $target Staged file.
+	 * @param array{group: string, path: string, offset: int, length: int, size: int, mtime: int, final: bool, hash: string} $part   Part.
+	 * @throws \UnexpectedValueException When the beginning of the file is missing.
+	 */
+	private static function already_complete( string $target, array $part ): bool {
+		$partial = Fs::stat( $target . self::PART_SUFFIX );
+
+		if ( null !== $partial && $partial[0] >= $part['offset'] ) {
+			return false;
+		}
+
+		$complete = Fs::stat( $target );
+
+		if ( null !== $complete && $complete[0] === $part['size'] && ( ! $part['final'] || '' === $part['hash'] || Fs::hash( $target ) === $part['hash'] ) ) {
+			return true;
+		}
+
+		throw new \UnexpectedValueException( sprintf( 'The beginning of the file %s did not arrive.', $part['path'] ) );
 	}
 
 	/**
