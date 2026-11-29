@@ -4,7 +4,7 @@ Tags: migration, push, pull, database, sync
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 0.3.2
+Stable tag: 0.4.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,6 +17,7 @@ WM Warp moves data between two WordPress sites that both have the plugin install
 * Pull and push the database, with find & replace of addresses and paths, also inside serialized data and JSON.
 * Pull and push media, themes and plugins; only changed files are transferred.
 * Undo: the previous tables and files are kept aside until the migration is confirmed.
+* Export the site into a ZIP package and import it on another site, or import a plain SQL file (.sql, .sql.gz) from another tool.
 * Sites connect with a key; every request is signed and encrypted. HTTP authentication and the IP address of the server are supported.
 
 The plugin is made for the needs of WebManiak. It is provided as is, without support. See README.md for details and credits.
