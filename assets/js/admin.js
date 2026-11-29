@@ -492,7 +492,7 @@
 
 	// Import: the package is uploaded in parts (upload_max_filesize does not limit it), then the import form opens.
 	document.querySelectorAll( '[data-wm-warp-upload]' ).forEach( function ( box ) {
-		var input = box.querySelector( '[data-wm-warp-upload-file]' );
+		var inputs = box.querySelectorAll( '[data-wm-warp-upload-file]' );
 		var progress = box.querySelector( '[data-wm-warp-upload-progress]' );
 		var bar = progress.querySelector( 'progress' );
 		var text = box.querySelector( '[data-wm-warp-upload-text]' );
@@ -502,10 +502,62 @@
 
 		var fail = function ( message ) {
 			uploading = false;
-			input.disabled = false;
+			inputs.forEach( function ( input ) {
+				input.disabled = false;
+				input.value = '';
+			} );
 			progress.hidden = true;
 			errorBox.querySelector( 'p' ).textContent = message;
 			errorBox.hidden = false;
+		};
+
+		var request = function ( body ) {
+			return fetch( box.getAttribute( 'data-ajax' ), { method: 'POST', body: body, credentials: 'same-origin' } )
+				.then( function ( response ) {
+					return response.json().catch( function () {
+						throw new Error( 'HTTP ' + response.status );
+					} );
+				} )
+				.then( function ( json ) {
+					if ( ! json || ! json.success ) {
+						var failure = new Error( json && json.data && json.data.message ? json.data.message : 'Error' );
+						failure.final = true;
+						throw failure;
+					}
+					return json.data;
+				} );
+		};
+
+		// An SQL file becomes a package on the server in steps of a few seconds, then the import form opens.
+		var convert = function ( file, id, attempt ) {
+			var body = new FormData();
+			body.append( 'action', 'wm_warp_package' );
+			body.append( 'command', 'convert' );
+			body.append( 'nonce', box.getAttribute( 'data-nonce' ) );
+			body.append( 'package', id );
+			body.append( 'name', file.name );
+
+			request( body )
+				.then( function ( data ) {
+					bar.value = data.percent;
+					text.textContent = data.text;
+
+					if ( data.done ) {
+						uploading = false;
+						window.location.href = data.url;
+						return;
+					}
+					convert( file, id, 0 );
+				} )
+				.catch( function ( error ) {
+					if ( ! error.final && attempt < 3 ) {
+						window.setTimeout( function () {
+							convert( file, id, attempt + 1 );
+						}, 2000 * ( attempt + 1 ) );
+						return;
+					}
+					fail( error.message );
+				} );
 		};
 
 		var send = function ( file, id, offset, attempt ) {
@@ -514,6 +566,7 @@
 			body.append( 'command', 'upload' );
 			body.append( 'nonce', box.getAttribute( 'data-nonce' ) );
 			body.append( 'package', id );
+			body.append( 'name', file.name );
 			body.append( 'offset', String( offset ) );
 			body.append( 'total', String( file.size ) );
 			body.append( 'chunk', file.slice( offset, offset + chunk ), 'chunk.bin' );
@@ -522,31 +575,25 @@
 			bar.value = percent;
 			text.textContent = text.getAttribute( 'data-uploading' ).replace( '%1$s', file.name ).replace( '%2$s', percent + ' %' );
 
-			fetch( box.getAttribute( 'data-ajax' ), { method: 'POST', body: body, credentials: 'same-origin' } )
-				.then( function ( response ) {
-					return response.json().catch( function () {
-						throw new Error( 'HTTP ' + response.status );
-					} );
-				} )
-				.then( function ( json ) {
-					if ( ! json || ! json.success ) {
-						var message = json && json.data && json.data.message ? json.data.message : 'Error';
-						var failure = new Error( message );
-						failure.final = true;
-						throw failure;
-					}
-
-					if ( json.data.done ) {
+			request( body )
+				.then( function ( data ) {
+					if ( data.done ) {
 						uploading = false;
-						window.location.href = json.data.url;
+						window.location.href = data.url;
 						return;
 					}
 
-					if ( json.data.received >= file.size ) {
+					if ( data.convert ) {
+						text.textContent = text.getAttribute( 'data-checking' );
+						convert( file, data.package, 0 );
+						return;
+					}
+
+					if ( data.received >= file.size ) {
 						text.textContent = text.getAttribute( 'data-checking' );
 					}
 
-					send( file, json.data.package, json.data.received, 0 );
+					send( file, data.package, data.received, 0 );
 				} )
 				.catch( function ( error ) {
 					// A network error: the same part is sent again a few times.
@@ -560,18 +607,23 @@
 				} );
 		};
 
-		input.addEventListener( 'change', function () {
-			var file = input.files && input.files[ 0 ];
+		inputs.forEach( function ( input ) {
+			input.addEventListener( 'change', function () {
+				var file = input.files && input.files[ 0 ];
 
-			if ( ! file ) {
-				return;
-			}
+				if ( ! file ) {
+					return;
+				}
 
-			errorBox.hidden = true;
-			progress.hidden = false;
-			input.disabled = true;
-			uploading = true;
-			send( file, '', 0, 0 );
+				errorBox.hidden = true;
+				progress.hidden = false;
+				bar.value = 0;
+				inputs.forEach( function ( other ) {
+					other.disabled = true;
+				} );
+				uploading = true;
+				send( file, '', 0, 0 );
+			} );
 		} );
 
 		window.addEventListener( 'beforeunload', function ( event ) {

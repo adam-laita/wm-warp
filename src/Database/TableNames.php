@@ -10,13 +10,15 @@ declare(strict_types=1);
 namespace WM\Warp\Database;
 
 /**
- * Temporary tables (new data being loaded) and set-aside tables (replaced data kept for Undo).
+ * Temporary tables (new data being loaded), set-aside tables (replaced data kept for Undo) and
+ * copies of tables from an SQL file being checked (SqlConverter).
  * Pure logic without WordPress calls.
  */
 final class TableNames {
 
 	public const TEMP_PREFIX   = 'wmwt_';
 	public const BACKUP_PREFIX = 'wmwb_';
+	public const SCAN_PREFIX   = 'wmws_';
 
 	private const MAX_LENGTH = 64;
 
@@ -44,7 +46,7 @@ final class TableNames {
 	 * @param string $table Table name.
 	 */
 	public static function is_internal( string $table ): bool {
-		return str_starts_with( $table, self::TEMP_PREFIX ) || str_starts_with( $table, self::BACKUP_PREFIX );
+		return str_starts_with( $table, self::TEMP_PREFIX ) || str_starts_with( $table, self::BACKUP_PREFIX ) || str_starts_with( $table, self::SCAN_PREFIX );
 	}
 
 	/**

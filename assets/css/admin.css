@@ -1311,6 +1311,16 @@
 	accent-color: rgb(var(--wm-warp-pink));
 }
 
+.wm-warp__import-choices > div + div {
+	margin-top: 0.5rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid rgba(var(--wm-warp-purple-dark), 0.12);
+}
+
+.wm-warp__import-choices p {
+	margin: 0 0 0.75rem;
+}
+
 .wm-warp__file {
 	position: relative;
 	overflow: hidden;

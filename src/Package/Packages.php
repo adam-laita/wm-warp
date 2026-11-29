@@ -17,7 +17,7 @@ use WM\Warp\Support\Storage;
  * Every package is "<id>.zip" with an ID of 32 random hexadecimal characters, so nobody can guess the
  * address even on nginx, where the deny files do not work; downloads go only through PHP with a
  * capability check. A package being written has a side file "<id>.zip.cd", an upload in progress is
- * "<id>.upload". The list is read from the files on disk (it survives replacing the database).
+ * "<id>.upload", an uploaded SQL file waiting to become a package is "<id>.sql" or "<id>.sql.gz". The list is read from the files on disk (it survives replacing the database).
  * Packages older than 7 days are deleted automatically (6.3b).
  */
 final class Packages {
@@ -66,7 +66,7 @@ final class Packages {
 	 * Path of a package file.
 	 *
 	 * @param string $id        Package ID.
-	 * @param string $extension ".zip" or ".upload".
+	 * @param string $extension ".zip", ".upload", ".sql" or ".sql.gz".
 	 * @throws \UnexpectedValueException When the ID is invalid.
 	 */
 	public static function path( string $id, string $extension = '.zip' ): string {
@@ -192,7 +192,7 @@ final class Packages {
 			return;
 		}
 
-		foreach ( array( '.zip', '.zip.cd', '.upload' ) as $extension ) {
+		foreach ( array( '.zip', '.zip.cd', '.upload', SqlConverter::SQL, SqlConverter::GZ ) as $extension ) {
 			$path = self::path( $id, $extension );
 
 			if ( file_exists( $path ) ) {

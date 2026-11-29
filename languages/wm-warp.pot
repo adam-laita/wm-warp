@@ -341,7 +341,24 @@ msgid "Back"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "The address of the original site was not found in the SQL file. Add a row to the find & replace with the old address, for example //old-site.com → //this-site.com."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The SQL file does not say in which folder the original site was. If the database contains paths to files, add a row with the old path to the find & replace."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Import an SQL file into this site"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Import a package into this site"
+msgstr ""
+
+#. translators: %s: name of the SQL file.
+#: src/Admin/MigrationView.php
+msgid "SQL file %s"
 msgstr ""
 
 #. translators: %s: date and time of the export.
@@ -751,12 +768,16 @@ msgstr ""
 msgid "The upload is larger than announced. Start it again."
 msgstr ""
 
-#: src/Admin/PackageActions.php src/Package/Packages.php
+#: src/Admin/PackageActions.php src/Package/Packages.php src/Package/SqlConverter.php
 msgid "The folder wp-content/wm-warp is not writable."
 msgstr ""
 
 #: src/Admin/PackageActions.php
 msgid "The part could not be saved; the disk may be full."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "The file is not a .gz archive."
 msgstr ""
 
 #: src/Admin/PackageActions.php
@@ -963,11 +984,31 @@ msgid "Import"
 msgstr ""
 
 #: src/Admin/TransferView.php
-msgid "Upload a ZIP package exported by Warp. Before anything changes, you choose what to import and check the find & replace."
+msgid "Before anything changes, you choose what to import and check the find & replace."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Upload a ZIP package exported by Warp"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "The database and files of the site, as chosen at the export."
 msgstr ""
 
 #: src/Admin/TransferView.php
 msgid "Choose a ZIP package"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Or upload an SQL file alone"
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Only the database (.sql or .sql.gz) from phpMyAdmin, mysqldump, WP-CLI or another tool. The file is checked first; only tables and their rows are imported."
+msgstr ""
+
+#: src/Admin/TransferView.php
+msgid "Choose an SQL file"
 msgstr ""
 
 #. translators: 1: file name, 2: percentage uploaded.
@@ -1005,6 +1046,11 @@ msgstr ""
 
 #: src/Admin/TransferView.php
 msgid "Unknown file"
+msgstr ""
+
+#. translators: %s: name of the SQL file.
+#: src/Admin/TransferView.php
+msgid "from the SQL file %s"
 msgstr ""
 
 #: src/Admin/TransferView.php
@@ -1199,7 +1245,7 @@ msgstr ""
 msgid "Choose what to import: the database, media, themes or plugins."
 msgstr ""
 
-#: src/Migration/Runner.php
+#: src/Migration/Runner.php src/Package/SqlConverter.php
 msgid "Another migration is running on this site. Wait until it ends or cancel it."
 msgstr ""
 
@@ -1208,7 +1254,7 @@ msgid "No table is chosen for the migration."
 msgstr ""
 
 #. translators: %s: error reported by the database.
-#: src/Migration/Runner.php
+#: src/Migration/Runner.php src/Package/SqlConverter.php
 msgid "The database refused a statement: %s"
 msgstr ""
 
@@ -1259,6 +1305,75 @@ msgstr ""
 
 #: src/Package/Packages.php
 msgid "The package was created by a newer version of Warp. Update Warp on this site first."
+msgstr ""
+
+#: src/Package/SqlConverter.php
+msgid "The SQL file is no longer on the server. Upload it again."
+msgstr ""
+
+#: src/Package/SqlConverter.php
+msgid "The .gz file is damaged."
+msgstr ""
+
+#: src/Package/SqlConverter.php
+msgid "The SQL file could not be unpacked; the disk may be full."
+msgstr ""
+
+#. translators: 1: size of the unpacked SQL file, 2: free space.
+#: src/Package/SqlConverter.php
+msgid "There is not enough free disk space on this server: the unpacked SQL file has %1$s and its import needs about as much again, only %2$s is free."
+msgstr ""
+
+#. translators: %s: name of a character set.
+#: src/Package/SqlConverter.php
+msgid "The SQL file is in the character set %s. Export it again in UTF-8 (utf8mb4)."
+msgstr ""
+
+#. translators: %s: table name.
+#: src/Package/SqlConverter.php
+msgid "The SQL file inserts rows into the table %s but does not create it. Export the structure of the tables together with the data."
+msgstr ""
+
+#. translators: %s: beginning of an SQL statement.
+#: src/Package/SqlConverter.php
+msgid "The SQL file contains a statement that Warp does not import: %s. Warp imports only tables and their rows (CREATE TABLE and INSERT); views, triggers, procedures, users and other changes are refused."
+msgstr ""
+
+#: src/Package/SqlConverter.php
+msgid "A CREATE TABLE statement of the SQL file could not be read."
+msgstr ""
+
+#: src/Package/SqlConverter.php
+msgid "The SQL file contains no tables."
+msgstr ""
+
+#. translators: 1: table name, 2: column name.
+#: src/Package/SqlConverter.php
+msgid "The rows of the table %1$s in the SQL file have no value of the column %2$s. Export the data with complete INSERT statements."
+msgstr ""
+
+#. translators: %s: size of the unpacked part.
+#: src/Package/SqlConverter.php
+msgid "Unpacking the SQL file: %s"
+msgstr ""
+
+#. translators: %s: percentage.
+#: src/Package/SqlConverter.php
+msgid "Checking the SQL file: %s"
+msgstr ""
+
+#: src/Package/SqlConverter.php
+msgid "The SQL file is ready for the import."
+msgstr ""
+
+#. translators: %s: percentage.
+#: src/Package/SqlConverter.php
+msgid "Preparing the rows for the import: %s"
+msgstr ""
+
+#. translators: %s: technical description of the problem.
+#: src/Package/SqlConverter.php
+msgid "The SQL file cannot be read: %s"
 msgstr ""
 
 #: src/Sites/Connector.php

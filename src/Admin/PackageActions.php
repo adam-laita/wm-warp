@@ -11,6 +11,7 @@ namespace WM\Warp\Admin;
 
 use WM\Warp\Migration\Runner;
 use WM\Warp\Package\Packages;
+use WM\Warp\Package\SqlConverter;
 use WM\Warp\Support\Bytes;
 
 /**
@@ -18,7 +19,7 @@ use WM\Warp\Support\Bytes;
  *
  * - Upload (admin-ajax): the browser sends the ZIP in parts, so upload_max_filesize does not limit
  *   the package and an interrupted upload can go on (6.3). The finished file is checked before it
- *   is accepted.
+ *   is accepted. An SQL file (.sql, .sql.gz) is then turned into a package step by step ("convert").
  * - Download (admin-post): streamed by PHP with resuming (Range), the packages are not reachable
  *   from the web.
  * - Delete (admin-ajax and admin-post).
@@ -98,6 +99,10 @@ final class PackageActions {
 				wp_send_json_success( $this->upload( $id ) );
 			}
 
+			if ( 'convert' === $command ) {
+				wp_send_json_success( self::convert( $id ) );
+			}
+
 			throw new \RuntimeException( __( 'Unknown command.', 'wm-warp' ) );
 		} catch ( \Throwable $error ) {
 			wp_send_json_error( array( 'message' => $error->getMessage() ) );
@@ -116,6 +121,7 @@ final class PackageActions {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
 		$offset = isset( $_POST['offset'] ) ? absint( $_POST['offset'] ) : 0;
 		$total  = isset( $_POST['total'] ) ? absint( $_POST['total'] ) : 0;
+		$name   = isset( $_POST['name'] ) ? wp_basename( sanitize_text_field( wp_unslash( $_POST['name'] ) ) ) : '';
 		$file   = isset( $_FILES['chunk']['tmp_name'] ) && is_string( $_FILES['chunk']['tmp_name'] ) ? $_FILES['chunk']['tmp_name'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Temporary path from PHP, checked by is_uploaded_file().
 		// phpcs:enable
 
@@ -176,6 +182,25 @@ final class PackageActions {
 			);
 		}
 
+		$sql = self::sql_extension( $name );
+
+		if ( '' !== $sql ) {
+			// The SQL file becomes a package first (SqlConverter); the browser then sends "convert".
+			if ( SqlConverter::GZ === $sql && "\x1f\x8b" !== (string) file_get_contents( $path, false, null, 0, 2 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local package file.
+				Packages::delete( $id );
+				throw new \RuntimeException( __( 'The file is not a .gz archive.', 'wm-warp' ) );
+			}
+
+			rename( $path, Packages::path( $id, $sql ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+
+			return array(
+				'package'  => $id,
+				'received' => $received,
+				'done'     => false,
+				'convert'  => true,
+			);
+		}
+
 		try {
 			Packages::read_manifest( $path );
 		} catch ( \UnexpectedValueException $error ) {
@@ -196,6 +221,45 @@ final class PackageActions {
 					'package' => $id,
 				)
 			),
+		);
+	}
+
+	/**
+	 * Extension under which an uploaded SQL file is stored; empty for a ZIP package.
+	 *
+	 * @param string $name Name of the uploaded file.
+	 */
+	public static function sql_extension( string $name ): string {
+		$name = strtolower( $name );
+
+		if ( str_ends_with( $name, '.sql.gz' ) || str_ends_with( $name, '.gz' ) ) {
+			return SqlConverter::GZ;
+		}
+
+		return str_ends_with( $name, '.sql' ) ? SqlConverter::SQL : '';
+	}
+
+	/**
+	 * One step of turning an uploaded SQL file into a package.
+	 *
+	 * @param string $id ID of the uploaded file.
+	 * @return array<string, mixed>
+	 */
+	private static function convert( string $id ): array {
+		// Nonce checked in ajax().
+		$name   = isset( $_POST['name'] ) ? wp_basename( sanitize_text_field( wp_unslash( $_POST['name'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$result = SqlConverter::step( $id, $name );
+
+		return $result + array(
+			'url' => $result['done']
+				? AdminPage::url(
+					array(
+						'tab'     => 'transfer',
+						'view'    => 'import',
+						'package' => $result['package'],
+					)
+				)
+				: '',
 		);
 	}
 

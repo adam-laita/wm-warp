@@ -155,18 +155,31 @@ final class MigrationView {
 		$items  = PackageReader::items( $manifest );
 		$tables = PackageReader::choose_tables( $manifest, array( 'mode' => Schema::MODE_ALL ) )['all'];
 		$files  = PackageReader::files( $manifest );
+		$sql    = 'sql' === self::text( $source, 'origin' );
+		$notice = '';
+
+		if ( $sql ) {
+			$notice = '' === self::text( $source, 'home' )
+				? __( 'The address of the original site was not found in the SQL file. Add a row to the find & replace with the old address, for example //old-site.com → //this-site.com.', 'wm-warp' )
+				: __( 'The SQL file does not say in which folder the original site was. If the database contains paths to files, add a row with the old path to the find & replace.', 'wm-warp' );
+		}
 
 		$this->render_page(
 			array(
 				'kind'       => Runner::IMPORT,
-				'title'      => __( 'Import a package into this site', 'wm-warp' ),
+				'title'      => $sql ? __( 'Import an SQL file into this site', 'wm-warp' ) : __( 'Import a package into this site', 'wm-warp' ),
 				'back'       => $back,
 				'back_label' => __( 'Export / Import', 'wm-warp' ),
 				'switch'     => '',
+				'notice'     => $notice,
+				'same'       => ! $sql || '' !== self::text( $source, 'home' ),
 				'source'     => array(
-					AdminPage::host( self::text( $source, 'home' ) ),
-					/* translators: %s: date and time of the export. */
-					sprintf( __( 'package from %s', 'wm-warp' ), AdminPage::date( (int) ( $manifest['created'] ?? 0 ) ) ),
+					'' !== self::text( $source, 'home' ) ? AdminPage::host( self::text( $source, 'home' ) ) : self::text( $source, 'file' ),
+					$sql
+						/* translators: %s: name of the SQL file. */
+						? sprintf( __( 'SQL file %s', 'wm-warp' ), self::text( $source, 'file' ) )
+						/* translators: %s: date and time of the export. */
+						: sprintf( __( 'package from %s', 'wm-warp' ), AdminPage::date( (int) ( $manifest['created'] ?? 0 ) ) ),
 				),
 				'target'     => array( AdminPage::host( self::text( $local, 'home' ) ), __( 'this site', 'wm-warp' ) ),
 				'hidden'     => array(
@@ -265,6 +278,10 @@ final class MigrationView {
 			endif;
 			?>
 
+			<?php if ( '' !== (string) ( $page['notice'] ?? '' ) ) : ?>
+				<div class="notice notice-warning inline"><p><?php echo esc_html( (string) $page['notice'] ); ?></p></div>
+			<?php endif; ?>
+
 			<form class="wm-warp__migration-form" data-wm-warp-migration-form>
 				<?php foreach ( (array) $page['hidden'] as $name => $value ) : ?>
 					<input type="hidden" name="<?php echo esc_attr( (string) $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>">
@@ -329,7 +346,7 @@ final class MigrationView {
 							</tr>
 						</thead>
 						<tbody data-wm-warp-rules>
-							<?php if ( array() === $rules && ! $export ) : ?>
+							<?php if ( array() === $rules && ! $export && false !== ( $page['same'] ?? true ) ) : ?>
 								<tr class="wm-warp__rule wm-warp__rule--auto">
 									<td colspan="3"><?php esc_html_e( 'Both sites have the same address and path; nothing needs to be replaced.', 'wm-warp' ); ?></td>
 								</tr>

@@ -40,13 +40,27 @@ final class TransferView {
 
 			<section class="wm-warp__card wm-warp__transfer-action" data-wm-warp-upload data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( PackageActions::AJAX ) ); ?>" data-chunk="<?php echo esc_attr( (string) PackageActions::chunk_size() ); ?>" data-leave="<?php esc_attr_e( 'The package is still uploading. Leaving the page stops it.', 'wm-warp' ); ?>">
 				<h2><span class="dashicons dashicons-upload" aria-hidden="true"></span> <?php esc_html_e( 'Import', 'wm-warp' ); ?></h2>
-				<p><?php esc_html_e( 'Upload a ZIP package exported by Warp. Before anything changes, you choose what to import and check the find & replace.', 'wm-warp' ); ?></p>
-				<p>
-					<label class="button button-primary button-hero wm-warp__file">
-						<input type="file" accept=".zip,application/zip" data-wm-warp-upload-file>
-						<?php esc_html_e( 'Choose a ZIP package', 'wm-warp' ); ?>
-					</label>
-				</p>
+				<p><?php esc_html_e( 'Before anything changes, you choose what to import and check the find & replace.', 'wm-warp' ); ?></p>
+				<div class="wm-warp__import-choices">
+					<div>
+						<p><strong><?php esc_html_e( 'Upload a ZIP package exported by Warp', 'wm-warp' ); ?></strong><br><span class="wm-warp__muted"><?php esc_html_e( 'The database and files of the site, as chosen at the export.', 'wm-warp' ); ?></span></p>
+						<p>
+							<label class="button button-primary button-hero wm-warp__file">
+								<input type="file" accept=".zip,application/zip" data-wm-warp-upload-file>
+								<?php esc_html_e( 'Choose a ZIP package', 'wm-warp' ); ?>
+							</label>
+						</p>
+					</div>
+					<div>
+						<p><strong><?php esc_html_e( 'Or upload an SQL file alone', 'wm-warp' ); ?></strong><br><span class="wm-warp__muted"><?php esc_html_e( 'Only the database (.sql or .sql.gz) from phpMyAdmin, mysqldump, WP-CLI or another tool. The file is checked first; only tables and their rows are imported.', 'wm-warp' ); ?></span></p>
+						<p>
+							<label class="button button-hero wm-warp__file">
+								<input type="file" accept=".sql,.gz,application/sql,application/gzip" data-wm-warp-upload-file>
+								<?php esc_html_e( 'Choose an SQL file', 'wm-warp' ); ?>
+							</label>
+						</p>
+					</div>
+				</div>
 				<div data-wm-warp-upload-progress hidden>
 					<progress max="100" value="0"></progress>
 					<p class="wm-warp__muted" data-wm-warp-upload-text data-uploading="<?php /* translators: 1: file name, 2: percentage uploaded. */ esc_attr_e( 'Uploading %1$s: %2$s', 'wm-warp' ); ?>" data-checking="<?php esc_attr_e( 'Checking the package…', 'wm-warp' ); ?>"></p>
@@ -102,8 +116,17 @@ final class TransferView {
 								<strong><?php esc_html_e( 'Unknown file', 'wm-warp' ); ?></strong>
 								<br><span class="wm-warp__muted"><?php echo esc_html( $package['error'] ); ?></span>
 							<?php else : ?>
-								<strong><?php echo esc_html( AdminPage::host( is_string( $source['home'] ?? null ) ? $source['home'] : '' ) ); ?></strong>
+								<?php $from_sql = 'sql' === ( $source['origin'] ?? '' ) && is_string( $source['file'] ?? null ); ?>
+								<strong><?php echo esc_html( '' !== (string) ( $source['home'] ?? '' ) ? AdminPage::host( (string) $source['home'] ) : ( $from_sql ? (string) $source['file'] : '' ) ); ?></strong>
 								<br><span class="wm-warp__muted"><?php echo esc_html( AdminPage::date( (int) ( $manifest['created'] ?? 0 ) ) ); ?></span>
+								<?php if ( $from_sql ) : ?>
+									<br><span class="wm-warp__muted">
+									<?php
+									/* translators: %s: name of the SQL file. */
+									echo esc_html( sprintf( __( 'from the SQL file %s', 'wm-warp' ), (string) $source['file'] ) );
+									?>
+									</span>
+								<?php endif; ?>
 							<?php endif; ?>
 						</td>
 						<td><?php echo esc_html( null === $manifest ? '—' : self::contents( $manifest ) ); ?></td>
