@@ -168,7 +168,12 @@ final class TransferView {
 				continue;
 			}
 
-			rename( $path, Packages::path( Packages::new_id() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+			$target = Packages::path( Packages::new_id() );
+
+			// FTP clients and unpacking keep the original time; the 7 days count from the upload.
+			if ( rename( $path, $target ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+				touch( $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Local package file.
+			}
 		}
 	}
 
