@@ -32,10 +32,23 @@ final class Exporter {
 	 * @param list<array{0: TableInfo, 1: array<string, mixed>}> $parts  Tables with their cursors, in order.
 	 * @param int                                                $budget Target size of the batch in bytes.
 	 * @param float                                              $seconds Stop starting new tables after this time.
+	 * @param string                                             $zone    Time zone of the TIMESTAMP values read
+	 *                                                                    (Db::UTC when both sides agree); empty = that of the session.
 	 * @return list<array{table: TableInfo, rows: list<list<string|null>>, cursor: array<string, mixed>, done: bool, bytes: int}>
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	public static function batch( array $parts, int $budget, float $seconds = 3.0 ): array {
+	public static function batch( array $parts, int $budget, float $seconds = 3.0, string $zone = '' ): array {
+		if ( '' !== $zone ) {
+			$before = (string) Db::value( 'SELECT @@SESSION.time_zone' );
+			Db::query( 'SET SESSION time_zone = ' . Db::quote( $zone ) );
+
+			try {
+				return self::batch( $parts, $budget, $seconds );
+			} finally {
+				Db::query( 'SET SESSION time_zone = ' . Db::quote( $before ) );
+			}
+		}
+
 		$started = microtime( true );
 		$result  = array();
 		$used    = 0;

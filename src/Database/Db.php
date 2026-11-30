@@ -18,6 +18,11 @@ namespace WM\Warp\Database;
 final class Db {
 
 	/**
+	 * Time zone in which TIMESTAMP values travel between two sites that both support it, and in packages.
+	 */
+	public const UTC = '+00:00';
+
+	/**
 	 * Length of a statement kept for SAVEQUERIES.
 	 */
 	private const KEEP_QUERY = 1000;

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp\Api;
 
+use WM\Warp\Database\Db;
 use WM\Warp\Database\Exporter;
 use WM\Warp\Database\Importer;
 use WM\Warp\Database\RowCodec;
@@ -109,7 +110,7 @@ final class DatabaseRoutes {
 		$meta    = array();
 		$payload = '';
 
-		foreach ( Exporter::batch( $parts, $budget ) as $chunk ) {
+		foreach ( Exporter::batch( $parts, $budget, 3.0, self::zone( $data ) ) as $chunk ) {
 			$encoded  = RowCodec::encode( $chunk['rows'] );
 			$payload .= $encoded;
 			$meta[]   = array(
@@ -130,6 +131,15 @@ final class DatabaseRoutes {
 	}
 
 	/**
+	 * Time zone of TIMESTAMP values agreed for the run: UTC, or empty (each side its own).
+	 *
+	 * @param array<string, mixed> $data Request data.
+	 */
+	private static function zone( array $data ): string {
+		return Db::UTC === ( $data['time_zone'] ?? '' ) ? Db::UTC : '';
+	}
+
+	/**
 	 * Starts loading on this site.
 	 *
 	 * @param array<string, mixed> $data       Request data: run_id, source_prefix, tables.
@@ -140,7 +150,7 @@ final class DatabaseRoutes {
 		$tables = array_map( array( TableInfo::class, 'from_array' ), is_array( $data['tables'] ?? null ) ? array_values( $data['tables'] ) : array() );
 
 		Target::settle( self::run_id( $data ) );
-		Importer::begin( self::run_id( $data ), $connection->host(), is_string( $data['source_prefix'] ?? null ) ? $data['source_prefix'] : '', $tables );
+		Importer::begin( self::run_id( $data ), $connection->host(), is_string( $data['source_prefix'] ?? null ) ? $data['source_prefix'] : '', $tables, self::zone( $data ) );
 
 		return array( 'data' => array( 'started' => true ) );
 	}

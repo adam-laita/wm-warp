@@ -23,7 +23,7 @@ use WM\Warp\Support\Storage;
 final class Packages {
 
 	public const FORMAT  = 'wm-warp-package';
-	public const VERSION = 1;
+	public const VERSION = 2; // 2: TIMESTAMP values in UTC (source.time_zone).
 
 	public const MANIFEST = 'warp-manifest.json';
 

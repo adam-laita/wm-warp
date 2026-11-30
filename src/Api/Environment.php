@@ -61,6 +61,8 @@ final class Environment {
 			),
 			'time'        => time(),
 			'loader'      => defined( 'WM_WARP_LOADER' ),
+			// TIMESTAMP values can travel in UTC (Db::UTC); without it both sides keep their own time zone.
+			'utc_time'    => true,
 		) + $plugins;
 	}
 

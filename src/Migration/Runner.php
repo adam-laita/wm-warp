@@ -15,6 +15,7 @@ use WM\Warp\Api\Endpoint;
 use WM\Warp\Api\Environment;
 use WM\Warp\Api\FileRoutes;
 use WM\Warp\Database\DatabaseError;
+use WM\Warp\Database\Db;
 use WM\Warp\Database\Exporter;
 use WM\Warp\Database\Importer;
 use WM\Warp\Database\ReplaceRule;
@@ -221,6 +222,7 @@ final class Runner {
 				'rules'         => array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $rules ),
 				'source_prefix' => self::text( $source, 'prefix' ),
 				'target_prefix' => self::text( $target, 'prefix' ),
+				'time_zone'     => true === ( $remote['utc_time'] ?? null ) ? Db::UTC : '',
 				'max_budget'    => self::max_budget( $direction, $local, $remote ),
 			)
 		);
@@ -254,7 +256,7 @@ final class Runner {
 		$rules   = array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $custom );
 		$package = PackageWriter::start(
 			$id,
-			$local,
+			array( 'time_zone' => Db::UTC ) + $local,
 			array(
 				'database' => $database,
 				'mode'     => $mode,
@@ -280,6 +282,7 @@ final class Runner {
 				'rules'         => $rules,
 				'source_prefix' => self::text( $local, 'prefix' ),
 				'target_prefix' => self::text( $local, 'prefix' ),
+				'time_zone'     => Db::UTC,
 				'max_budget'    => self::max_budget( self::EXPORT, $local ),
 			)
 		);
@@ -650,6 +653,7 @@ final class Runner {
 				array(
 					'run_id'        => $state['id'],
 					'source_prefix' => $state['source_prefix'],
+					'time_zone'     => (string) ( $state['time_zone'] ?? '' ),
 					'tables'        => array_map( static fn( TableInfo $table ): array => $table->to_array(), $tables ),
 				)
 			);
@@ -701,7 +705,7 @@ final class Runner {
 				$state,
 				'db/export',
 				array(
-					'parts'  => array_map(
+					'parts'     => array_map(
 						static fn( TableInfo $table, int $offset ): array => array(
 							'table'  => $table->name,
 							'cursor' => (object) $state['tables'][ $index + $offset ]['cursor'],
@@ -709,7 +713,8 @@ final class Runner {
 						$tables,
 						array_keys( $tables )
 					),
-					'budget' => $budget,
+					'budget'    => $budget,
+					'time_zone' => (string) ( $state['time_zone'] ?? '' ),
 				)
 			);
 			$offset   = 0;
@@ -746,7 +751,9 @@ final class Runner {
 					$tables,
 					array_keys( $tables )
 				),
-				$budget
+				$budget,
+				3.0,
+				(string) ( $state['time_zone'] ?? '' )
 			);
 
 			foreach ( $batch as $position => $chunk ) {
