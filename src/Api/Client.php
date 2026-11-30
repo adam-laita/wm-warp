@@ -12,6 +12,7 @@ namespace WM\Warp\Api;
 use WM\Warp\Protocol;
 use WM\Warp\Support\Base64Url;
 use WM\Warp\Support\Log;
+use WM\Warp\Support\Timing;
 
 /**
  * Sends signed and encrypted requests and turns every failure into a human readable ClientError.
@@ -87,8 +88,88 @@ final class Client {
 		}
 
 		self::debug( $endpoint, $action, $body, $response, $started, '' );
+		self::timing( $action, $body, $response, $started );
 
 		return $result;
+	}
+
+	/**
+	 * Sends several requests to the same site at once and returns their responses in the same order.
+	 *
+	 * One connection between two servers is often much slower than the line (measured 2026-11-30:
+	 * ~4 MB/s with one connection, ~20 MB/s with eight), so independent requests go in parallel.
+	 * Without cURL WordPress sends them one after another.
+	 *
+	 * @param Endpoint $endpoint      Where to send them.
+	 * @param array    $calls         Requests: action, data, payload, deflate.
+	 * @phpstan-param list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}> $calls
+	 * @param string   $secret        Connection secret.
+	 * @param string   $connection_id Connection ID.
+	 * @param string   $site_id       Expected ID of the other site.
+	 * @param int      $timeout       Timeout of each request in seconds.
+	 * @return list<array{data: array<string, mixed>, payload: string}>
+	 * @throws ClientError When a request fails (the first failure in the order of the calls).
+	 */
+	public function exchange_many( Endpoint $endpoint, array $calls, string $secret, string $connection_id, string $site_id, int $timeout = self::TIMEOUT ): array {
+		if ( count( $calls ) < 2 ) {
+			return array_map(
+				fn( array $call ): array => $this->exchange( $endpoint, $call['action'], $call['data'], $secret, $connection_id, $site_id, $call['payload'], $timeout, $call['deflate'] ),
+				$calls
+			);
+		}
+
+		$started  = microtime( true );
+		$bodies   = array();
+		$requests = array();
+
+		foreach ( $calls as $index => $call ) {
+			$bodies[ $index ]   = Envelope::seal( $call['data'], $secret, Envelope::REQUEST, $call['payload'], $call['deflate'] );
+			$requests[ $index ] = array(
+				'url'     => $endpoint->rest_url . $call['action'],
+				'headers' => self::request_headers( $endpoint, '/' . Protocol::REST_NAMESPACE . '/' . $call['action'], $bodies[ $index ], $secret, $connection_id, 0 ),
+				'data'    => $bodies[ $index ],
+				'type'    => \WpOrg\Requests\Requests::POST,
+			);
+		}
+
+		$responses = \WpOrg\Requests\Requests::request_multiple( $requests, $this->multiple_options( $endpoint, $timeout ) );
+		$results   = array();
+		$failure   = null;
+
+		foreach ( $calls as $index => $call ) {
+			$response = self::wp_response( $responses[ $index ] ?? null );
+			unset( $responses[ $index ] ); // Large bodies: keep only what is still to be read.
+
+			// A clock skew is answered before anything is done; that request is sent again on its own.
+			if ( null !== $this->clock_skew( $response ) ) {
+				$results[ $index ] = $this->exchange( $endpoint, $call['action'], $call['data'], $secret, $connection_id, $site_id, $call['payload'], $timeout, $call['deflate'] );
+				continue;
+			}
+
+			try {
+				$results[ $index ] = $this->read( $response, $endpoint, $secret, $connection_id, $site_id );
+			} catch ( ClientError $error ) {
+				self::debug( $endpoint, $call['action'], $bodies[ $index ], $response, $started, $error->reason );
+				$failure ??= $error;
+				continue;
+			}
+
+			self::debug( $endpoint, $call['action'], $bodies[ $index ], $response, $started, '' );
+			self::timing( $call['action'], $bodies[ $index ], $response, $started );
+		}
+
+		// The cURL handles of parallel requests and their transports refer to each other, so PHP frees
+		// them (with the bodies) only in a garbage collection; without it a pull ran out of memory.
+		unset( $responses, $requests, $bodies );
+		gc_collect_cycles();
+
+		if ( null !== $failure ) {
+			throw $failure;
+		}
+
+		ksort( $results );
+
+		return array_values( $results );
 	}
 
 	/**
@@ -129,21 +210,7 @@ final class Client {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	private function post( Endpoint $endpoint, string $action, string $route, string $body, string $secret, string $connection_id, int $offset, int $timeout ): array|\WP_Error {
-		$time  = time() + $offset;
-		$nonce = Base64Url::encode( random_bytes( 18 ) );
-
-		$headers = array(
-			'Content-Type'              => 'application/octet-stream',
-			Protocol::HEADER_CONNECTION => $connection_id,
-			Protocol::HEADER_TIME       => (string) $time,
-			Protocol::HEADER_NONCE      => $nonce,
-			Protocol::HEADER_SIGNATURE  => Signature::sign( $secret, Signature::canonical( 'POST', $route, $time, $nonce, $connection_id, $body ) ),
-			Protocol::HEADER_PROTOCOL   => (string) Protocol::VERSION,
-		);
-
-		if ( '' !== $endpoint->auth_user ) {
-			$headers['Authorization'] = 'Basic ' . base64_encode( $endpoint->auth_user . ':' . $endpoint->auth_password ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- HTTP Basic Auth header.
-		}
+		$headers = self::request_headers( $endpoint, $route, $body, $secret, $connection_id, $offset );
 
 		$resolver = $this->resolver( $endpoint );
 		if ( null !== $resolver ) {
@@ -167,6 +234,109 @@ final class Client {
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Signed headers of a request.
+	 *
+	 * @param Endpoint $endpoint      Endpoint.
+	 * @param string   $route         Full route.
+	 * @param string   $body          Encrypted body.
+	 * @param string   $secret        Secret.
+	 * @param string   $connection_id Connection ID.
+	 * @param int      $offset        Clock offset in seconds.
+	 * @return array<string, string>
+	 */
+	private static function request_headers( Endpoint $endpoint, string $route, string $body, string $secret, string $connection_id, int $offset ): array {
+		$time  = time() + $offset;
+		$nonce = Base64Url::encode( random_bytes( 18 ) );
+
+		$headers = array(
+			'Content-Type'              => 'application/octet-stream',
+			Protocol::HEADER_CONNECTION => $connection_id,
+			Protocol::HEADER_TIME       => (string) $time,
+			Protocol::HEADER_NONCE      => $nonce,
+			Protocol::HEADER_SIGNATURE  => Signature::sign( $secret, Signature::canonical( 'POST', $route, $time, $nonce, $connection_id, $body ) ),
+			Protocol::HEADER_PROTOCOL   => (string) Protocol::VERSION,
+		);
+
+		if ( '' !== $endpoint->auth_user ) {
+			$headers['Authorization'] = 'Basic ' . base64_encode( $endpoint->auth_user . ':' . $endpoint->auth_password ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- HTTP Basic Auth header.
+		}
+
+		return $headers;
+	}
+
+	/**
+	 * Options of parallel requests, the same as wp_remote_post() would use for one.
+	 *
+	 * @param Endpoint $endpoint Endpoint.
+	 * @param int      $timeout  Timeout in seconds.
+	 * @return array<string, mixed>
+	 */
+	private function multiple_options( Endpoint $endpoint, int $timeout ): array {
+		$options = array(
+			'timeout'          => $timeout,
+			'connect_timeout'  => $timeout,
+			'useragent'        => 'WM-Warp/' . \WM\Warp\VERSION,
+			'follow_redirects' => false,
+			'redirects'        => 0,
+			'verify'           => $endpoint->verify_tls ? ABSPATH . 'wp-includes/certificates/ca-bundle.crt' : false,
+			'verifyname'       => $endpoint->verify_tls,
+		);
+
+		$proxy = new \WP_HTTP_Proxy();
+		if ( $proxy->is_enabled() && $proxy->send_through_proxy( $endpoint->rest_url ) ) {
+			$options['proxy'] = new \WpOrg\Requests\Proxy\Http( $proxy->use_authentication() ? array( $proxy->host() . ':' . $proxy->port(), $proxy->username(), $proxy->password() ) : $proxy->host() . ':' . $proxy->port() );
+		}
+
+		$resolver = $this->resolver( $endpoint );
+		if ( null !== $resolver ) {
+			$hooks = new \WpOrg\Requests\Hooks();
+			$url   = $endpoint->rest_url;
+			$hooks->register(
+				'curl.before_send',
+				static function ( $handle ) use ( $resolver, $url ): void {
+					$resolver( $handle, array(), $url );
+				}
+			);
+			$options['hooks'] = $hooks;
+		}
+
+		return $options;
+	}
+
+	/**
+	 * A response of parallel requests in the shape of wp_remote_post().
+	 *
+	 * @param mixed $response \WpOrg\Requests\Response or the exception of a failed request.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	private static function wp_response( mixed $response ): array|\WP_Error {
+		if ( $response instanceof \WpOrg\Requests\Response ) {
+			return ( new \WP_HTTP_Requests_Response( $response ) )->to_array();
+		}
+
+		return new \WP_Error( 'http_request_failed', $response instanceof \Throwable ? $response->getMessage() : 'No response.' );
+	}
+
+	/**
+	 * Adds the request to the durations of the migration.
+	 *
+	 * @param string                         $action   Route below the namespace.
+	 * @param string                         $body     Request body.
+	 * @param array<string, mixed>|\WP_Error $response Response.
+	 * @param float                          $started  Start time.
+	 */
+	private static function timing( string $action, string $body, array|\WP_Error $response, float $started ): void {
+		Timing::add(
+			'http:' . $action,
+			array(
+				'ms'       => (int) round( ( microtime( true ) - $started ) * 1000 ),
+				'sent'     => strlen( $body ),
+				'received' => is_wp_error( $response ) ? 0 : strlen( wp_remote_retrieve_body( $response ) ),
+			) + Timing::parse( is_wp_error( $response ) ? '' : self::header( $response, strtolower( Timing::HEADER ) ) )
+		);
 	}
 
 	/**

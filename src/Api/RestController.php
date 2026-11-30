@@ -18,6 +18,7 @@ use WM\Warp\Support\Base64Url;
 use WM\Warp\Support\Log;
 use WM\Warp\Support\LogEntry;
 use WM\Warp\Support\Storage;
+use WM\Warp\Support\Timing;
 
 /**
  * Routes under wm-warp/v1. Every request must be signed with the pairing secret (pairing) or the
@@ -129,6 +130,8 @@ final class RestController {
 		// A fatal error (memory, time) ends PHP without an exception; log it before the response is lost.
 		register_shutdown_function( array( self::class, 'log_fatal' ), $route, $run_id, $peer );
 
+		$started = microtime( true );
+
 		try {
 			$result = str_starts_with( $route, 'db/' )
 				? DatabaseRoutes::handle( $route, $opened['data'], $opened['payload'], $auth['connection'] )
@@ -152,7 +155,13 @@ final class RestController {
 			return new \WP_Error( 'wm_warp_migration', $error->getMessage(), array( 'status' => 500 ) );
 		}
 
-		return new BinaryResponse( Envelope::seal( $result['data'], $auth['secret'], Envelope::RESPONSE, $result['payload'], $result['deflate'] ?? true ) );
+		$response = new BinaryResponse( Envelope::seal( $result['data'], $auth['secret'], Envelope::RESPONSE, $result['payload'], $result['deflate'] ?? true ) );
+
+		// Where the time of the request went on this site (the caller sums it per route).
+		$request_started = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) && is_numeric( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : $started;
+		$response->header( Timing::HEADER, Timing::header( $started - $request_started, microtime( true ) - $started ) );
+
+		return $response;
 	}
 
 	/**

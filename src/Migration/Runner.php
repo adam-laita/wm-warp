@@ -38,6 +38,7 @@ use WM\Warp\Support\Bytes;
 use WM\Warp\Support\Log;
 use WM\Warp\Support\LogEntry;
 use WM\Warp\Support\Storage;
+use WM\Warp\Support\Timing;
 
 /**
  * Drives a pull or push of the database and files on the site where it was started, and an export
@@ -72,8 +73,25 @@ final class Runner {
 	private const MIN_BUDGET   = 256 * 1024;
 	private const START_BUDGET = 1024 * 1024;
 	private const MAX_BUDGET   = 32 * 1024 * 1024;
-	private const MAX_RETRIES  = 3;
-	private const KEY_SECONDS  = 24 * 3600;
+
+	/**
+	 * File batches sent at once between two sites (one connection between servers is often slow).
+	 */
+	private const PARALLEL = 4;
+
+	/**
+	 * Memory taken by a batch of files sent in a request (file data, encrypted body, copy in cURL).
+	 */
+	private const FILE_MEMORY_FACTOR = 8;
+
+	/**
+	 * Memory taken by a batch of files received in a response: WordPress keeps the response several
+	 * times (raw, headers and body, decoded), then it is decrypted and split (pull on 256 MB ran out
+	 * of memory with the factor for requests, 2026-11-30).
+	 */
+	private const FILE_RESPONSE_MEMORY_FACTOR = 16;
+	private const MAX_RETRIES                 = 3;
+	private const KEY_SECONDS                 = 24 * 3600;
 
 	/**
 	 * Free memory divided by this is the largest chunk: a step needs up to about 15 times the chunk
@@ -384,6 +402,7 @@ final class Runner {
 			'tables'   => array(),
 			'index'    => 0,
 			'budget'   => self::START_BUDGET,
+			'parallel' => in_array( $values['direction'] ?? '', array( self::PUSH, self::PULL ), true ) ? self::PARALLEL : 1,
 			'retries'  => 0,
 			'bytes'    => 0,
 			'rows'     => 0,
@@ -483,6 +502,7 @@ final class Runner {
 			$state = $this->fail( $state, $error );
 		}
 
+		$state['timing'] = Timing::merge( $state['timing'] ?? array(), Timing::drain() );
 		$this->save( $state );
 
 		return $state;
@@ -894,6 +914,8 @@ final class Runner {
 		if ( in_array( $state['phase'], array( 'tables', 'files', 'swap' ), true ) && $transient && (int) $state['retries'] < self::MAX_RETRIES ) {
 			++$state['retries'];
 			$state['budget'] = max( self::MIN_BUDGET, intdiv( (int) $state['budget'], 4 ) );
+			// Parallel requests may be what the other server refused (too many PHP workers at once).
+			$state['parallel'] = 1;
 
 			Log::warning( (string) $state['direction'], $error->getMessage(), self::log_context( $state, $error ) + array( 'retry' => $state['retries'] ) );
 
@@ -1001,6 +1023,7 @@ final class Runner {
 					'rows'     => (int) $state['rows'],
 					'bytes'    => (int) $state['bytes'],
 					'seconds'  => max( 0, (int) $state['finished'] - (int) $state['started'] ),
+					'timing'   => Timing::merge( $state['timing'] ?? array(), Timing::drain() ),
 				),
 			)
 		);
@@ -1170,7 +1193,9 @@ final class Runner {
 		$peer   = (string) ( $state['host'] ?? $state['site'] );
 		$local  = static function ( string $route, array $data, string $payload, bool $deflate ) use ( $peer ): array {
 			unset( $deflate );
-			$result = FileRoutes::handle( $route, $data, $payload, $peer );
+			$started = microtime( true );
+			$result  = FileRoutes::handle( $route, $data, $payload, $peer );
+			Timing::add( 'local:' . $route, array( 'ms' => (int) round( ( microtime( true ) - $started ) * 1000 ) ) );
 
 			return array(
 				'data'    => $result['data'],
@@ -1183,16 +1208,120 @@ final class Runner {
 	}
 
 	/**
+	 * Source and target of the run for several calls at once (in parallel when it is the other site).
+	 *
+	 * @param array<string, mixed> $state State.
+	 * @return array{0: \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}>, 1: \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}>}
+	 */
+	private function sides_many( array $state ): array {
+		[ $source, $target ] = $this->sides( $state );
+
+		$source_many = self::one_by_one( $source );
+		$target_many = self::one_by_one( $target );
+
+		if ( ! in_array( $state['direction'], array( self::PUSH, self::PULL ), true ) ) {
+			return array( $source_many, $target_many );
+		}
+
+		$remote = $this->remote_side( $state );
+
+		return self::here( $state ) ? array( $remote, $target_many ) : array( $source_many, $remote );
+	}
+
+	/**
+	 * The other site as a side for several calls at once.
+	 *
+	 * @param array<string, mixed> $state State.
+	 * @return \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}>
+	 */
+	private function remote_side( array $state ): \Closure {
+		return function ( array $calls ) use ( $state ): array {
+			return $this->remote_many( $state, $calls );
+		};
+	}
+
+	/**
+	 * A side for several calls that makes them one after another.
+	 *
+	 * @param \Closure $side Side for one call.
+	 * @phpstan-param \Closure(string, array<string, mixed>, string, bool): array{data: array<string, mixed>, payload: string} $side
+	 * @return \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}>
+	 */
+	private static function one_by_one( \Closure $side ): \Closure {
+		/**
+		 * Calls one after another.
+		 *
+		 * @param list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}> $calls Calls.
+		 * @return list<array{data: array<string, mixed>, payload: string}>
+		 */
+		return static function ( array $calls ) use ( $side ): array {
+			$results = array();
+
+			foreach ( $calls as $call ) {
+				$results[] = $side( $call['action'], $call['data'], $call['payload'], $call['deflate'] );
+			}
+
+			return $results;
+		};
+	}
+
+	/**
+	 * Sends several requests to the other site of the migration at once.
+	 *
+	 * @param array<string, mixed>                                                                          $state State.
+	 * @param array<int, array{action: string, data: array<string, mixed>, payload: string, deflate: bool}> $calls Requests in order.
+	 * @return list<array{data: array<string, mixed>, payload: string}>
+	 * @throws ClientError When a request fails.
+	 */
+	private function remote_many( array $state, array $calls ): array {
+		$calls = array_values( $calls );
+
+		$connection = $this->outgoing->get( (string) $state['connection'] );
+
+		if ( null === $connection ) {
+			throw new ClientError( 'revoked', __( 'The site of this migration is no longer connected.', 'wm-warp' ) );
+		}
+
+		foreach ( $calls as $index => $call ) {
+			$calls[ $index ]['data'] += array( 'run_id' => (string) $state['id'] );
+		}
+
+		return ( new Client( $this->identity->site_id() ) )->exchange_many( Endpoint::of( $connection ), $calls, $connection->secret, $connection->id, $connection->site_id, 120 );
+	}
+
+	/**
+	 * Bytes of file batches that may be in memory at once (all parallel batches together).
+	 *
+	 * @param string $direction Direction: a pull receives the files in responses, which take more memory.
+	 */
+	public static function file_wave_bytes( string $direction ): int {
+		$limit = Bytes::from_ini( (string) ini_get( 'memory_limit' ) );
+
+		if ( $limit <= 0 ) {
+			return self::PARALLEL * self::MAX_BUDGET;
+		}
+
+		$factor = self::PULL === $direction ? self::FILE_RESPONSE_MEMORY_FACTOR : self::FILE_MEMORY_FACTOR;
+
+		return max( self::MIN_BUDGET, intdiv( max( 0, $limit - memory_get_usage( true ) ), $factor ) );
+	}
+
+	/**
 	 * File part of the run.
 	 *
 	 * @param array<string, mixed> $state State.
 	 */
 	private function file_run( array $state ): FileRun {
-		[ $source, $target ] = $this->sides( $state );
+		[ $source, $target ]           = $this->sides( $state );
+		[ $source_many, $target_many ] = $this->sides_many( $state );
 
 		return new FileRun(
 			$source,
 			$target,
+			$source_many,
+			$target_many,
+			max( 1, (int) ( $state['parallel'] ?? 1 ) ),
+			self::file_wave_bytes( (string) $state['direction'] ),
 			(string) $state['id'],
 			self::here( $state ) ? (string) wp_parse_url( home_url(), PHP_URL_HOST ) : ( self::EXPORT === $state['direction'] ? __( 'the server (package)', 'wm-warp' ) : (string) $state['host'] ),
 			self::here( $state ) ? PHP_OS_FAMILY : (string) $state['target_os']

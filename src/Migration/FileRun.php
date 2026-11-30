@@ -14,7 +14,9 @@ use WM\Warp\Files\Groups;
 use WM\Warp\Files\Paths;
 use WM\Warp\Files\Reader;
 use WM\Warp\Files\Stager;
+use WM\Warp\Support\Bytes;
 use WM\Warp\Support\Storage;
+use WM\Warp\Support\Timing;
 
 /**
  * Transfers files on the site that started the migration, in steps:
@@ -49,19 +51,41 @@ final class FileRun {
 	private \Closure $target;
 
 	/**
+	 * Source side for several calls at once: list of (action, data, payload, deflate) → responses.
+	 *
+	 * @var \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}>
+	 */
+	private \Closure $source_many;
+
+	/**
+	 * Target side for several calls at once.
+	 *
+	 * @var \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}>
+	 */
+	private \Closure $target_many;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param \Closure $source      Source side.
 	 * @param \Closure $target      Target side.
+	 * @param \Closure $source_many Source side for several calls at once.
+	 * @param \Closure $target_many Target side for several calls at once.
 	 * @phpstan-param \Closure(string, array<string, mixed>, string, bool): array{data: array<string, mixed>, payload: string} $source
 	 * @phpstan-param \Closure(string, array<string, mixed>, string, bool): array{data: array<string, mixed>, payload: string} $target
+	 * @phpstan-param \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}> $source_many
+	 * @phpstan-param \Closure(list<array{action: string, data: array<string, mixed>, payload: string, deflate: bool}>): list<array{data: array<string, mixed>, payload: string}> $target_many
+	 * @param int      $parallel    File batches sent at once.
+	 * @param int      $wave_bytes  Bytes of all batches sent at once (memory of this site).
 	 * @param string   $run_id      Run ID.
 	 * @param string   $host        Domain of the target, for messages.
 	 * @param string   $os          Operating system of the target (PHP_OS_FAMILY).
 	 */
-	public function __construct( \Closure $source, \Closure $target, private string $run_id, private string $host, private string $os ) {
-		$this->source = $source;
-		$this->target = $target;
+	public function __construct( \Closure $source, \Closure $target, \Closure $source_many, \Closure $target_many, private int $parallel, private int $wave_bytes, private string $run_id, private string $host, private string $os ) {
+		$this->source      = $source;
+		$this->target      = $target;
+		$this->source_many = $source_many;
+		$this->target_many = $target_many;
 	}
 
 	/**
@@ -154,7 +178,7 @@ final class FileRun {
 
 			$state['files'] = $files;
 			$save( $state );
-		} while ( 'swap' !== $state['files']['step'] && microtime( true ) < $deadline );
+		} while ( 'swap' !== $state['files']['step'] && microtime( true ) < $deadline && ! self::memory_tight() );
 
 		return $state;
 	}
@@ -497,7 +521,10 @@ final class FileRun {
 	}
 
 	/**
-	 * Transfers one batch of files (or one part of a large file).
+	 * Transfers one batch of files (or one part of a large file), or several batches of whole files at once.
+	 *
+	 * Batches of whole files are independent, so up to $parallel of them travel at the same time.
+	 * A file larger than a batch goes in parts one after another: the target checks it after its last part.
 	 *
 	 * @param array<string, mixed> $state Runner state.
 	 * @return array<string, mixed>
@@ -516,20 +543,177 @@ final class FileRun {
 			return $state;
 		}
 
-		$parts   = array();
-		$bytes   = 0;
 		$started = microtime( true );
+		$batches = 0 === $qoff && $this->parallel > 1 ? $this->wave( $files, $queue, $qi, $budget ) : array();
 
+		if ( count( $batches ) < 2 ) {
+			$qi      = (int) $files['qi'];
+			$batches = array( self::batch( $files, $queue, $qi, $qoff, $budget, false ) );
+		}
+
+		Timing::add(
+			'files:transfer',
+			array(
+				'batches' => count( $batches ),
+				'bytes'   => (int) array_sum( array_column( $batches, 'bytes' ) ),
+			)
+		);
+
+		$reads = ( $this->source_many )(
+			array_map(
+				static fn( array $batch ): array => array(
+					'action'  => 'files/read',
+					'data'    => array( 'parts' => $batch['parts'] ),
+					'payload' => '',
+					'deflate' => true,
+				),
+				$batches
+			)
+		);
+
+		$writes   = array();
+		$bytes    = 0;
+		$finished = 0;
+
+		foreach ( $batches as $index => $batch ) {
+			$read   = $reads[ $index ] ?? array(
+				'data'    => array(),
+				'payload' => '',
+			);
+			$heads  = array();
+			$bytes += $batch['bytes'];
+
+			foreach ( (array) ( $read['data']['parts'] ?? array() ) as $head ) {
+				if ( ! is_array( $head ) ) {
+					continue;
+				}
+
+				$where = (string) ( $head['group'] ?? '' ) . '/' . (string) ( $head['path'] ?? '' );
+
+				if ( 'ok' === ( $head['status'] ?? '' ) ) {
+					$heads[] = $head;
+				} elseif ( 'missing' === ( $head['status'] ?? '' ) ) {
+					/* translators: %s: path of a file. */
+					$files['warnings'][] = sprintf( __( 'Skipped, it was deleted on the source during the migration: %s', 'wm-warp' ), $where );
+					$qoff                = self::skip_rest( $queue, $qi, $qoff, (string) ( $head['path'] ?? '' ) );
+				} else {
+					/* translators: %s: path of a file. */
+					$files['warnings'][] = sprintf( __( 'Skipped, it changed on the source during the migration: %s', 'wm-warp' ), $where );
+					$qoff                = self::skip_rest( $queue, $qi, $qoff, (string) ( $head['path'] ?? '' ) );
+				}
+			}
+
+			if ( array() === $heads ) {
+				continue;
+			}
+
+			foreach ( $heads as $head ) {
+				$finished += true === ( $head['final'] ?? false ) ? 1 : 0;
+			}
+
+			$writes[] = array(
+				'action'  => 'files/write',
+				'data'    => array(
+					'run_id' => $this->run_id,
+					'parts'  => $heads,
+				),
+				'payload' => $read['payload'],
+				'deflate' => $batch['compressible'] * 2 >= $batch['bytes'],
+			);
+		}
+
+		if ( array() !== $writes ) {
+			( $this->target_many )( $writes );
+		}
+
+		$length_queue = count( $queue );
+
+		$files['current']  = (int) ( $queue[ min( $qi, $length_queue - 1 ) ][0] ?? 0 );
+		$files['qi']       = $qi;
+		$files['qoff']     = $qoff;
+		$files['sent']     = (int) $files['sent'] + $bytes;
+		$files['moved']    = (int) $files['moved'] + $finished;
+		$state['bytes']   += $bytes;
+		$state['retries']  = 0;
+		$state['budget']   = Runner::adapt( $budget, microtime( true ) - $started, (int) $state['max_budget'] );
+		$state['requests'] = (int) $state['requests'] + 2 * count( $batches );
+		$state['files']    = $files;
+
+		return $state;
+	}
+
+	/**
+	 * Whether more than half of the PHP memory is taken: the step then ends and the next one starts afresh.
+	 */
+	private static function memory_tight(): bool {
+		$limit = Bytes::from_ini( (string) ini_get( 'memory_limit' ) );
+
+		return $limit > 0 && memory_get_usage() > intdiv( $limit, 2 );
+	}
+
+	/**
+	 * Up to $parallel batches of whole files from the current position (none when the next file needs parts).
+	 *
+	 * @param array<string, mixed> $files  File state.
+	 * @param array                $queue  Queue: job index, path, size.
+	 * @phpstan-param list<mixed> $queue
+	 * @param int                  $qi     Position in the queue; moved behind the batches.
+	 * @param int                  $budget Size of one batch in bytes.
+	 * @return list<array{parts: list<array{group: string, path: string, offset: int, length: int, size: int}>, bytes: int, compressible: int}>
+	 */
+	private function wave( array $files, array $queue, int &$qi, int $budget ): array {
+		// All batches of a wave are in memory at once, on this site and in the requests.
+		$budget  = max( 1, min( $budget, intdiv( $this->wave_bytes, $this->parallel ) ) );
+		$batches = array();
+		$length  = count( $queue );
+
+		for ( $made = 0; $made < $this->parallel && $qi < $length; $made++ ) {
+			$next  = $qi;
+			$qoff  = 0;
+			$batch = self::batch( $files, $queue, $next, $qoff, $budget, true );
+
+			if ( array() === $batch['parts'] ) {
+				break;
+			}
+
+			$batches[] = $batch;
+			$qi        = $next;
+		}
+
+		return $batches;
+	}
+
+	/**
+	 * One batch from the current position of the queue.
+	 *
+	 * @param array<string, mixed> $files  File state.
+	 * @param array                $queue  Queue: job index, path, size.
+	 * @phpstan-param list<mixed> $queue
+	 * @param int                  $qi     Position in the queue; moved behind the batch.
+	 * @param int                  $qoff   Offset in the current file; moved behind the batch.
+	 * @param int                  $budget Size of the batch in bytes.
+	 * @param bool                 $whole  Only whole files (stop before a file that does not fit).
+	 * @return array{parts: list<array{group: string, path: string, offset: int, length: int, size: int}>, bytes: int, compressible: int}
+	 */
+	private static function batch( array $files, array $queue, int &$qi, int &$qoff, int $budget, bool $whole ): array {
+		$parts        = array();
+		$bytes        = 0;
+		$compressible = 0;
 		$length_queue = count( $queue );
 
 		$taken = 0;
 
 		while ( $qi < $length_queue && $taken < self::MAX_PARTS ) {
-
 			[ $index, $path, $size ] = $queue[ $qi ];
 			$length                  = min( (int) $size - $qoff, $budget - $bytes );
 
 			if ( $length <= 0 && (int) $size > 0 ) {
+				break;
+			}
+
+			// A file is split only when it is larger than a whole batch; otherwise it waits for the next
+			// batch, so batches end with whole files and the next ones can go in parallel.
+			if ( $length < (int) $size - $qoff && ( $whole || array() !== $parts ) ) {
 				break;
 			}
 
@@ -543,6 +727,8 @@ final class FileRun {
 			$bytes  += max( 0, $length );
 			++$taken;
 
+			$compressible += Reader::compressible( (string) $path ) ? max( 0, $length ) : 0;
+
 			if ( $qoff + $length >= (int) $size ) {
 				++$qi;
 				$qoff = 0;
@@ -552,63 +738,11 @@ final class FileRun {
 			}
 		}
 
-		$compressible = 0;
-		foreach ( $parts as $part ) {
-			$compressible += Reader::compressible( $part['path'] ) ? $part['length'] : 0;
-		}
-
-		$read  = ( $this->source )( 'files/read', array( 'parts' => $parts ), '', true );
-		$heads = array();
-
-		foreach ( (array) ( $read['data']['parts'] ?? array() ) as $head ) {
-			if ( ! is_array( $head ) ) {
-				continue;
-			}
-
-			$where = (string) ( $head['group'] ?? '' ) . '/' . (string) ( $head['path'] ?? '' );
-
-			if ( 'ok' === ( $head['status'] ?? '' ) ) {
-				$heads[] = $head;
-			} elseif ( 'missing' === ( $head['status'] ?? '' ) ) {
-				/* translators: %s: path of a file. */
-				$files['warnings'][] = sprintf( __( 'Skipped, it was deleted on the source during the migration: %s', 'wm-warp' ), $where );
-				$qoff                = self::skip_rest( $queue, $qi, $qoff, (string) ( $head['path'] ?? '' ) );
-			} else {
-				/* translators: %s: path of a file. */
-				$files['warnings'][] = sprintf( __( 'Skipped, it changed on the source during the migration: %s', 'wm-warp' ), $where );
-				$qoff                = self::skip_rest( $queue, $qi, $qoff, (string) ( $head['path'] ?? '' ) );
-			}
-		}
-
-		if ( array() !== $heads ) {
-			( $this->target )(
-				'files/write',
-				array(
-					'run_id' => $this->run_id,
-					'parts'  => $heads,
-				),
-				$read['payload'],
-				$compressible * 2 >= $bytes
-			);
-		}
-
-		$finished = 0;
-		foreach ( $heads as $head ) {
-			$finished += true === ( $head['final'] ?? false ) ? 1 : 0;
-		}
-
-		$files['current']  = (int) ( $queue[ min( $qi, $length_queue - 1 ) ][0] ?? 0 );
-		$files['qi']       = $qi;
-		$files['qoff']     = $qoff;
-		$files['sent']     = (int) $files['sent'] + $bytes;
-		$files['moved']    = (int) $files['moved'] + $finished;
-		$state['bytes']   += $bytes;
-		$state['retries']  = 0;
-		$state['budget']   = Runner::adapt( $budget, microtime( true ) - $started, (int) $state['max_budget'] );
-		$state['requests'] = (int) $state['requests'] + 2;
-		$state['files']    = $files;
-
-		return $state;
+		return array(
+			'parts'        => $parts,
+			'bytes'        => $bytes,
+			'compressible' => $compressible,
+		);
 	}
 
 	/**
