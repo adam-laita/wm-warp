@@ -77,6 +77,20 @@ final class ConnectionStore {
 	}
 
 	/**
+	 * Whether a connection is stored right now, read from the database, not from the cache of this request.
+	 *
+	 * A request that read the connections earlier (e.g. a status check waiting for the other site) still
+	 * has the old value cached, so it would bring back a connection removed meanwhile by another request.
+	 *
+	 * @param string $id Connection ID.
+	 */
+	public function exists_now( string $id ): bool {
+		wp_cache_delete( $this->option, 'options' );
+
+		return isset( $this->raw()[ $id ] );
+	}
+
+	/**
 	 * Connection to a site by the site ID.
 	 *
 	 * @param string $site_id Site ID.

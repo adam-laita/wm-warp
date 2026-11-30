@@ -66,7 +66,7 @@ final class SiteStatus {
 		}
 
 		// The site may have been disconnected meanwhile (another tab); do not bring it back.
-		if ( null !== $this->outgoing->get( $id ) ) {
+		if ( $this->outgoing->exists_now( $id ) ) {
 			$this->outgoing->save( $connection );
 		}
 
