@@ -397,14 +397,14 @@ final class MigrationView {
 				<ol class="wm-warp__stages" data-wm-warp-stages data-done="<?php esc_attr_e( 'done', 'wm-warp' ); ?>" data-active="<?php esc_attr_e( 'in progress', 'wm-warp' ); ?>" aria-label="<?php esc_attr_e( 'Stages of the migration', 'wm-warp' ); ?>"></ol>
 				<div class="wm-warp__progress-bottom">
 					<p class="wm-warp__stats" data-wm-warp-stats></p>
-					<button type="button" class="button" data-wm-warp-cancel><?php echo esc_html( $export ? __( 'Cancel the export', 'wm-warp' ) : __( 'Cancel the migration', 'wm-warp' ) ); ?></button>
+					<button type="button" class="button" data-wm-warp-cancel><?php echo esc_html( $export ? __( 'Cancel the export', 'wm-warp' ) : ( Runner::IMPORT === $kind ? __( 'Cancel the import', 'wm-warp' ) : __( 'Cancel the migration', 'wm-warp' ) ) ); ?></button>
 				</div>
 			</div>
 
 			<?php $export ? $this->render_export_result() : $this->render_result( $kind, $host, (string) $page['open_url'] ); ?>
 
 			<div class="wm-warp__card wm-warp__final" data-wm-warp-final hidden>
-				<p data-wm-warp-final-text data-confirmed="<?php esc_attr_e( 'The migration is confirmed.', 'wm-warp' ); ?>" data-rolled-back="<?php esc_attr_e( 'The migration was undone; the previous data are back.', 'wm-warp' ); ?>" data-cancelled="<?php echo esc_attr( $export ? __( 'The export was cancelled; no package was created.', 'wm-warp' ) : __( 'The migration was cancelled; the target was not changed.', 'wm-warp' ) ); ?>" data-deleted="<?php esc_attr_e( 'The package was deleted from the server.', 'wm-warp' ); ?>"></p>
+				<p data-wm-warp-final-text data-confirmed="<?php esc_attr_e( 'The migration is confirmed.', 'wm-warp' ); ?>" data-rolled-back="<?php esc_attr_e( 'The migration was undone; the previous data are back.', 'wm-warp' ); ?>" data-cancelled="<?php echo esc_attr( $export ? __( 'The export was cancelled; no package was created.', 'wm-warp' ) : ( Runner::IMPORT === $kind ? __( 'The import was cancelled; this site was not changed.', 'wm-warp' ) : __( 'The migration was cancelled; the target was not changed.', 'wm-warp' ) ) ); ?>" data-deleted="<?php esc_attr_e( 'The package was deleted from the server.', 'wm-warp' ); ?>"></p>
 				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php echo esc_html( 'migration' === $noun ? __( 'Back to sites', 'wm-warp' ) : __( 'Back to Export / Import', 'wm-warp' ) ); ?></a></p>
 			</div>
 

@@ -18,6 +18,11 @@ namespace WM\Warp\Database;
 final class Db {
 
 	/**
+	 * Length of a statement kept for SAVEQUERIES.
+	 */
+	private const KEEP_QUERY = 1000;
+
+	/**
 	 * Collations supported by this server.
 	 *
 	 * @var array<string, true>|null
@@ -37,6 +42,8 @@ final class Db {
 		$wpdb->last_error = '';
 		$result           = $wpdb->query( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery -- Identifiers and values are quoted by this class.
 
+		self::forget_long( $sql );
+
 		$error = self::last_error();
 
 		if ( false === $result || '' !== $error ) {
@@ -44,6 +51,26 @@ final class Db {
 		}
 
 		return is_int( $result ) ? $result : 0;
+	}
+
+	/**
+	 * With SAVEQUERIES (e.g. Query Monitor) WordPress keeps the text of every query until the end of
+	 * the request: keep only the start of a long statement, rows of a migration would fill the memory.
+	 *
+	 * @param string $sql Statement that was just run.
+	 */
+	private static function forget_long( string $sql ): void {
+		global $wpdb;
+
+		if ( strlen( $sql ) <= self::KEEP_QUERY || ! is_array( $wpdb->queries ?? null ) || array() === $wpdb->queries ) {
+			return;
+		}
+
+		$last = array_key_last( $wpdb->queries );
+
+		if ( is_array( $wpdb->queries[ $last ] ) && ( $wpdb->queries[ $last ][0] ?? null ) === $sql ) {
+			$wpdb->queries[ $last ][0] = substr( $sql, 0, self::KEEP_QUERY ) . '…';
+		}
 	}
 
 	/**

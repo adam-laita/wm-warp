@@ -27,7 +27,11 @@ final class Importer {
 	private const STATE_DIR  = 'runs';
 	private const STATE_NAME = 'import';
 
-	private const MAX_STATEMENT = 16 * 1024 * 1024;
+	/**
+	 * Largest INSERT statement: wpdb keeps several copies of each query (func_call, last_query, the check
+	 * of invalid text), so big statements cost a lot of memory; 2 MB is still fast.
+	 */
+	private const MAX_STATEMENT = 2 * 1024 * 1024;
 
 	/**
 	 * Starts loading: creates a temporary table for every table.

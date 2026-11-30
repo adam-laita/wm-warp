@@ -526,12 +526,20 @@ msgid "Cancel the export"
 msgstr "Zrušit export"
 
 #: src/Admin/MigrationView.php
+msgid "Cancel the import"
+msgstr "Zrušit import"
+
+#: src/Admin/MigrationView.php
 msgid "Cancel the migration"
 msgstr "Zrušit migraci"
 
 #: src/Admin/MigrationView.php
 msgid "The export was cancelled; no package was created."
 msgstr "Export byl zrušen, balíček nevznikl."
+
+#: src/Admin/MigrationView.php
+msgid "The import was cancelled; this site was not changed."
+msgstr "Import byl zrušen, tento web se nezměnil."
 
 #: src/Admin/MigrationView.php
 msgid "The migration was cancelled; the target was not changed."
@@ -1261,6 +1269,24 @@ msgstr "Na tomto webu běží jiná migrace. Počkejte, až skončí, nebo ji zr
 #: src/Migration/Runner.php
 msgid "No table is chosen for the migration."
 msgstr "Pro migraci není vybraná žádná tabulka."
+
+#: src/Migration/Runner.php
+msgid "The server ended a step of the migration with an error (HTTP 500). PHP of this site probably ran out of memory or time."
+msgstr "Server ukončil krok migrace chybou (HTTP 500). PHP tohoto webu pravděpodobně došla paměť nebo čas."
+
+#. translators: %s: memory_limit of PHP, e.g. 256M.
+#: src/Migration/Runner.php
+msgid "PHP of this site ran out of memory (memory_limit %s) during the migration."
+msgstr "PHP tohoto webu během migrace došla paměť (memory_limit %s)."
+
+#: src/Migration/Runner.php
+msgid "PHP of this site ran out of time during the migration."
+msgstr "PHP tohoto webu během migrace vypršel čas."
+
+#. translators: %s: error message of PHP.
+#: src/Migration/Runner.php
+msgid "PHP of this site stopped with an error: %s"
+msgstr "PHP tohoto webu skončilo chybou: %s"
 
 #. translators: %s: error reported by the database.
 #: src/Migration/Runner.php src/Package/SqlConverter.php

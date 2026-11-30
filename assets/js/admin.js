@@ -175,6 +175,7 @@
 		var key = '';
 		var running = false;
 		var cancelling = false;
+		var baseTitle = document.title;
 		var part = function ( name ) {
 			return root.querySelector( '[data-wm-warp-' + name + ']' );
 		};
@@ -210,7 +211,9 @@
 			return fetch( ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' } )
 				.then( function ( response ) {
 					return response.json().catch( function () {
-						throw new Error( 'HTTP ' + response.status );
+						var failure = new Error( 'HTTP ' + response.status );
+						failure.status = response.status;
+						throw failure;
 					} );
 				} )
 				.then( function ( json ) {
@@ -275,6 +278,7 @@
 
 		var finish = function ( progress ) {
 			running = false;
+			document.title = baseTitle;
 
 			if ( 'done' === progress.status ) {
 				var download = part( 'download' );
@@ -314,7 +318,23 @@
 					finish( progress );
 				}
 			} ).catch( function ( error ) {
-				finish( { status: 'failed', error: { message: error.message, where: '', details: '' } } );
+				// PHP may have stopped the step (memory, time): show why instead of the bare HTTP status.
+				// HTTP 500 means PHP ended, so the server may close the run; never repeat the step here,
+				// after a timeout of a proxy it might still be running.
+				var data = new FormData();
+				if ( 500 === error.status ) {
+					data.append( 'crashed', '1' );
+				}
+				request( 'status', data ).then( function ( progress ) {
+					if ( 'failed' === progress.status && progress.error ) {
+						render( progress );
+						finish( progress );
+						return;
+					}
+					throw error;
+				} ).catch( function () {
+					finish( { status: 'failed', error: { message: error.message, where: '', details: '' } } );
+				} );
 			} );
 		};
 

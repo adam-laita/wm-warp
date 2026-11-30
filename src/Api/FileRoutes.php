@@ -15,6 +15,7 @@ use WM\Warp\Files\Reader;
 use WM\Warp\Files\Scanner;
 use WM\Warp\Files\Stager;
 use WM\Warp\Migration\Target;
+use WM\Warp\Support\Memory;
 
 /**
  * Requests about files and about the whole run. This site is the source (items, scan, hash, read),
@@ -39,7 +40,7 @@ final class FileRoutes {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 300 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Large files.
 		}
-		wp_raise_memory_limit( 'admin' );
+		Memory::prepare();
 
 		$result = match ( $route ) {
 			'files/items'  => array(

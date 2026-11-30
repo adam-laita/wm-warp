@@ -13,6 +13,7 @@ use WM\Warp\Migration\Runner;
 use WM\Warp\Package\Packages;
 use WM\Warp\Package\SqlConverter;
 use WM\Warp\Support\Bytes;
+use WM\Warp\Support\Memory;
 
 /**
  * Package requests of the admin page. Every request checks the capability and the nonce.
@@ -247,7 +248,8 @@ final class PackageActions {
 	 */
 	private static function convert( string $id ): array {
 		// Nonce checked in ajax().
-		$name   = isset( $_POST['name'] ) ? wp_basename( sanitize_text_field( wp_unslash( $_POST['name'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$name = isset( $_POST['name'] ) ? wp_basename( sanitize_text_field( wp_unslash( $_POST['name'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		Memory::prepare();
 		$result = SqlConverter::step( $id, $name );
 
 		return $result + array(

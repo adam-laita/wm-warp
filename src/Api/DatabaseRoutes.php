@@ -16,6 +16,7 @@ use WM\Warp\Database\Schema;
 use WM\Warp\Database\TableInfo;
 use WM\Warp\Migration\Target;
 use WM\Warp\Sites\Connection;
+use WM\Warp\Support\Memory;
 
 /**
  * Requests of a migration: this site is the source (pull: tables, export) or the target (push: begin,
@@ -40,7 +41,7 @@ final class DatabaseRoutes {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 300 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Large chunks of rows.
 		}
-		wp_raise_memory_limit( 'admin' );
+		Memory::prepare();
 
 		$result = match ( $route ) {
 			'db/tables'   => self::tables( $data ),

@@ -18,6 +18,7 @@ use WM\Warp\Migration\Runner;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\SiteIdentity;
 use WM\Warp\Support\Log;
+use WM\Warp\Support\Memory;
 
 /**
  * Endpoint of admin-ajax.php the browser uses to run a migration step by step:
@@ -61,16 +62,22 @@ final class MigrationAjax {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 300 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Migration steps.
 		}
-		wp_raise_memory_limit( 'admin' );
+		Memory::prepare();
 
 		$runner = new Runner( $this->identity, $this->outgoing );
 		$login  = wp_get_current_user()->user_login;
 		$issued = '';
 
+		// A fatal error (memory, time) ends PHP without an exception: end the run as failed and log it.
+		if ( 'step' === $command ) {
+			register_shutdown_function( array( self::class, 'on_fatal' ), $runner );
+		}
+
 		try {
 			$state = match ( $command ) {
 				'start'    => $this->start( $runner ),
 				'step'     => $runner->step(),
+				'status'   => $this->status( $runner ),
 				'cancel'   => $runner->cancel(),
 				'confirm'  => $runner->confirm(),
 				'rollback' => $runner->rollback(),
@@ -109,6 +116,44 @@ final class MigrationAjax {
 		}
 
 		wp_send_json_success( $progress );
+	}
+
+	/**
+	 * After a fatal error of a step: gives PHP a little memory back and ends the run as failed.
+	 *
+	 * @param Runner $runner Runner.
+	 */
+	public static function on_fatal( Runner $runner ): void {
+		$error = error_get_last();
+
+		if ( null === $error || 0 === ( $error['type'] & ( E_ERROR | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR ) ) ) {
+			return;
+		}
+
+		$limit = (string) ini_get( 'memory_limit' );
+		ini_set( 'memory_limit', (string) ( memory_get_usage( true ) + 64 * 1024 * 1024 ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed -- Room to record the failure after running out of memory.
+
+		try {
+			$runner->crashed( $error['message'], $error['file'], $error['line'], $limit );
+		} catch ( \Throwable $failure ) {
+			unset( $failure );
+		}
+	}
+
+	/**
+	 * State of the run after a step request failed. HTTP 500 means PHP stopped the step: end the run as
+	 * failed when its own shutdown could not (e.g. another plugin failed first).
+	 *
+	 * @param Runner $runner Runner.
+	 * @return array<string, mixed>
+	 */
+	private function status( Runner $runner ): array {
+		// Nonce checked in handle().
+		if ( isset( $_POST['crashed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$runner->crashed( '', '', 0, (string) ini_get( 'memory_limit' ) );
+		}
+
+		return Runner::state();
 	}
 
 	/**

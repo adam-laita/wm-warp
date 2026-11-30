@@ -33,6 +33,7 @@ use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\Connector;
 use WM\Warp\Sites\SiteIdentity;
+use WM\Warp\Support\Bytes;
 use WM\Warp\Support\Log;
 use WM\Warp\Support\LogEntry;
 use WM\Warp\Support\Storage;
@@ -72,6 +73,18 @@ final class Runner {
 	private const MAX_BUDGET   = 32 * 1024 * 1024;
 	private const MAX_RETRIES  = 3;
 	private const KEY_SECONDS  = 24 * 3600;
+
+	/**
+	 * Free memory divided by this is the largest chunk: a step needs up to about 15 times the chunk
+	 * (decoded rows of a table with many small rows, their replaced copy, INSERT statements),
+	 * and reading a package can add one stored chunk on top.
+	 */
+	private const MEMORY_FACTOR = 24;
+
+	/**
+	 * Memory of WordPress and plugins, assumed for the other site.
+	 */
+	private const MEMORY_RESERVE = 48 * 1024 * 1024;
 
 	/**
 	 * Find & replace of the current step, built once.
@@ -208,7 +221,7 @@ final class Runner {
 				'rules'         => array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $rules ),
 				'source_prefix' => self::text( $source, 'prefix' ),
 				'target_prefix' => self::text( $target, 'prefix' ),
-				'max_budget'    => self::max_budget( $direction, $remote ),
+				'max_budget'    => self::max_budget( $direction, $local, $remote ),
 			)
 		);
 	}
@@ -678,7 +691,7 @@ final class Runner {
 			$tables[] = TableInfo::from_array( $entry['info'] );
 		}
 
-		$budget  = (int) $state['budget'];
+		$budget  = min( (int) $state['budget'], self::memory_budget() );
 		$started = microtime( true );
 		$chunks  = array();
 
@@ -1019,6 +1032,40 @@ final class Runner {
 	}
 
 	/**
+	 * Ends the run as failed after PHP stopped a step with a fatal error (memory, time), so it
+	 * does not stay "running" without a record in the log.
+	 *
+	 * @param string $message Message of PHP.
+	 * @param string $file    File of the error.
+	 * @param int    $line    Line of the error.
+	 * @param string $limit   memory_limit of PHP during the step.
+	 */
+	public function crashed( string $message, string $file, int $line, string $limit ): void {
+		$state = self::current();
+
+		if ( null === $state || self::RUNNING !== $state['status'] ) {
+			return;
+		}
+
+		if ( '' === $message ) {
+			$text = __( 'The server ended a step of the migration with an error (HTTP 500). PHP of this site probably ran out of memory or time.', 'wm-warp' );
+		} elseif ( str_contains( $message, 'Allowed memory size' ) ) {
+			/* translators: %s: memory_limit of PHP, e.g. 256M. */
+			$text = sprintf( __( 'PHP of this site ran out of memory (memory_limit %s) during the migration.', 'wm-warp' ), $limit );
+		} elseif ( str_contains( $message, 'Maximum execution time' ) ) {
+			$text = __( 'PHP of this site ran out of time during the migration.', 'wm-warp' );
+		} else {
+			/* translators: %s: error message of PHP. */
+			$text = sprintf( __( 'PHP of this site stopped with an error: %s', 'wm-warp' ), $message );
+		}
+
+		$error                              = new \ErrorException( $text, 0, E_ERROR, '' !== $file ? $file : __FILE__, $line );
+		$state                              = $this->fail( $state, $error );
+		$state['error']['details']['error'] = '' !== $message ? $message : 'HTTP 500';
+		$this->save( $state );
+	}
+
+	/**
 	 * Human readable message of an error.
 	 *
 	 * @param \Throwable $error Error.
@@ -1276,29 +1323,58 @@ final class Runner {
 	}
 
 	/**
-	 * Largest chunk from the limits of the other site.
-	 *
-	 * Push: the chunk is the body of a request, so post_max_size of the target limits it.
-	 * Both: the other site keeps the chunk in memory several times.
-	 *
-	 * @param string               $direction Direction.
-	 * @param array<string, mixed> $remote    Environment of the other site.
+	 * Largest chunk this request can handle with the memory still free.
 	 */
-	private static function max_budget( string $direction, array $remote ): int {
-		$limits = is_array( $remote['limits'] ?? null ) ? $remote['limits'] : array();
-		$memory = (int) ( $limits['memory_limit'] ?? 0 );
-		$max    = self::MAX_BUDGET;
+	private static function memory_budget(): int {
+		$limit = Bytes::from_ini( (string) ini_get( 'memory_limit' ) );
 
-		if ( $memory > 0 ) {
-			$max = min( $max, intdiv( $memory, 8 ) );
+		if ( $limit <= 0 ) {
+			return self::MAX_BUDGET;
 		}
 
-		$post = (int) ( $limits['post_max_size'] ?? 0 );
+		return max( self::MIN_BUDGET, intdiv( max( 0, $limit - memory_get_usage( true ) ), self::MEMORY_FACTOR ) );
+	}
+
+	/**
+	 * Largest chunk from the limits of both sides.
+	 *
+	 * Push: the chunk is the body of a request, so post_max_size of the target limits it.
+	 * Both sides keep the chunk in memory several times (MEMORY_FACTOR) next to WordPress itself;
+	 * this site also checks its free memory before each chunk (memory_budget()).
+	 *
+	 * @param string               $direction Direction.
+	 * @param array<string, mixed> $local     Environment of this site.
+	 * @param array<string, mixed> $remote    Environment of the other site (none for export and import).
+	 */
+	public static function max_budget( string $direction, array $local, array $remote = array() ): int {
+		$max = self::MAX_BUDGET;
+
+		foreach ( array( $local, $remote ) as $environment ) {
+			$limits = is_array( $environment['limits'] ?? null ) ? $environment['limits'] : array();
+			$memory = (int) ( $limits['memory_limit'] ?? 0 );
+
+			if ( $memory > 0 ) {
+				$max = min( $max, intdiv( max( 0, $memory - self::MEMORY_RESERVE ), self::MEMORY_FACTOR ) );
+			}
+		}
+
+		$limits = is_array( $remote['limits'] ?? null ) ? $remote['limits'] : array();
+		$post   = (int) ( $limits['post_max_size'] ?? 0 );
 		if ( self::PUSH === $direction && $post > 0 ) {
 			$max = min( $max, (int) ( $post * 0.7 ) );
 		}
 
 		return max( self::MIN_BUDGET, $max );
+	}
+
+	/**
+	 * Current state without doing anything (after a step request failed).
+	 *
+	 * @return array<string, mixed>
+	 * @throws \RuntimeException When there is no migration.
+	 */
+	public static function state(): array {
+		return self::require_current();
 	}
 
 	/**

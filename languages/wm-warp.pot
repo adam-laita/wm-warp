@@ -518,11 +518,19 @@ msgid "Cancel the export"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "Cancel the import"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Cancel the migration"
 msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "The export was cancelled; no package was created."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The import was cancelled; this site was not changed."
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -1251,6 +1259,24 @@ msgstr ""
 
 #: src/Migration/Runner.php
 msgid "No table is chosen for the migration."
+msgstr ""
+
+#: src/Migration/Runner.php
+msgid "The server ended a step of the migration with an error (HTTP 500). PHP of this site probably ran out of memory or time."
+msgstr ""
+
+#. translators: %s: memory_limit of PHP, e.g. 256M.
+#: src/Migration/Runner.php
+msgid "PHP of this site ran out of memory (memory_limit %s) during the migration."
+msgstr ""
+
+#: src/Migration/Runner.php
+msgid "PHP of this site ran out of time during the migration."
+msgstr ""
+
+#. translators: %s: error message of PHP.
+#: src/Migration/Runner.php
+msgid "PHP of this site stopped with an error: %s"
 msgstr ""
 
 #. translators: %s: error reported by the database.
