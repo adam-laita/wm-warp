@@ -88,4 +88,80 @@ final class RowTransformerTest extends TestCase {
 
 		self::assertTrue( ( new RowTransformer( $none, self::table( 'wp_usermeta' ), 'wp_', 'wp_' ) )->is_identity() );
 	}
+
+	/**
+	 * A replaced value that would not fit its column keeps the original text and is counted.
+	 */
+	public function test_value_that_would_not_fit_is_kept(): void {
+		$create = "CREATE TABLE `wp_q` (\n  `args` varchar(10) DEFAULT NULL,\n  `body` tinytext,\n  `n` int(11) NOT NULL\n) ENGINE=InnoDB";
+		$table  = new TableInfo(
+			'wp_q',
+			$create,
+			array(
+				array(
+					'name'      => 'args',
+					'kind'      => TableInfo::TEXT,
+					'generated' => false,
+				),
+				array(
+					'name'      => 'body',
+					'kind'      => TableInfo::TEXT,
+					'generated' => false,
+				),
+				array(
+					'name'      => 'n',
+					'kind'      => TableInfo::OTHER,
+					'generated' => false,
+				),
+			),
+			array(),
+			0,
+			0
+		);
+
+		$transformer = new RowTransformer( new Replacer( array( new ReplaceRule( 'a.cz', 'longer.cz' ) ) ), $table, 'wp_', 'wp_' );
+		$rows        = $transformer->apply(
+			array(
+				array( 'žž a.cz', 'a.cz', '1' ),
+				array( 'x/a.cz/y', 'a.cz', '2' ),
+				array( 'x/a.cz/yy', str_repeat( 'é', 125 ) . 'a.cz', '3' ),
+			)
+		);
+
+		// "žž longer.cz" has 12 characters (14 bytes): over 10. 125 × "é" is 250 bytes: over 255 with longer.cz.
+		self::assertSame(
+			array(
+				array( 'žž a.cz', 'longer.cz', '1' ),
+				array( 'x/a.cz/y', 'longer.cz', '2' ),
+				array( 'x/a.cz/yy', str_repeat( 'é', 125 ) . 'a.cz', '3' ),
+			),
+			$rows
+		);
+		self::assertSame(
+			array(
+				'args' => 3,
+				'body' => 1,
+			),
+			$transformer->kept()
+		);
+	}
+
+	/**
+	 * Column limits from CREATE TABLE: characters for VARCHAR and CHAR, bytes for TEXT types, none for LONGTEXT.
+	 */
+	public function test_limits(): void {
+		$create = "CREATE TABLE `t` (\n  `a` varchar(191) NOT NULL,\n  `b` char(2) DEFAULT NULL,\n  `c` text,\n  `d` mediumtext,\n  `e` longtext,\n  `f` tinytext,\n  `g``h` varchar(5),\n  `i` enum('x','y'),\n  KEY `a` (`a`)\n)";
+
+		self::assertSame(
+			array(
+				'a'   => array( 191, true ),
+				'b'   => array( 2, true ),
+				'c'   => array( 65535, false ),
+				'd'   => array( 16777215, false ),
+				'f'   => array( 255, false ),
+				'g`h' => array( 5, true ),
+			),
+			RowTransformer::limits( $create )
+		);
+	}
 }

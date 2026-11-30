@@ -100,6 +100,7 @@ return array (
     'Fill in only when the other site is protected by a server password (HTTP authentication), typically a development or staging site.' => 'Vyplňte, jen když je druhý web chráněný heslem serveru (HTTP autorizace), typicky vývojový nebo testovací web.',
     'Find' => 'Najít',
     'Find & replace' => 'Najít a nahradit',
+    'Find & replace skipped in %1$s value of %2$s: the result would not fit the column, so it keeps the original text.' => 'Najít a nahradit vynecháno u %1$s hodnoty v %2$s: výsledek by se nevešel do sloupce, hodnota zůstává původní.' . "\0" . 'Najít a nahradit vynecháno u %1$s hodnot v %2$s: výsledek by se nevešel do sloupce, hodnoty zůstávají původní.' . "\0" . 'Najít a nahradit vynecháno u %1$s hodnot v %2$s: výsledek by se nevešel do sloupce, hodnoty zůstávají původní.',
     'Finish' => 'Dokončení',
     'Finishing…' => 'Dokončuji…',
     'Generate a new key' => 'Vygenerovat nový klíč',

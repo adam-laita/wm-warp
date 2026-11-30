@@ -799,7 +799,7 @@ final class Runner {
 
 				$bytes   = substr( $response['payload'], $offset, $length );
 				$offset += $length;
-				$rows    = $this->transformer( $state, $table )->apply( '' === $bytes ? array() : RowCodec::decode( $bytes, count( $columns ) ) );
+				$rows    = $this->transform( $state, $table, '' === $bytes ? array() : RowCodec::decode( $bytes, count( $columns ) ) );
 
 				Importer::insert( (string) $state['id'], $table->name, $columns, $rows );
 
@@ -825,7 +825,7 @@ final class Runner {
 			);
 
 			foreach ( $batch as $position => $chunk ) {
-				$encoded  = RowCodec::encode( $this->transformer( $state, $chunk['table'] )->apply( $chunk['rows'] ) );
+				$encoded  = RowCodec::encode( $this->transform( $state, $chunk['table'], $chunk['rows'] ) );
 				$payload .= $encoded;
 				$parts[]  = array(
 					'table'   => $chunk['table']->name,
@@ -1070,6 +1070,7 @@ final class Runner {
 					'tables'   => count( (array) $state['tables'] ),
 					'rows'     => (int) $state['rows'],
 					'bytes'    => (int) $state['bytes'],
+					'kept'     => is_array( $state['kept'] ?? null ) ? $state['kept'] : array(),
 					'seconds'  => max( 0, (int) $state['finished'] - (int) $state['started'] ),
 					'timing'   => Timing::merge( $state['timing'] ?? array(), Timing::drain() ),
 				),
@@ -1488,6 +1489,29 @@ final class Runner {
 		$this->step_replacer ??= $this->replacer( $state );
 
 		return new RowTransformer( $this->step_replacer, $table, (string) $state['source_prefix'], (string) $state['target_prefix'] );
+	}
+
+	/**
+	 * Transforms rows of a table and counts values left unreplaced because they would not fit their column.
+	 *
+	 * @param array<string, mixed>    $state State.
+	 * @param TableInfo               $table Table.
+	 * @param list<list<string|null>> $rows  Rows.
+	 * @return list<list<string|null>>
+	 */
+	private function transform( array &$state, TableInfo $table, array $rows ): array {
+		$transformer = $this->transformer( $state, $table );
+		$rows        = $transformer->apply( $rows );
+		$kept        = is_array( $state['kept'] ?? null ) ? $state['kept'] : array();
+
+		foreach ( $transformer->kept() as $column => $count ) {
+			$key          = $table->name . '.' . $column;
+			$kept[ $key ] = (int) ( $kept[ $key ] ?? 0 ) + $count;
+		}
+
+		$state['kept'] = $kept;
+
+		return $rows;
 	}
 
 	/**

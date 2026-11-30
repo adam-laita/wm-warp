@@ -377,7 +377,7 @@ final class MigrationAjax {
 			'stats'    => self::stats_text( (int) $state['bytes'], max( 1, $end - (int) $state['started'] ) ),
 			'summary'  => self::summary_text( $state ),
 			'note'     => self::note_text( $state ),
-			'warnings' => null === $files || Runner::RUNNING === $status ? array() : array_values( array_map( 'strval', array_slice( (array) $files['warnings'], 0, 50 ) ) ),
+			'warnings' => Runner::RUNNING === $status ? array() : array_slice( array_merge( self::kept_warnings( $state ), null === $files ? array() : array_map( 'strval', (array) $files['warnings'] ) ), 0, 50 ),
 			'error'    => null === $error ? null : array(
 				'message' => (string) $error['message'],
 				'where'   => '' !== (string) $error['table']
@@ -507,6 +507,32 @@ final class MigrationAjax {
 	private static function stats_text( int $bytes, int $seconds ): string {
 		/* translators: 1: data size, 2: duration, 3: speed per second. */
 		return sprintf( __( '%1$s in %2$s (%3$s/s)', 'wm-warp' ), self::size( $bytes ), self::duration( $seconds ), self::size( (int) ( $bytes / $seconds ) ) );
+	}
+
+	/**
+	 * Warnings about values whose find & replace was skipped because the result would not fit the column.
+	 *
+	 * @param array<string, mixed> $state Runner state.
+	 * @return list<string>
+	 */
+	private static function kept_warnings( array $state ): array {
+		$warnings = array();
+
+		foreach ( is_array( $state['kept'] ?? null ) ? $state['kept'] : array() as $column => $count ) {
+			$warnings[] = sprintf(
+				/* translators: 1: number of values, 2: table and column. */
+				_n(
+					'Find & replace skipped in %1$s value of %2$s: the result would not fit the column, so it keeps the original text.',
+					'Find & replace skipped in %1$s values of %2$s: the result would not fit the column, so they keep the original text.',
+					(int) $count,
+					'wm-warp'
+				),
+				self::number( (int) $count ),
+				(string) $column
+			);
+		}
+
+		return $warnings;
 	}
 
 	/**

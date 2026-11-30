@@ -236,6 +236,14 @@ msgstr "Připravuji pluginy a šablony…"
 msgid "%1$s in %2$s (%3$s/s)"
 msgstr "%1$s za %2$s (%3$s/s)"
 
+#. translators: 1: number of values, 2: table and column.
+#: src/Admin/MigrationAjax.php
+msgid "Find & replace skipped in %1$s value of %2$s: the result would not fit the column, so it keeps the original text."
+msgid_plural "Find & replace skipped in %1$s values of %2$s: the result would not fit the column, so they keep the original text."
+msgstr[0] "Najít a nahradit vynecháno u %1$s hodnoty v %2$s: výsledek by se nevešel do sloupce, hodnota zůstává původní."
+msgstr[1] "Najít a nahradit vynecháno u %1$s hodnot v %2$s: výsledek by se nevešel do sloupce, hodnoty zůstávají původní."
+msgstr[2] "Najít a nahradit vynecháno u %1$s hodnot v %2$s: výsledek by se nevešel do sloupce, hodnoty zůstávají původní."
+
 #. translators: 1: size of the package, 2: duration.
 #: src/Admin/MigrationAjax.php
 msgid "Package of %1$s created in %2$s."

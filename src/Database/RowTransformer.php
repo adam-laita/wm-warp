@@ -13,6 +13,9 @@ namespace WM\Warp\Database;
  * Find & replace in text columns (never in binary ones, F1d) and the table prefix in keys that contain it
  * ({prefix}user_roles in options, {prefix}capabilities and others in usermeta), otherwise nobody could log in
  * on a target with a different prefix. Pure logic without WordPress calls.
+ *
+ * A replaced value that would no longer fit its column (VARCHAR(191) and a longer domain, for example)
+ * keeps its original text and is counted, so the migration neither fails nor truncates data.
  */
 final class RowTransformer {
 
@@ -38,6 +41,27 @@ final class RowTransformer {
 	private bool $exact = false;
 
 	/**
+	 * Size limits of text columns by index: maximum and whether it counts characters (true) or bytes.
+	 *
+	 * @var array<int, array{0: int, 1: bool}>
+	 */
+	private array $limits = array();
+
+	/**
+	 * Names of the data columns.
+	 *
+	 * @var list<string>
+	 */
+	private array $names;
+
+	/**
+	 * Values left unreplaced because the result would not fit, by column name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $kept = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Replacer  $replacer      Find & replace.
@@ -46,11 +70,17 @@ final class RowTransformer {
 	 * @param string    $target_prefix Table prefix of the target.
 	 */
 	public function __construct( private Replacer $replacer, TableInfo $table, private string $source_prefix, private string $target_prefix ) {
-		$columns = $table->data_columns();
+		$columns     = $table->data_columns();
+		$this->names = array_map( static fn( array $column ): string => $column['name'], $columns );
+		$limits      = self::limits( $table->create );
 
 		foreach ( $columns as $index => $column ) {
 			if ( TableInfo::TEXT === $column['kind'] ) {
 				$this->text[] = $index;
+
+				if ( isset( $limits[ $column['name'] ] ) ) {
+					$this->limits[ $index ] = $limits[ $column['name'] ];
+				}
 			}
 		}
 
@@ -58,13 +88,11 @@ final class RowTransformer {
 			return;
 		}
 
-		$names = array_map( static fn( array $column ): string => $column['name'], $columns );
-
 		if ( $source_prefix . 'options' === $table->name ) {
-			$this->prefix_column = self::index_of( $names, 'option_name' );
+			$this->prefix_column = self::index_of( $this->names, 'option_name' );
 			$this->exact         = true;
 		} elseif ( $source_prefix . 'usermeta' === $table->name ) {
-			$this->prefix_column = self::index_of( $names, 'meta_key' );
+			$this->prefix_column = self::index_of( $this->names, 'meta_key' );
 		}
 	}
 
@@ -92,7 +120,15 @@ final class RowTransformer {
 			if ( $replace ) {
 				foreach ( $this->text as $index ) {
 					if ( null !== $row[ $index ] ) {
-						$row[ $index ] = $this->replacer->replace( $row[ $index ] );
+						$value = $this->replacer->replace( $row[ $index ] );
+
+						if ( $value !== $row[ $index ] && isset( $this->limits[ $index ] ) && self::too_long( $value, $this->limits[ $index ] ) ) {
+							$name                = $this->names[ $index ];
+							$this->kept[ $name ] = ( $this->kept[ $name ] ?? 0 ) + 1;
+							continue;
+						}
+
+						$row[ $index ] = $value;
 					}
 				}
 			}
@@ -109,6 +145,56 @@ final class RowTransformer {
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * Values left unreplaced since the transformer was created, by column name.
+	 *
+	 * @return array<string, int>
+	 */
+	public function kept(): array {
+		return $this->kept;
+	}
+
+	/**
+	 * Size limits of the text columns in a CREATE TABLE statement. VARCHAR and CHAR count characters,
+	 * TINYTEXT, TEXT and MEDIUMTEXT bytes (counted in UTF-8, which is never less than the column needs).
+	 *
+	 * @param string $create CREATE TABLE statement.
+	 * @return array<string, array{0: int, 1: bool}>
+	 */
+	public static function limits( string $create ): array {
+		$bytes  = array(
+			'tinytext'   => 255,
+			'text'       => 65535,
+			'mediumtext' => 16777215,
+		);
+		$limits = array();
+
+		if ( preg_match_all( '/^\s*`((?:[^`]|``)+)`\s+(varchar|char|tinytext|mediumtext|text)\b(?:\((\d+)\))?/im', $create, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$name = str_replace( '``', '`', $match[1] );
+				$type = strtolower( $match[2] );
+
+				if ( isset( $bytes[ $type ] ) ) {
+					$limits[ $name ] = array( $bytes[ $type ], false );
+				} elseif ( isset( $match[3] ) ) {
+					$limits[ $name ] = array( (int) $match[3], true );
+				}
+			}
+		}
+
+		return $limits;
+	}
+
+	/**
+	 * Whether a value exceeds a column limit.
+	 *
+	 * @param string                 $value Value.
+	 * @param array{0: int, 1: bool} $limit Maximum and whether it counts characters.
+	 */
+	private static function too_long( string $value, array $limit ): bool {
+		return ( $limit[1] ? mb_strlen( $value, 'UTF-8' ) : strlen( $value ) ) > $limit[0];
 	}
 
 	/**
