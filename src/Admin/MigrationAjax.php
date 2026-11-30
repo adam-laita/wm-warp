@@ -67,6 +67,8 @@ final class MigrationAjax {
 		$runner = new Runner( $this->identity, $this->outgoing );
 		$login  = wp_get_current_user()->user_login;
 		$issued = '';
+		// A pull or import replaces the options and users; the answer stays in the language of the page.
+		$locale = determine_locale();
 
 		// A fatal error (memory, time) ends PHP without an exception: end the run as failed and log it.
 		if ( 'step' === $command ) {
@@ -85,7 +87,15 @@ final class MigrationAjax {
 			};
 
 			if ( 'start' === $command ) {
-				$issued = $runner->issue_key( $login );
+				$token  = isset( $_POST['token'] ) ? substr( sanitize_key( wp_unslash( $_POST['token'] ) ), 0, 64 ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+				$issued = $runner->issue_key( $login, $token );
+			}
+
+			// The answer to Start got lost: the page that started the run gets a new key for Confirm and Undo.
+			$asked = isset( $_POST['token'] ) ? substr( sanitize_key( wp_unslash( $_POST['token'] ) ), 0, 64 ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+			if ( 'status' === $command && '' !== $asked && hash_equals( (string) ( $state['token'] ?? '' ), $asked ) && Runner::here( $state ) ) {
+				$issued = $runner->issue_key( $login, $asked );
+				$state  = Runner::state();
 			}
 		} catch ( \Throwable $error ) {
 			Log::error(
@@ -103,7 +113,11 @@ final class MigrationAjax {
 			wp_send_json_error( array( 'message' => $error->getMessage() ) );
 		}
 
+		$switched = determine_locale() !== $locale && switch_to_locale( $locale );
 		$progress = self::progress( $state );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
 
 		if ( '' !== $issued ) {
 			$progress['key'] = $issued;
@@ -151,6 +165,19 @@ final class MigrationAjax {
 		// Nonce checked in handle().
 		if ( isset( $_POST['crashed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$runner->crashed( '', '', 0, (string) ini_get( 'memory_limit' ) );
+		}
+
+		// The page lost the connection to this site during a step and checks whether to go on.
+		if ( isset( $_POST['interrupted'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$state = Runner::state();
+			Log::warning(
+				(string) $state['direction'],
+				__( 'The connection between the browser and this site was interrupted during the migration. The page checked the state and went on.', 'wm-warp' ),
+				array(
+					'run'    => (string) $state['id'],
+					'status' => (string) $state['status'],
+				)
+			);
 		}
 
 		return Runner::state();
@@ -340,6 +367,8 @@ final class MigrationAjax {
 
 		return array(
 			'status'   => $status,
+			'busy'     => true === ( $state['busy'] ?? false ),
+			'token'    => (string) ( $state['token'] ?? '' ),
 			'package'  => $package,
 			'download' => '' === $package ? '' : PackageActions::download_url( $package ),
 			'percent'  => $percent,

@@ -171,6 +171,11 @@
 
 		var ajaxUrl = root.getAttribute( 'data-ajax' );
 		var nonce = root.getAttribute( 'data-nonce' );
+		// HTTP statuses of proxies in front of the site, and pauses before asking again after a lost connection.
+		var PROXY_ERRORS = [ 502, 503, 504, 520, 521, 522, 523, 524 ];
+		var RETRY_DELAYS = [ 2000, 4000, 8000, 15000, 30000 ];
+		// Random mark of this page's migration: tells whether a Start whose answer got lost did start it.
+		var token = '';
 		// Key of this migration: Confirm and Undo work with it even when a pull logged the user out.
 		var key = '';
 		var running = false;
@@ -213,8 +218,18 @@
 					return response.json().catch( function () {
 						var failure = new Error( 'HTTP ' + response.status );
 						failure.status = response.status;
+						// A proxy (e.g. Cloudflare) answered instead of this site: the connection, not PHP, failed.
+						failure.network = -1 !== PROXY_ERRORS.indexOf( response.status );
+						if ( failure.network ) {
+							failure.message = root.getAttribute( 'data-network-command' );
+						}
 						throw failure;
 					} );
+				}, function () {
+					// The browser got no answer at all ("Failed to fetch"): show a clear message instead.
+					var failure = new Error( root.getAttribute( 'data-network-command' ) );
+					failure.network = true;
+					throw failure;
 				} )
 				.then( function ( json ) {
 					if ( ! json || ! json.success ) {
@@ -309,15 +324,54 @@
 			}
 		};
 
+		var networkFailure = function ( attribute ) {
+			finish( { status: 'failed', error: { message: root.getAttribute( attribute ), where: '', details: '' } } );
+		};
+
+		// The connection was lost during a step: ask for the state after a pause and go on while the run runs.
+		// The server lets only one step work at a time, so repeating a step that is still working is safe.
+		var resume = function ( attempt ) {
+			if ( attempt >= RETRY_DELAYS.length ) {
+				networkFailure( 'data-network-lost' );
+				return;
+			}
+
+			window.setTimeout( function () {
+				var data = new FormData();
+				data.append( 'interrupted', '1' );
+				request( 'status', data ).then( function ( progress ) {
+					render( progress );
+					if ( 'running' === progress.status ) {
+						step();
+					} else {
+						finish( progress );
+					}
+				} ).catch( function ( error ) {
+					if ( error.network ) {
+						resume( attempt + 1 );
+					} else {
+						finish( { status: 'failed', error: { message: error.message, where: '', details: '' } } );
+					}
+				} );
+			}, RETRY_DELAYS[ attempt ] );
+		};
+
 		var step = function () {
 			request( cancelling ? 'cancel' : 'step' ).then( function ( progress ) {
 				render( progress );
-				if ( 'running' === progress.status ) {
+				if ( progress.busy ) {
+					// The previous step is still working on the server.
+					window.setTimeout( step, RETRY_DELAYS[ 0 ] );
+				} else if ( 'running' === progress.status ) {
 					step();
 				} else {
 					finish( progress );
 				}
 			} ).catch( function ( error ) {
+				if ( error.network ) {
+					resume( 0 );
+					return;
+				}
 				// PHP may have stopped the step (memory, time): show why instead of the bare HTTP status.
 				// HTTP 500 means PHP ended, so the server may close the run; never repeat the step here,
 				// after a timeout of a proxy it might still be running.
@@ -405,6 +459,56 @@
 			} );
 		} );
 
+		var started = function ( progress ) {
+			// The new migration confirmed the waiting one; its notice would now act on the new one.
+			document.querySelectorAll( '.wm-warp__pending' ).forEach( function ( notice ) {
+				notice.remove();
+			} );
+			running = true;
+			render( progress );
+			show( 'progress' );
+			if ( 'running' === progress.status ) {
+				step();
+			} else {
+				finish( progress );
+			}
+		};
+
+		var randomToken = function () {
+			var bytes = new Uint8Array( 16 );
+			window.crypto.getRandomValues( bytes );
+			return Array.prototype.map.call( bytes, function ( byte ) {
+				return ( '0' + byte.toString( 16 ) ).slice( -2 );
+			} ).join( '' );
+		};
+
+		// The answer to Start got lost: the run of this page goes on if the server started it.
+		var recoverStart = function ( attempt ) {
+			if ( attempt >= RETRY_DELAYS.length ) {
+				formError( root.getAttribute( 'data-network-lost' ) );
+				return;
+			}
+
+			window.setTimeout( function () {
+				var data = new FormData();
+				data.append( 'token', token );
+				request( 'status', data ).then( function ( progress ) {
+					if ( progress.token === token ) {
+						started( progress );
+					} else {
+						formError( root.getAttribute( 'data-network-start' ) );
+					}
+				} ).catch( function ( error ) {
+					if ( error.network ) {
+						recoverStart( attempt + 1 );
+					} else {
+						// No run on the server: Start never arrived.
+						formError( root.getAttribute( 'data-network-start' ) );
+					}
+				} );
+			}, RETRY_DELAYS[ attempt ] );
+		};
+
 		form.addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
 			part( 'form-error' ).hidden = true;
@@ -424,17 +528,15 @@
 				} );
 			} );
 
-			request( 'start', data ).then( function ( progress ) {
-				// The new migration confirmed the waiting one; its notice would now act on the new one.
-				document.querySelectorAll( '.wm-warp__pending' ).forEach( function ( notice ) {
-					notice.remove();
-				} );
-				running = true;
-				render( progress );
-				show( 'progress' );
-				step();
-			} ).catch( function ( error ) {
-				formError( error.message );
+			token = randomToken();
+			data.append( 'token', token );
+
+			request( 'start', data ).then( started ).catch( function ( error ) {
+				if ( error.network ) {
+					recoverStart( 0 );
+				} else {
+					formError( error.message );
+				}
 			} );
 		} );
 

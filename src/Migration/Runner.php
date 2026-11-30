@@ -75,6 +75,13 @@ final class Runner {
 	private const MAX_BUDGET   = 32 * 1024 * 1024;
 
 	/**
+	 * Lock of steps held by this request.
+	 *
+	 * @var resource|null
+	 */
+	private static $step_lock = null;
+
+	/**
 	 * File batches sent at once between two sites (one connection between servers is often slow).
 	 */
 	private const PARALLEL = 4;
@@ -136,15 +143,18 @@ final class Runner {
 	 * table and log the user out; the key still lets that page confirm or undo the migration.
 	 *
 	 * @param string $login Login of the user who started the migration; logged in again after Undo.
+	 * @param string $token Random mark of the page that started the migration: when the answer to Start
+	 *                      is lost on the way, the page finds out from the status that its migration runs.
 	 * @return string Key for the browser; only its hash is stored.
 	 * @throws \RuntimeException When there is no migration.
 	 */
-	public function issue_key( string $login ): string {
+	public function issue_key( string $login, string $token = '' ): string {
 		$state = self::require_current();
 		$key   = bin2hex( random_bytes( 32 ) );
 
 		$state['key_hash'] = hash( 'sha256', $key );
 		$state['user']     = $login;
+		$state['token']    = $token;
 		$this->save( $state );
 
 		return $key;
@@ -461,6 +471,11 @@ final class Runner {
 			return $state;
 		}
 
+		// The page repeats a step after a lost connection; the previous one may still be working.
+		if ( ! self::lock_step() ) {
+			return array( 'busy' => true ) + $state;
+		}
+
 		$deadline = microtime( true ) + self::STEP_SECONDS;
 
 		try {
@@ -506,6 +521,39 @@ final class Runner {
 		$this->save( $state );
 
 		return $state;
+	}
+
+	/**
+	 * Takes the lock of steps for the rest of this request. PHP releases it when the request ends,
+	 * also after a fatal error, so a crashed step never blocks the next one.
+	 *
+	 * @return bool Whether this request may work; false while another step is running.
+	 */
+	private static function lock_step(): bool {
+		if ( null !== self::$step_lock ) {
+			return true;
+		}
+
+		$dir = Storage::dir( self::STATE_DIR );
+
+		if ( null === $dir ) {
+			return true;
+		}
+
+		$handle = fopen( $dir . 'step.lock', 'c' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Lock file of the plugin.
+
+		if ( false === $handle ) {
+			return true;
+		}
+
+		if ( ! flock( $handle, LOCK_EX | LOCK_NB ) ) {
+			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Lock file of the plugin.
+			return false;
+		}
+
+		self::$step_lock = $handle;
+
+		return true;
 	}
 
 	/**
