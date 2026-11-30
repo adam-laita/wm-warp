@@ -3,6 +3,7 @@
 	<description>Coding standards for WM Warp.</description>
 
 	<file>wm-warp.php</file>
+	<file>uninstall.php</file>
 	<file>src</file>
 	<file>bin</file>
 	<file>tests</file>
