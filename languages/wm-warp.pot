@@ -1360,6 +1360,10 @@ msgstr ""
 msgid "The SQL file inserts rows into the table %s but does not create it. Export the structure of the tables together with the data."
 msgstr ""
 
+#: src/Package/SqlConverter.php
+msgid "The SQL file changes the time zone between its rows. Export it again in one go."
+msgstr ""
+
 #. translators: %s: beginning of an SQL statement.
 #: src/Package/SqlConverter.php
 msgid "The SQL file contains a statement that Warp does not import: %s. Warp imports only tables and their rows (CREATE TABLE and INSERT); views, triggers, procedures, users and other changes are refused."
@@ -1371,6 +1375,11 @@ msgstr ""
 
 #: src/Package/SqlConverter.php
 msgid "The SQL file contains no tables."
+msgstr ""
+
+#. translators: %s: name of a time zone.
+#: src/Package/SqlConverter.php
+msgid "The SQL file uses the time zone %s, which this database does not know. Export it again with the time zone +00:00 (UTC)."
 msgstr ""
 
 #. translators: 1: table name, 2: column name.

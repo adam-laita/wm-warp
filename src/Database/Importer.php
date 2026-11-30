@@ -43,9 +43,11 @@ final class Importer {
 	 * @param string      $source_prefix Table prefix of the source.
 	 * @param TableInfo[] $tables        Tables of the source.
 	 * @phpstan-param list<TableInfo> $tables
+	 * @param string      $time_zone     Time zone in which the TIMESTAMP values come (an imported SQL file);
+	 *                                   empty = that of the session.
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	public static function begin( string $run_id, string $source, string $source_prefix, array $tables ): void {
+	public static function begin( string $run_id, string $source, string $source_prefix, array $tables, string $time_zone = '' ): void {
 		global $wpdb;
 
 		$previous = self::state();
@@ -83,6 +85,7 @@ final class Importer {
 				'status'        => self::LOADING,
 				'source'        => $source,
 				'source_prefix' => $source_prefix,
+				'time_zone'     => $time_zone,
 				'started'       => time(),
 				'finished'      => 0,
 				'tables'        => $entries,
@@ -128,7 +131,7 @@ final class Importer {
 		}
 
 		if ( array() !== $rows ) {
-			self::write_rows( (string) $entry['temp'], $columns, $kinds, $rows );
+			self::write_rows( (string) $entry['temp'], $columns, $kinds, $rows, (string) ( $state['time_zone'] ?? '' ) );
 		}
 
 		$state['tables'][ $index ]['inserted'] = (int) $entry['inserted'] + count( $rows );
@@ -363,18 +366,20 @@ final class Importer {
 	 * @param string[]                $kinds   Column kinds.
 	 * @phpstan-param list<string> $kinds
 	 * @param list<list<string|null>> $rows    Rows.
+	 * @param string                  $zone    Time zone of the TIMESTAMP values; empty = that of the session.
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	private static function write_rows( string $table, array $columns, array $kinds, array $rows ): void {
+	private static function write_rows( string $table, array $columns, array $kinds, array $rows, string $zone = '' ): void {
 		$limit  = max( 1024 * 1024, min( self::MAX_STATEMENT, Db::max_packet() - 64 * 1024 ) );
 		$head   = 'INSERT INTO ' . Db::ident( $table ) . ' (' . implode( ', ', array_map( array( Db::class, 'ident' ), $columns ) ) . ') VALUES ';
 		$mode   = (string) Db::value( 'SELECT @@SESSION.sql_mode' );
+		$before = '' !== $zone ? (string) Db::value( 'SELECT @@SESSION.time_zone' ) : '';
 		$values = array();
 		$size   = 0;
 
 		// Strict mode: a value that does not fit is an error, not a silent change. Zero dates stay allowed,
 		// an explicit 0 in an AUTO_INCREMENT column stays 0.
-		Db::query( "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES', foreign_key_checks = 0, unique_checks = 0" );
+		Db::query( "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES', foreign_key_checks = 0, unique_checks = 0" . ( '' !== $zone ? ', time_zone = ' . Db::quote( $zone ) : '' ) );
 		Db::query( 'START TRANSACTION' );
 
 		try {
@@ -413,7 +418,7 @@ final class Importer {
 			Db::query( 'ROLLBACK' );
 			throw $error;
 		} finally {
-			Db::query( 'SET SESSION sql_mode = ' . Db::quote( $mode ) . ', foreign_key_checks = 1, unique_checks = 1' );
+			Db::query( 'SET SESSION sql_mode = ' . Db::quote( $mode ) . ', foreign_key_checks = 1, unique_checks = 1' . ( '' !== $zone ? ', time_zone = ' . Db::quote( $before ) : '' ) );
 		}
 	}
 

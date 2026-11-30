@@ -47,6 +47,35 @@ final class SqlPolicyTest extends TestCase {
 	}
 
 	/**
+	 * Damaged binary defaults of phpMyAdmin are repaired, other text stays.
+	 */
+	public function test_repair_create(): void {
+		$damaged = "CREATE TABLE `t` (\n  `IP` binary(16) NOT NULL DEFAULT x AS `00000000000000000000000000000000`,\n  `f` bit(2) NOT NULL DEFAULT b AS `01`,\n  `c` varchar(2) NOT NULL DEFAULT 'x'\n)";
+
+		self::assertSame(
+			"CREATE TABLE `t` (\n  `IP` binary(16) NOT NULL DEFAULT x'00000000000000000000000000000000',\n  `f` bit(2) NOT NULL DEFAULT b'01',\n  `c` varchar(2) NOT NULL DEFAULT 'x'\n)",
+			SqlPolicy::repair_create( $damaged )
+		);
+
+		$valid = "CREATE TABLE `t` (`IP` binary(16) NOT NULL DEFAULT x'00', `g` int AS (`a` + 1))";
+		self::assertSame( $valid, SqlPolicy::repair_create( $valid ) );
+	}
+
+	/**
+	 * Time zone of the values.
+	 */
+	public function test_time_zone(): void {
+		foreach ( array( "SET time_zone = '+00:00'", "SET TIME_ZONE='+00:00'", 'SET SESSION time_zone = "+00:00"', "SET @@session.time_zone='+00:00'", "SET sql_mode = '', time_zone = '+00:00'" ) as $text ) {
+			$sorted = self::classify( $text );
+			self::assertSame( array( SqlPolicy::TIME_ZONE, '+00:00' ), array( $sorted['action'], $sorted['value'] ), $text );
+		}
+
+		foreach ( array( 'SET @OLD_TIME_ZONE=@@TIME_ZONE', 'SET TIME_ZONE=@OLD_TIME_ZONE' ) as $text ) {
+			self::assertSame( SqlPolicy::IGNORE, self::classify( $text )['action'], $text );
+		}
+	}
+
+	/**
 	 * Tables.
 	 */
 	public function test_tables(): void {

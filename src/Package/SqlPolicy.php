@@ -17,13 +17,14 @@ namespace WM\Warp\Package;
  */
 final class SqlPolicy {
 
-	public const IGNORE  = 'ignore';
-	public const CHARSET = 'charset';
-	public const CREATE  = 'create';
-	public const DROP    = 'drop';
-	public const ALTER   = 'alter';
-	public const INSERT  = 'insert';
-	public const REFUSE  = 'refuse';
+	public const IGNORE    = 'ignore';
+	public const CHARSET   = 'charset';
+	public const TIME_ZONE = 'time_zone';
+	public const CREATE    = 'create';
+	public const DROP      = 'drop';
+	public const ALTER     = 'alter';
+	public const INSERT    = 'insert';
+	public const REFUSE    = 'refuse';
 
 	private const IDENT = '(?:`(?:[^`]|``)+`|[A-Za-z0-9_$]+)';
 
@@ -51,6 +52,15 @@ final class SqlPolicy {
 				return array(
 					'action' => self::CHARSET,
 					'value'  => strtolower( $match[1] ),
+				) + $result;
+			}
+
+			// Time zone of TIMESTAMP values in the file (mysqldump, Adminer and phpMyAdmin write UTC).
+			// SET TIME_ZONE=@OLD_TIME_ZONE at the end of mysqldump has no quotes and is skipped.
+			if ( 1 === preg_match( '/(?:^SET\s+|,\s*)(?:SESSION\s+|@@(?:SESSION\.)?)?TIME_ZONE\s*=\s*[\'"]([^\'"]*)[\'"]/i', $text, $match ) ) {
+				return array(
+					'action' => self::TIME_ZONE,
+					'value'  => $match[1],
 				) + $result;
 			}
 
@@ -240,6 +250,18 @@ final class SqlPolicy {
 		}
 
 		return $ident;
+	}
+
+	/**
+	 * Repairs a known damage of CREATE TABLE written by phpMyAdmin 5.2 from MariaDB: the default of a
+	 * binary column x'00…' (or a bit column b'0…') comes out as DEFAULT x AS `00…`, which is not valid SQL.
+	 *
+	 * @param string $text CREATE TABLE statement.
+	 */
+	public static function repair_create( string $text ): string {
+		$text = (string) preg_replace( '/\bDEFAULT\s+([xX])\s+AS\s+`([0-9A-Fa-f]*)`/', "DEFAULT \$1'\$2'", $text );
+
+		return (string) preg_replace( '/\bDEFAULT\s+([bB])\s+AS\s+`([01]*)`/', "DEFAULT \$1'\$2'", $text );
 	}
 
 	/**

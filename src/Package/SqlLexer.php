@@ -332,6 +332,11 @@ final class SqlLexer {
 				return 'X' === $upper ? self::from_hex( $digits ) : self::from_bits( $digits );
 			}
 
+			// Adminer writes binary values as UNHEX('616263'): bytes in hexadecimal, nothing to run.
+			if ( 'UNHEX' === $upper ) {
+				return $this->unhex();
+			}
+
 			// A character set introducer: _binary 'abc', _utf8mb4'abc', _binary 0x616263.
 			if ( str_starts_with( $word, '_' ) ) {
 				$this->skip_space( false );
@@ -343,6 +348,37 @@ final class SqlLexer {
 		}
 
 		throw $this->error( 'An unsupported value' );
+	}
+
+	/**
+	 * Reads the argument of UNHEX( 'digits' ) after the word, up to the closing bracket.
+	 *
+	 * @throws \UnexpectedValueException When the argument is not a literal hexadecimal string.
+	 */
+	private function unhex(): string {
+		$this->skip_space( false );
+
+		if ( ! $this->more( 1 ) || '(' !== $this->buffer[ $this->pos ] ) {
+			throw $this->error( 'Only plain values are supported in rows, not UNHEX' );
+		}
+
+		++$this->pos;
+		$this->skip_space( false );
+
+		if ( ! $this->more( 1 ) || "'" !== $this->buffer[ $this->pos ] ) {
+			throw $this->error( 'UNHEX supports only a hexadecimal string' );
+		}
+
+		$digits = $this->string( "'" );
+		$this->skip_space( false );
+
+		if ( ( '' !== $digits && ! ctype_xdigit( $digits ) ) || ! $this->more( 1 ) || ')' !== $this->buffer[ $this->pos ] ) {
+			throw $this->error( 'UNHEX supports only a hexadecimal string' );
+		}
+
+		++$this->pos;
+
+		return self::from_hex( $digits );
 	}
 
 	/**

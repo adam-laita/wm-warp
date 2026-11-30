@@ -337,6 +337,7 @@ final class Runner {
 				'selected'      => $selected,
 				'rules'         => array_map( static fn( ReplaceRule $rule ): array => $rule->to_array(), $rules ),
 				'source_prefix' => self::text( $source, 'prefix' ),
+				'time_zone'     => self::text( $source, 'time_zone' ),
 				'target_prefix' => self::text( $local, 'prefix' ),
 				'max_budget'    => self::max_budget( self::IMPORT, $local ),
 			)
@@ -641,7 +642,7 @@ final class Runner {
 		}
 
 		if ( self::here( $state ) ) {
-			Importer::begin( (string) $state['id'], (string) $state['site'], (string) $state['source_prefix'], $tables );
+			Importer::begin( (string) $state['id'], (string) $state['site'], (string) $state['source_prefix'], $tables, (string) ( $state['time_zone'] ?? '' ) );
 		} else {
 			$this->peer(
 				$state,

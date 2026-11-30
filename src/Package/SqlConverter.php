@@ -146,6 +146,8 @@ final class SqlConverter {
 			'values'   => false,
 			'insert'   => null,
 			'last'     => '',
+			'zone_now' => '',
+			'zone'     => null,
 			'probes'   => 0,
 			'tables'   => array(),
 			'options'  => array(),
@@ -318,6 +320,10 @@ final class SqlConverter {
 				}
 				break;
 
+			case SqlPolicy::TIME_ZONE:
+				$state['zone_now'] = self::zone( $sorted['value'] );
+				break;
+
 			case SqlPolicy::DROP:
 				foreach ( $sorted['tables'] as $table ) {
 					$state = self::forget( $state, $table );
@@ -341,6 +347,13 @@ final class SqlConverter {
 				}
 
 				$entry = $state['tables'][ $index ];
+
+				// TIMESTAMP values are imported in the time zone of the file; one zone for all rows.
+				if ( null === $state['zone'] ) {
+					$state['zone'] = (string) $state['zone_now'];
+				} elseif ( $state['zone'] !== $state['zone_now'] ) {
+					throw new \RuntimeException( __( 'The SQL file changes the time zone between its rows. Export it again in one go.', 'wm-warp' ) );
+				}
 
 				// Statements of one table one after another make one part of the file.
 				if ( $last === $sorted['table'] && array() !== $entry['segments'] ) {
@@ -460,7 +473,7 @@ final class SqlConverter {
 		$state['probes'] = (int) $state['probes'] + 1;
 		$probe           = TableNames::SCAN_PREFIX . $state['probes'];
 		$head            = '/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:`(?:[^`]|``)+`|[A-Za-z0-9_$]+)(?:\s*\.\s*(?:`(?:[^`]|``)+`|[A-Za-z0-9_$]+))?/i';
-		$text            = (string) preg_replace( $head, 'CREATE TABLE `' . $probe . '`', $text, 1 );
+		$text            = (string) preg_replace( $head, 'CREATE TABLE `' . $probe . '`', SqlPolicy::repair_create( $text ), 1 );
 		$rewritten       = CreateRewriter::rewrite( $text, $probe, Db::is_mariadb(), array( Db::class, 'has_collation' ), '', '' );
 
 		if ( ! str_starts_with( $rewritten['create'], 'CREATE TABLE `' . $probe . '`' ) ) {
@@ -598,16 +611,18 @@ final class SqlConverter {
 		$state['package'] = PackageWriter::start(
 			(string) $state['run'],
 			array(
-				'name'    => '' !== $host ? $host : (string) $state['name'],
-				'home'    => $home,
-				'siteurl' => $siteurl,
-				'path'    => '',
-				'prefix'  => $prefix,
-				'wp'      => '',
-				'php'     => '',
-				'db'      => '',
-				'origin'  => 'sql',
-				'file'    => (string) $state['name'],
+				'name'      => '' !== $host ? $host : (string) $state['name'],
+				'home'      => $home,
+				'siteurl'   => $siteurl,
+				'path'      => '',
+				'prefix'    => $prefix,
+				'wp'        => '',
+				'php'       => '',
+				'db'        => '',
+				'origin'    => 'sql',
+				'file'      => (string) $state['name'],
+				// Time zone of the TIMESTAMP values (SET time_zone of the file); empty = that of this server.
+				'time_zone' => (string) ( $state['zone'] ?? '' ),
 			),
 			array(
 				'database' => true,
@@ -631,6 +646,30 @@ final class SqlConverter {
 		$state['cursor'] = self::cursor( $state, 0 );
 
 		return $state;
+	}
+
+	/**
+	 * Checks the time zone of SET time_zone in the file.
+	 *
+	 * @param string $value Value from the file.
+	 * @return string The zone; empty for SYSTEM (that of this server).
+	 * @throws \RuntimeException When this database does not know the zone.
+	 */
+	private static function zone( string $value ): string {
+		if ( 'SYSTEM' === strtoupper( $value ) ) {
+			return '';
+		}
+
+		// An offset (+00:00) or a named zone, which needs the time zone tables of the database.
+		$known = 1 === preg_match( '#^[A-Za-z0-9_/:+-]{1,64}$#', $value )
+			&& null !== Db::value( "SELECT CONVERT_TZ('2000-01-01 00:00:00', '+00:00', " . Db::quote( $value ) . ')' );
+
+		if ( ! $known ) {
+			/* translators: %s: name of a time zone. */
+			throw new \RuntimeException( sprintf( __( 'The SQL file uses the time zone %s, which this database does not know. Export it again with the time zone +00:00 (UTC).', 'wm-warp' ), $value ) );
+		}
+
+		return $value;
 	}
 
 	/**

@@ -107,6 +107,25 @@ final class SqlLexerTest extends TestCase {
 	}
 
 	/**
+	 * UNHEX of Adminer: bytes from hexadecimal, other uses refused.
+	 */
+	public function test_unhex(): void {
+		$all = self::read_all( self::lexer( "INSERT INTO t VALUES\n(UNHEX('00FFFF41'),\t'AE'),\n(unhex ( 'abc' ), UNHEX(''));" ) );
+
+		self::assertSame( array( "\x00\xff\xffA", 'AE' ), $all[0]['rows'][0] );
+		self::assertSame( array( "\x0a\xbc", '' ), $all[0]['rows'][1] );
+
+		foreach ( array( "UNHEX('zz')", 'UNHEX(0x41)', "UNHEX('41', 1)", 'UNHEX' ) as $value ) {
+			try {
+				self::read_all( self::lexer( "INSERT INTO t VALUES ($value);" ) );
+				self::fail( "Accepted $value" );
+			} catch ( \UnexpectedValueException $error ) {
+				self::assertStringContainsString( 'UNHEX', $error->getMessage() );
+			}
+		}
+	}
+
+	/**
 	 * Long bit value.
 	 */
 	public function test_long_bit_value(): void {
