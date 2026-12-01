@@ -124,6 +124,7 @@ final class AdminPage {
 			array(
 				'sites'    => __( 'Sites', 'wm-warp' ),
 				'transfer' => __( 'Export / Import', 'wm-warp' ),
+				'backups'  => __( 'Backups', 'wm-warp' ),
 				'settings' => __( 'Settings', 'wm-warp' ),
 			)
 		);
@@ -192,7 +193,9 @@ final class AdminPage {
 
 				$package = isset( $_GET['package'] ) ? sanitize_key( wp_unslash( $_GET['package'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-				if ( 'settings' === $current ) {
+				if ( 'backups' === $current ) {
+					( new BackupsView() )->render();
+				} elseif ( 'settings' === $current ) {
 					( new SettingsView( $this->identity, $this->incoming ) )->render();
 				} elseif ( 'transfer' === $current && 'export' === $view ) {
 					( new MigrationView( $this->identity ) )->render_export();

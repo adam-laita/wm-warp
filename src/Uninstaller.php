@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp;
 
+use WM\Warp\Backup\Backups;
 use WM\Warp\Database\TableNames;
 use WM\Warp\Files\Groups;
 
@@ -56,6 +57,12 @@ final class Uninstaller {
 
 		self::tables();
 		self::remove_tree( trailingslashit( WP_CONTENT_DIR ) . 'wm-warp' );
+
+		// Backups stored next to the WordPress folder (9.4); those inside wp-content/wm-warp went above.
+		$outside = Backups::outside_path();
+		if ( null !== $outside ) {
+			self::remove_tree( rtrim( $outside, '/' ) );
+		}
 	}
 
 	/**

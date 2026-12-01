@@ -1373,3 +1373,59 @@
 		justify-content: flex-start;
 	}
 }
+
+/* Backups (9) */
+
+.wm-warp__backups {
+	grid-template-columns: minmax(min(100%, 26rem), 2fr) repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	align-items: start;
+}
+
+.wm-warp__backups .wm-warp__transfer-action form > p,
+.wm-warp__backups .wm-warp__transfer-action > div > p {
+	margin: 0 0 0.75rem;
+}
+
+.wm-warp__backup-tables {
+	margin: 0 0 0.75rem;
+	padding: 0;
+	border: 0;
+}
+
+.wm-warp__backups .wm-warp__tables select {
+	width: 100%;
+}
+
+.wm-warp__backups .regular-text {
+	width: 100%;
+	max-width: 25rem;
+}
+
+.wm-warp__later {
+	opacity: 0.65;
+}
+
+.wm-warp__later h2 .wm-warp__badge {
+	margin-left: auto;
+}
+
+.wm-warp__type {
+	display: inline-block;
+	margin-right: 0.5rem;
+	padding: 0.1rem 0.55rem;
+	border-radius: 999px;
+	background: rgb(var(--wm-warp-purple-lighter));
+	color: rgb(var(--wm-warp-purple-dark));
+	font-size: 0.75rem;
+	vertical-align: 0.1em;
+}
+
+.wm-warp__backup-list + div progress {
+	width: 100%;
+	margin-top: 1rem;
+	accent-color: rgb(var(--wm-warp-pink));
+}
+
+.wm-warp .wm-warp__history-title {
+	margin-top: 2rem;
+}

@@ -11,6 +11,7 @@ namespace WM\Warp;
 
 use WM\Warp\Admin\Actions;
 use WM\Warp\Admin\AdminPage;
+use WM\Warp\Admin\BackupActions;
 use WM\Warp\Admin\ConnectProbe;
 use WM\Warp\Admin\Flash;
 use WM\Warp\Admin\MigrationAjax;
@@ -72,6 +73,7 @@ final class Plugin {
 			( new Actions( $identity, $outgoing, $incoming, $flash ) )->register();
 			( new MigrationAjax( $identity, $outgoing ) )->register();
 			( new PackageActions() )->register();
+			( new BackupActions() )->register();
 			( new ConnectProbe() )->register();
 			( new SiteStatus( $identity, $outgoing ) )->register();
 		}

@@ -28,7 +28,7 @@ msgstr "WebManiak"
 msgid "Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site."
 msgstr "Warp: migrace je vrácená, předchozí data jsou zpět. Váš účet v nich není, přihlaste se účtem tohoto webu."
 
-#: src/Admin/Actions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
+#: src/Admin/Actions.php src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Unknown command."
 msgstr "Neznámý příkaz."
 
@@ -64,7 +64,7 @@ msgstr "Byl vygenerován nový klíč. Starý klíč už neplatí, připojené w
 msgid "The site %s can no longer connect to this site."
 msgstr "Web %s se už k tomuto webu nemůže připojit."
 
-#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/PackageActions.php
+#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/BackupActions.php src/Admin/PackageActions.php
 msgid "You do not have permission to access this page."
 msgstr "K této stránce nemáte přístup."
 
@@ -79,6 +79,10 @@ msgstr "Weby"
 #: src/Admin/AdminPage.php src/Admin/MigrationView.php
 msgid "Export / Import"
 msgstr "Export / Import"
+
+#: src/Admin/AdminPage.php
+msgid "Backups"
+msgstr "Zálohy"
 
 #: src/Admin/AdminPage.php
 msgid "Settings"
@@ -126,9 +130,263 @@ msgstr "Potvrdit"
 msgid "Undo"
 msgstr "Vrátit zpět"
 
-#: src/Admin/MigrationAjax.php src/Admin/PackageActions.php
+#: src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Your session has expired. Reload the page."
 msgstr "Platnost přihlášení vypršela. Načtěte stránku znovu."
+
+#: src/Admin/BackupActions.php
+msgid "Only a database backup can be restored here."
+msgstr "Tady lze obnovit jen zálohu databáze."
+
+#. translators: 1: size of the backup, 2: free space.
+#: src/Admin/BackupActions.php
+msgid "There is not enough free disk space on this server: the backup has %1$s and its restore needs about three times as much, only %2$s is free."
+msgstr "Na tomto serveru není dost volného místa: záloha má %1$s a její obnova potřebuje zhruba trojnásobek, volných je jen %2$s."
+
+#: src/Admin/BackupActions.php
+msgid "The backup could not be copied for the restore; the disk may be full."
+msgstr "Zálohu se nepodařilo zkopírovat pro obnovu; disk je možná plný."
+
+#: src/Admin/BackupsView.php
+msgid "Backups of this site stored on the server. Download them to keep a copy elsewhere; a backup can be restored here at any time."
+msgstr "Zálohy tohoto webu uložené na serveru. Stáhněte si je, ať máte kopii i jinde; zálohu tu můžete kdykoli obnovit."
+
+#: src/Admin/BackupsView.php
+msgid "The backup is still running. Leaving the page stops it."
+msgstr "Záloha stále běží. Odchodem ze stránky se zastaví."
+
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Database"
+msgstr "Databáze"
+
+#: src/Admin/BackupsView.php
+msgid "An SQL file with the tables of this site. It can be restored here, or by phpMyAdmin, WP-CLI or another tool."
+msgstr "Soubor SQL s tabulkami tohoto webu. Obnovit ho jde tady, nebo v phpMyAdminu, přes WP-CLI či jiným nástrojem."
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "Tables"
+msgstr "Tabulky"
+
+#. translators: %d: number of tables.
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "All tables in the database (%d)"
+msgstr "Úplně všechny tabulky v databázi (%d)"
+
+#. translators: 1: table prefix, 2: number of tables.
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "All tables with the prefix %1$s (%2$d)"
+msgstr "Všechny tabulky s prefixem %1$s (%2$d)"
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "Only selected tables"
+msgstr "Jen vybrané tabulky"
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "Hold Ctrl (Cmd on a Mac) to select more tables."
+msgstr "Více tabulek vyberete s klávesou Ctrl (na Macu Cmd)."
+
+#: src/Admin/BackupsView.php
+msgid "Compress (.sql.gz)"
+msgstr "Komprimovat (.sql.gz)"
+
+#: src/Admin/BackupsView.php
+msgid "Note (optional)"
+msgstr "Poznámka (nepovinná)"
+
+#: src/Admin/BackupsView.php
+msgid "e.g. before updating plugins"
+msgstr "např. před aktualizací pluginů"
+
+#: src/Admin/BackupsView.php
+msgid "The backup is an exact copy of the tables. The tables are read one after another, so back up when nobody edits the site."
+msgstr "Záloha je přesná kopie tabulek. Tabulky se čtou jedna po druhé, proto zálohujte, když web nikdo neupravuje."
+
+#: src/Admin/BackupsView.php
+msgid "Back up the database"
+msgstr "Zálohovat databázi"
+
+#: src/Admin/BackupsView.php
+msgid "Starting…"
+msgstr "Spouštím…"
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php src/Admin/SitesView.php
+msgid "Cancel"
+msgstr "Zrušit"
+
+#: src/Admin/BackupsView.php
+msgid "The backup is ready"
+msgstr "Záloha je hotová"
+
+#: src/Admin/BackupsView.php
+msgid "Download and keep"
+msgstr "Stáhnout a ponechat"
+
+#: src/Admin/BackupsView.php
+msgid "Download and delete"
+msgstr "Stáhnout a smazat"
+
+#: src/Admin/BackupsView.php
+msgid "“Download and delete” removes the backup from the server once the whole file has been downloaded. Without downloading, the backup stays on the server."
+msgstr "„Stáhnout a smazat“ odstraní zálohu ze serveru, jakmile se stáhne celý soubor. Bez stažení záloha na serveru zůstane."
+
+#: src/Admin/BackupsView.php
+msgid "Back to the backups"
+msgstr "Zpět na zálohy"
+
+#: src/Admin/BackupsView.php
+msgid "Files"
+msgstr "Soubory"
+
+#: src/Admin/BackupsView.php
+msgid "All files of the site, or a part of them: media, plugins, themes, configuration."
+msgstr "Všechny soubory webu, nebo jejich část: média, pluginy, šablony, konfigurace."
+
+#: src/Admin/BackupsView.php
+msgid "Complete backup"
+msgstr "Kompletní záloha"
+
+#: src/Admin/BackupsView.php
+msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
+msgstr "Celý web: všechny soubory včetně WordPressu a celá databáze, bez jakéhokoli vybírání."
+
+#: src/Admin/BackupsView.php
+msgid "Coming soon"
+msgstr "Připravujeme"
+
+#: src/Admin/BackupsView.php
+msgid "Backups on the server"
+msgstr "Zálohy na serveru"
+
+#. translators: %s: disk space taken by the backups.
+#: src/Admin/BackupsView.php
+msgid "Backups take %s."
+msgstr "Zálohy zabírají %s."
+
+#. translators: 1: disk space taken by the backups, 2: free disk space.
+#: src/Admin/BackupsView.php
+msgid "Backups take %1$s, %2$s of disk space is free."
+msgstr "Zálohy zabírají %1$s, na disku je volných %2$s."
+
+#: src/Admin/BackupsView.php
+msgid "They are stored outside the public folder of the site, so they cannot be reached from the web."
+msgstr "Jsou uložené mimo veřejnou složku webu, takže se k nim z internetu nikdo nedostane."
+
+#: src/Admin/BackupsView.php
+msgid "They are stored in wp-content/wm-warp/backups under names that cannot be guessed; they can be downloaded only here."
+msgstr "Jsou uložené ve wp-content/wm-warp/backups pod názvy, které nejde uhodnout; stáhnout je lze jen tady."
+
+#: src/Admin/BackupsView.php
+msgid "There are no backups on this server."
+msgstr "Na tomto serveru nejsou žádné zálohy."
+
+#: src/Admin/BackupsView.php
+msgid "Backup"
+msgstr "Záloha"
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "Contents"
+msgstr "Obsah"
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "Size"
+msgstr "Velikost"
+
+#: src/Admin/BackupsView.php src/Admin/SettingsView.php src/Admin/TransferView.php
+msgid "Actions"
+msgstr "Akce"
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php src/Admin/TransferView.php
+msgid "Download"
+msgstr "Stáhnout"
+
+#: src/Admin/BackupsView.php
+msgid "Restore this backup? First you choose the tables and check the find & replace; the current tables are kept aside until you confirm the restore."
+msgstr "Obnovit tuto zálohu? Nejdřív vyberete tabulky a zkontrolujete hledání a nahrazení; současné tabulky zůstanou odložené, dokud obnovu nepotvrdíte."
+
+#: src/Admin/BackupsView.php
+msgid "Restore"
+msgstr "Obnovit"
+
+#: src/Admin/BackupsView.php
+msgid "Delete the backup from the server? This cannot be undone."
+msgstr "Smazat zálohu ze serveru? Nejde to vrátit."
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "Delete"
+msgstr "Smazat"
+
+#: src/Admin/BackupsView.php
+msgid "Preparing the restore…"
+msgstr "Připravuji obnovu…"
+
+#: src/Admin/BackupsView.php
+msgid "Backups are never deleted automatically; they stay until you delete them."
+msgstr "Zálohy se nikdy nemažou samy, zůstávají, dokud je nesmažete."
+
+#: src/Admin/BackupsView.php
+msgid "On the server"
+msgstr "Na serveru"
+
+#: src/Admin/BackupsView.php
+msgid "Downloaded and deleted"
+msgstr "Stažena a smazána"
+
+#: src/Admin/BackupsView.php
+msgid "Deleted"
+msgstr "Smazána"
+
+#: src/Admin/BackupsView.php
+msgid "Failed"
+msgstr "Selhala"
+
+#: src/Admin/BackupsView.php
+msgid "Cancelled"
+msgstr "Zrušena"
+
+#: src/Admin/BackupsView.php
+msgid "History"
+msgstr "Historie"
+
+#: src/Admin/BackupsView.php
+msgid "Date"
+msgstr "Datum"
+
+#: src/Admin/BackupsView.php
+msgid "Type"
+msgstr "Typ"
+
+#: src/Admin/BackupsView.php
+msgid "Result"
+msgstr "Výsledek"
+
+#: src/Admin/BackupsView.php
+msgid "Started by"
+msgstr "Spustil(a)"
+
+#. translators: %s: user login.
+#: src/Admin/BackupsView.php
+msgid "by %s"
+msgstr "%s"
+
+#: src/Admin/BackupsView.php
+msgid "all tables"
+msgstr "všechny tabulky"
+
+#: src/Admin/BackupsView.php
+msgid "tables with the prefix of the site"
+msgstr "tabulky s prefixem webu"
+
+#: src/Admin/BackupsView.php
+msgid "selected tables"
+msgstr "vybrané tabulky"
+
+#. translators: 1: number of tables, 2: which tables, e.g. "all tables", 3: number of rows.
+#: src/Admin/BackupsView.php
+msgid "%1$d table (%2$s), %3$s rows"
+msgid_plural "%1$d tables (%2$s), %3$s rows"
+msgstr[0] "%1$d tabulka (%2$s), řádků: %3$s"
+msgstr[1] "%1$d tabulky (%2$s), řádků: %3$s"
+msgstr[2] "%1$d tabulek (%2$s), řádků: %3$s"
 
 #: src/Admin/MigrationAjax.php
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
@@ -138,7 +396,7 @@ msgstr "Spojení mezi prohlížečem a tímto webem se během migrace přerušil
 msgid "The site is no longer connected."
 msgstr "Web už není připojený."
 
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Backup/DatabaseBackup.php
 msgid "Choose at least one table."
 msgstr "Vyberte aspoň jednu tabulku."
 
@@ -177,10 +435,6 @@ msgstr "Šablony"
 #: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
 msgid "Plugins"
 msgstr "Pluginy"
-
-#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
-msgid "Database"
-msgstr "Databáze"
 
 #: src/Admin/MigrationAjax.php
 msgid "Finish"
@@ -446,32 +700,10 @@ msgstr "Cíl, bude nahrazen"
 msgid "Back to sites"
 msgstr "Zpět na weby"
 
-#. translators: 1: table prefix, 2: number of tables.
-#: src/Admin/MigrationView.php
-msgid "All tables with the prefix %1$s (%2$d)"
-msgstr "Všechny tabulky s prefixem %1$s (%2$d)"
-
 #. translators: %d: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables in the package (%d)"
 msgstr "Všechny tabulky v balíčku (%d)"
-
-#. translators: %d: number of tables.
-#: src/Admin/MigrationView.php
-msgid "All tables in the database (%d)"
-msgstr "Úplně všechny tabulky v databázi (%d)"
-
-#: src/Admin/MigrationView.php
-msgid "Only selected tables"
-msgstr "Jen vybrané tabulky"
-
-#: src/Admin/MigrationView.php
-msgid "Tables"
-msgstr "Tabulky"
-
-#: src/Admin/MigrationView.php
-msgid "Hold Ctrl (Cmd on a Mac) to select more tables."
-msgstr "Více tabulek vyberete s klávesou Ctrl (na Macu Cmd)."
 
 #: src/Admin/MigrationView.php
 msgid "Find & replace"
@@ -532,10 +764,6 @@ msgstr "Odebrat"
 #: src/Admin/MigrationView.php
 msgid "Add a row"
 msgstr "Přidat řádek"
-
-#: src/Admin/MigrationView.php src/Admin/SitesView.php
-msgid "Cancel"
-msgstr "Zrušit"
 
 #: src/Admin/MigrationView.php
 msgid "done"
@@ -637,10 +865,6 @@ msgstr "Vrátit migraci zpět a obnovit předchozí tabulky a soubory?"
 #: src/Admin/MigrationView.php
 msgid "The package is ready"
 msgstr "Balíček je připravený"
-
-#: src/Admin/MigrationView.php src/Admin/TransferView.php
-msgid "Download"
-msgstr "Stáhnout"
 
 #: src/Admin/MigrationView.php
 msgid "Wait until the download finishes. Then you can delete the package from the server, so it does not take up space."
@@ -812,7 +1036,7 @@ msgstr "Část nahrávaného souboru chybí. Začněte nahrávat znovu."
 msgid "The upload is larger than announced. Start it again."
 msgstr "Nahrávaný soubor je větší, než bylo ohlášeno. Začněte znovu."
 
-#: src/Admin/PackageActions.php src/Package/Packages.php src/Package/SqlConverter.php
+#: src/Admin/PackageActions.php src/Backup/Backups.php src/Package/Packages.php src/Package/SqlConverter.php
 msgid "The folder wp-content/wm-warp is not writable."
 msgstr "Do složky wp-content/wm-warp nelze zapisovat."
 
@@ -871,10 +1095,6 @@ msgstr "Připojeno"
 #: src/Admin/SettingsView.php
 msgid "Last request"
 msgstr "Poslední požadavek"
-
-#: src/Admin/SettingsView.php src/Admin/TransferView.php
-msgid "Actions"
-msgstr "Akce"
 
 #. translators: %s: name of the site.
 #: src/Admin/SettingsView.php
@@ -1081,14 +1301,6 @@ msgid "Package"
 msgstr "Balíček"
 
 #: src/Admin/TransferView.php
-msgid "Contents"
-msgstr "Obsah"
-
-#: src/Admin/TransferView.php
-msgid "Size"
-msgstr "Velikost"
-
-#: src/Admin/TransferView.php
 msgid "Unknown file"
 msgstr "Neznámý soubor"
 
@@ -1100,10 +1312,6 @@ msgstr "ze souboru SQL %s"
 #: src/Admin/TransferView.php
 msgid "Delete the package from the server?"
 msgstr "Smazat balíček ze serveru?"
-
-#: src/Admin/TransferView.php
-msgid "Delete"
-msgstr "Smazat"
 
 #: src/Admin/TransferView.php
 msgid "Packages are deleted automatically 7 days after they were created or uploaded."
@@ -1232,6 +1440,54 @@ msgstr "Druhý web požadavek odmítl. REST API nebo požadavky z tohoto serveru
 #: src/Api/Client.php
 msgid "The other site responded with an error (HTTP %d). Check its PHP error log."
 msgstr "Druhý web odpověděl chybou (HTTP %d). Podívejte se do jeho PHP logu chyb."
+
+#: src/Backup/Backups.php
+msgid "The backup is no longer on the server."
+msgstr "Záloha už na serveru není."
+
+#: src/Backup/Backups.php src/Backup/DatabaseBackup.php
+msgid "The backup could not be saved; the disk may be full."
+msgstr "Zálohu se nepodařilo uložit; disk je možná plný."
+
+#: src/Backup/DatabaseBackup.php
+msgid "Another backup is running on this site. Wait until it ends or cancel it."
+msgstr "Na tomto webu běží jiná záloha. Počkejte, až skončí, nebo ji zrušte."
+
+#: src/Backup/DatabaseBackup.php
+msgid "A migration is running on this site. Wait until it ends or cancel it."
+msgstr "Na tomto webu běží migrace. Počkejte, až skončí, nebo ji zrušte."
+
+#: src/Backup/DatabaseBackup.php
+msgid "PHP on this server cannot compress files (zlib is missing). Back up without compression."
+msgstr "PHP na tomto serveru neumí komprimovat soubory (chybí zlib). Zálohujte bez komprese."
+
+#. translators: 1: estimated size of the backup, 2: free space.
+#: src/Backup/DatabaseBackup.php
+msgid "There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free."
+msgstr "Na tomto serveru není dost volného místa: záloha potřebuje zhruba %1$s, volných je jen %2$s."
+
+#: src/Backup/DatabaseBackup.php
+msgid "No backup is running."
+msgstr "Žádná záloha neběží."
+
+#: src/Backup/DatabaseBackup.php
+msgid "Cancelled."
+msgstr "Zrušeno."
+
+#. translators: 1: number of tables, 2: size of the backup, 3: duration in seconds.
+#: src/Backup/DatabaseBackup.php
+msgid "%1$d tables, %2$s, %3$d s"
+msgstr "tabulek: %1$d, %2$s, %3$d s"
+
+#. translators: 1: number of the table, 2: number of tables, 3: table name, 4: rows written.
+#: src/Backup/DatabaseBackup.php
+msgid "Table %1$d of %2$d: %3$s (%4$s rows written)"
+msgstr "Tabulka %1$d z %2$d: %3$s (zapsáno řádků: %4$s)"
+
+#. translators: %s: technical error message.
+#: src/Backup/DatabaseBackup.php
+msgid "The backup failed: %s"
+msgstr "Záloha selhala: %s"
 
 #. translators: %s: path of a plugin or theme.
 #: src/Migration/FileRun.php

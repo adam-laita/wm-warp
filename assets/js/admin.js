@@ -764,6 +764,255 @@
 		} );
 	} );
 
+	// Backups (9): the backup runs in steps of a few seconds; restore and delete of backups on the server.
+	document.querySelectorAll( '[data-wm-warp-backups]' ).forEach( function ( root ) {
+		var ajaxUrl = root.getAttribute( 'data-ajax' );
+		var form = root.querySelector( '[data-wm-warp-backup-form]' );
+		var progress = root.querySelector( '[data-wm-warp-backup-progress]' );
+		var bar = progress.querySelector( 'progress' );
+		var text = root.querySelector( '[data-wm-warp-backup-text]' );
+		var result = root.querySelector( '[data-wm-warp-backup-result]' );
+		var errorBox = root.querySelector( '[data-wm-warp-backup-error]' );
+		var cancelButton = root.querySelector( '[data-wm-warp-backup-cancel]' );
+		var running = false;
+		var cancelling = false;
+
+		var post = function ( url, data ) {
+			var body = new FormData();
+			Object.keys( data ).forEach( function ( key ) {
+				if ( Array.isArray( data[ key ] ) ) {
+					data[ key ].forEach( function ( value ) {
+						body.append( key + '[]', value );
+					} );
+				} else {
+					body.append( key, data[ key ] );
+				}
+			} );
+
+			return fetch( url, { method: 'POST', body: body, credentials: 'same-origin' } )
+				.then( function ( response ) {
+					return response.json().catch( function () {
+						throw new Error( 'HTTP ' + response.status );
+					} );
+				} )
+				.then( function ( json ) {
+					if ( ! json || ! json.success ) {
+						var failure = new Error( json && json.data && json.data.message ? json.data.message : 'Error' );
+						failure.final = true;
+						throw failure;
+					}
+					return json.data;
+				} );
+		};
+
+		var request = function ( command, data ) {
+			return post( ajaxUrl, Object.assign( { action: 'wm_warp_backup', command: command, nonce: root.getAttribute( 'data-nonce' ) }, data || {} ) );
+		};
+
+		var fail = function ( box, message ) {
+			box.querySelector( 'p' ).textContent = message;
+			box.hidden = false;
+		};
+
+		var reset = function ( message ) {
+			running = false;
+			progress.hidden = true;
+			form.hidden = false;
+			form.querySelectorAll( 'button[type="submit"]' ).forEach( function ( button ) {
+				button.disabled = false;
+			} );
+			if ( message ) {
+				fail( errorBox, message );
+			}
+		};
+
+		var done = function ( data ) {
+			running = false;
+			progress.hidden = true;
+			root.querySelector( '[data-wm-warp-backup-summary]' ).textContent = data.text;
+			root.querySelector( '[data-wm-warp-backup-download]' ).href = data.download;
+			root.querySelector( '[data-wm-warp-backup-download-delete]' ).href = data.download_delete;
+			result.hidden = false;
+		};
+
+		var step = function ( attempt ) {
+			if ( cancelling ) {
+				request( 'cancel' ).then( function () {
+					cancelling = false;
+					reset( '' );
+				} ).catch( function ( error ) {
+					cancelling = false;
+					reset( error.message );
+				} );
+				return;
+			}
+
+			request( 'step' ).then( function ( data ) {
+				bar.value = data.percent;
+				text.textContent = data.text;
+
+				if ( data.done ) {
+					done( data );
+					return;
+				}
+				step( 0 );
+			} ).catch( function ( error ) {
+				// A network error: the step is repeated a few times (the server cuts what the lost step wrote).
+				if ( ! error.final && attempt < 3 ) {
+					window.setTimeout( function () {
+						step( attempt + 1 );
+					}, 2000 * ( attempt + 1 ) );
+					return;
+				}
+				reset( error.message );
+			} );
+		};
+
+		var showProgress = function () {
+			running = true;
+			errorBox.hidden = true;
+			form.hidden = true;
+			result.hidden = true;
+			progress.hidden = false;
+			cancelButton.disabled = false;
+		};
+
+		// The button stays disabled until this script runs: a submit before it would leave the page.
+		form.querySelectorAll( '[data-wm-warp-ready]' ).forEach( function ( button ) {
+			button.disabled = root.hasAttribute( 'data-running' );
+		} );
+
+		form.querySelectorAll( 'input[name="mode"]' ).forEach( function ( radio ) {
+			radio.addEventListener( 'change', function () {
+				root.querySelector( '[data-wm-warp-backup-tables]' ).hidden = 'selected' !== form.querySelector( 'input[name="mode"]:checked' ).value;
+			} );
+		} );
+
+		form.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+
+			var select = form.querySelector( 'select[name="tables[]"]' );
+			var tables = Array.prototype.map.call( select.selectedOptions, function ( option ) {
+				return option.value;
+			} );
+
+			showProgress();
+			bar.value = 0;
+
+			request( 'start', {
+				mode: form.querySelector( 'input[name="mode"]:checked' ).value,
+				tables: tables,
+				compress: form.querySelector( 'input[name="compress"]' ).checked ? '1' : '',
+				note: form.querySelector( 'input[name="note"]' ).value
+			} ).then( function ( data ) {
+				bar.value = data.percent;
+				text.textContent = data.text;
+
+				if ( data.done ) {
+					done( data );
+					return;
+				}
+				step( 0 );
+			} ).catch( function ( error ) {
+				reset( error.message );
+			} );
+		} );
+
+		cancelButton.addEventListener( 'click', function () {
+			cancelling = true;
+			cancelButton.disabled = true;
+		} );
+
+		// A backup that was running when the page was left continues.
+		if ( root.hasAttribute( 'data-running' ) ) {
+			showProgress();
+			step( 0 );
+		}
+
+		window.addEventListener( 'beforeunload', function ( event ) {
+			if ( running ) {
+				event.preventDefault();
+				event.returnValue = root.getAttribute( 'data-leave' );
+			}
+		} );
+
+		// Backups on the server.
+		var restoreError = document.querySelector( '[data-wm-warp-restore-error]' );
+		var restoreProgress = document.querySelector( '[data-wm-warp-restore-progress]' );
+
+		document.querySelectorAll( '[data-wm-warp-backup-delete]' ).forEach( function ( button ) {
+			button.addEventListener( 'click', function () {
+				if ( ! window.confirm( button.getAttribute( 'data-confirm' ) ) ) {
+					return;
+				}
+
+				button.disabled = true;
+				request( 'delete', { backup: button.getAttribute( 'data-wm-warp-backup-delete' ) } ).then( function () {
+					window.location.reload();
+				} ).catch( function ( error ) {
+					button.disabled = false;
+					fail( restoreError, error.message );
+				} );
+			} );
+		} );
+
+		// Restore: the backup becomes a package by the Import of SQL, then the import form opens.
+		var convert = function ( restore, attempt ) {
+			post( ajaxUrl, { action: 'wm_warp_package', command: 'convert', nonce: restore.nonce, package: restore.package, name: restore.name } )
+				.then( function ( data ) {
+					restoreProgress.querySelector( 'progress' ).value = data.percent;
+					restoreProgress.querySelector( '[data-wm-warp-restore-text]' ).textContent = data.text;
+
+					if ( data.done ) {
+						running = false;
+						window.location.href = data.url;
+						return;
+					}
+					convert( restore, 0 );
+				} )
+				.catch( function ( error ) {
+					if ( ! error.final && attempt < 3 ) {
+						window.setTimeout( function () {
+							convert( restore, attempt + 1 );
+						}, 2000 * ( attempt + 1 ) );
+						return;
+					}
+					running = false;
+					restoreProgress.hidden = true;
+					document.querySelectorAll( '[data-wm-warp-restore]' ).forEach( function ( other ) {
+						other.disabled = false;
+					} );
+					fail( restoreError, error.message );
+				} );
+		};
+
+		document.querySelectorAll( '[data-wm-warp-restore]' ).forEach( function ( button ) {
+			button.addEventListener( 'click', function () {
+				if ( running || ! window.confirm( button.getAttribute( 'data-confirm' ) ) ) {
+					return;
+				}
+
+				running = true;
+				restoreError.hidden = true;
+				restoreProgress.hidden = false;
+				document.querySelectorAll( '[data-wm-warp-restore]' ).forEach( function ( other ) {
+					other.disabled = true;
+				} );
+
+				request( 'restore', { backup: button.getAttribute( 'data-wm-warp-restore' ) } ).then( function ( restore ) {
+					convert( restore, 0 );
+				} ).catch( function ( error ) {
+					running = false;
+					restoreProgress.hidden = true;
+					document.querySelectorAll( '[data-wm-warp-restore]' ).forEach( function ( other ) {
+						other.disabled = false;
+					} );
+					fail( restoreError, error.message );
+				} );
+			} );
+		} );
+	} );
+
 	// Prevent double submits while a connection is being made (it can take several seconds).
 	document.querySelectorAll( '.wm-warp form:not([data-wm-warp-migration-form])' ).forEach( function ( form ) {
 		form.addEventListener( 'submit', function ( event ) {

@@ -26,7 +26,7 @@ msgstr ""
 msgid "Warp: the migration was undone; the previous data are back. Your account is not in them, log in with an account of this site."
 msgstr ""
 
-#: src/Admin/Actions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
+#: src/Admin/Actions.php src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Unknown command."
 msgstr ""
 
@@ -62,7 +62,7 @@ msgstr ""
 msgid "The site %s can no longer connect to this site."
 msgstr ""
 
-#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/PackageActions.php
+#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/BackupActions.php src/Admin/PackageActions.php
 msgid "You do not have permission to access this page."
 msgstr ""
 
@@ -76,6 +76,10 @@ msgstr ""
 
 #: src/Admin/AdminPage.php src/Admin/MigrationView.php
 msgid "Export / Import"
+msgstr ""
+
+#: src/Admin/AdminPage.php
+msgid "Backups"
 msgstr ""
 
 #: src/Admin/AdminPage.php
@@ -124,9 +128,262 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: src/Admin/MigrationAjax.php src/Admin/PackageActions.php
+#: src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
 msgid "Your session has expired. Reload the page."
 msgstr ""
+
+#: src/Admin/BackupActions.php
+msgid "Only a database backup can be restored here."
+msgstr ""
+
+#. translators: 1: size of the backup, 2: free space.
+#: src/Admin/BackupActions.php
+msgid "There is not enough free disk space on this server: the backup has %1$s and its restore needs about three times as much, only %2$s is free."
+msgstr ""
+
+#: src/Admin/BackupActions.php
+msgid "The backup could not be copied for the restore; the disk may be full."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Backups of this site stored on the server. Download them to keep a copy elsewhere; a backup can be restored here at any time."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "The backup is still running. Leaving the page stops it."
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Database"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "An SQL file with the tables of this site. It can be restored here, or by phpMyAdmin, WP-CLI or another tool."
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "Tables"
+msgstr ""
+
+#. translators: %d: number of tables.
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "All tables in the database (%d)"
+msgstr ""
+
+#. translators: 1: table prefix, 2: number of tables.
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "All tables with the prefix %1$s (%2$d)"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "Only selected tables"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
+msgid "Hold Ctrl (Cmd on a Mac) to select more tables."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Compress (.sql.gz)"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Note (optional)"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "e.g. before updating plugins"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "The backup is an exact copy of the tables. The tables are read one after another, so back up when nobody edits the site."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Back up the database"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Starting…"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php src/Admin/SitesView.php
+msgid "Cancel"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "The backup is ready"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Download and keep"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Download and delete"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "“Download and delete” removes the backup from the server once the whole file has been downloaded. Without downloading, the backup stays on the server."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Back to the backups"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Files"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "All files of the site, or a part of them: media, plugins, themes, configuration."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Complete backup"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Coming soon"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Backups on the server"
+msgstr ""
+
+#. translators: %s: disk space taken by the backups.
+#: src/Admin/BackupsView.php
+msgid "Backups take %s."
+msgstr ""
+
+#. translators: 1: disk space taken by the backups, 2: free disk space.
+#: src/Admin/BackupsView.php
+msgid "Backups take %1$s, %2$s of disk space is free."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "They are stored outside the public folder of the site, so they cannot be reached from the web."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "They are stored in wp-content/wm-warp/backups under names that cannot be guessed; they can be downloaded only here."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "There are no backups on this server."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Backup"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "Contents"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "Size"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/SettingsView.php src/Admin/TransferView.php
+msgid "Actions"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php src/Admin/TransferView.php
+msgid "Download"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Restore this backup? First you choose the tables and check the find & replace; the current tables are kept aside until you confirm the restore."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Restore"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Delete the backup from the server? This cannot be undone."
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "Delete"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Preparing the restore…"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Backups are never deleted automatically; they stay until you delete them."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "On the server"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Downloaded and deleted"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Deleted"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Failed"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Cancelled"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "History"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Date"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Type"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Result"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Started by"
+msgstr ""
+
+#. translators: %s: user login.
+#: src/Admin/BackupsView.php
+msgid "by %s"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "all tables"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "tables with the prefix of the site"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "selected tables"
+msgstr ""
+
+#. translators: 1: number of tables, 2: which tables, e.g. "all tables", 3: number of rows.
+#: src/Admin/BackupsView.php
+msgid "%1$d table (%2$s), %3$s rows"
+msgid_plural "%1$d tables (%2$s), %3$s rows"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/Admin/MigrationAjax.php
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
@@ -136,7 +393,7 @@ msgstr ""
 msgid "The site is no longer connected."
 msgstr ""
 
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Backup/DatabaseBackup.php
 msgid "Choose at least one table."
 msgstr ""
 
@@ -174,10 +431,6 @@ msgstr ""
 
 #: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
 msgid "Plugins"
-msgstr ""
-
-#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
-msgid "Database"
 msgstr ""
 
 #: src/Admin/MigrationAjax.php
@@ -437,31 +690,9 @@ msgstr ""
 msgid "Back to sites"
 msgstr ""
 
-#. translators: 1: table prefix, 2: number of tables.
-#: src/Admin/MigrationView.php
-msgid "All tables with the prefix %1$s (%2$d)"
-msgstr ""
-
 #. translators: %d: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables in the package (%d)"
-msgstr ""
-
-#. translators: %d: number of tables.
-#: src/Admin/MigrationView.php
-msgid "All tables in the database (%d)"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "Only selected tables"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "Tables"
-msgstr ""
-
-#: src/Admin/MigrationView.php
-msgid "Hold Ctrl (Cmd on a Mac) to select more tables."
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -522,10 +753,6 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "Add a row"
-msgstr ""
-
-#: src/Admin/MigrationView.php src/Admin/SitesView.php
-msgid "Cancel"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -627,10 +854,6 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "The package is ready"
-msgstr ""
-
-#: src/Admin/MigrationView.php src/Admin/TransferView.php
-msgid "Download"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -803,7 +1026,7 @@ msgstr ""
 msgid "The upload is larger than announced. Start it again."
 msgstr ""
 
-#: src/Admin/PackageActions.php src/Package/Packages.php src/Package/SqlConverter.php
+#: src/Admin/PackageActions.php src/Backup/Backups.php src/Package/Packages.php src/Package/SqlConverter.php
 msgid "The folder wp-content/wm-warp is not writable."
 msgstr ""
 
@@ -861,10 +1084,6 @@ msgstr ""
 
 #: src/Admin/SettingsView.php
 msgid "Last request"
-msgstr ""
-
-#: src/Admin/SettingsView.php src/Admin/TransferView.php
-msgid "Actions"
 msgstr ""
 
 #. translators: %s: name of the site.
@@ -1072,14 +1291,6 @@ msgid "Package"
 msgstr ""
 
 #: src/Admin/TransferView.php
-msgid "Contents"
-msgstr ""
-
-#: src/Admin/TransferView.php
-msgid "Size"
-msgstr ""
-
-#: src/Admin/TransferView.php
 msgid "Unknown file"
 msgstr ""
 
@@ -1090,10 +1301,6 @@ msgstr ""
 
 #: src/Admin/TransferView.php
 msgid "Delete the package from the server?"
-msgstr ""
-
-#: src/Admin/TransferView.php
-msgid "Delete"
 msgstr ""
 
 #: src/Admin/TransferView.php
@@ -1221,6 +1428,54 @@ msgstr ""
 #. translators: %d: HTTP status code.
 #: src/Api/Client.php
 msgid "The other site responded with an error (HTTP %d). Check its PHP error log."
+msgstr ""
+
+#: src/Backup/Backups.php
+msgid "The backup is no longer on the server."
+msgstr ""
+
+#: src/Backup/Backups.php src/Backup/DatabaseBackup.php
+msgid "The backup could not be saved; the disk may be full."
+msgstr ""
+
+#: src/Backup/DatabaseBackup.php
+msgid "Another backup is running on this site. Wait until it ends or cancel it."
+msgstr ""
+
+#: src/Backup/DatabaseBackup.php
+msgid "A migration is running on this site. Wait until it ends or cancel it."
+msgstr ""
+
+#: src/Backup/DatabaseBackup.php
+msgid "PHP on this server cannot compress files (zlib is missing). Back up without compression."
+msgstr ""
+
+#. translators: 1: estimated size of the backup, 2: free space.
+#: src/Backup/DatabaseBackup.php
+msgid "There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free."
+msgstr ""
+
+#: src/Backup/DatabaseBackup.php
+msgid "No backup is running."
+msgstr ""
+
+#: src/Backup/DatabaseBackup.php
+msgid "Cancelled."
+msgstr ""
+
+#. translators: 1: number of tables, 2: size of the backup, 3: duration in seconds.
+#: src/Backup/DatabaseBackup.php
+msgid "%1$d tables, %2$s, %3$d s"
+msgstr ""
+
+#. translators: 1: number of the table, 2: number of tables, 3: table name, 4: rows written.
+#: src/Backup/DatabaseBackup.php
+msgid "Table %1$d of %2$d: %3$s (%4$s rows written)"
+msgstr ""
+
+#. translators: %s: technical error message.
+#: src/Backup/DatabaseBackup.php
+msgid "The backup failed: %s"
 msgstr ""
 
 #. translators: %s: path of a plugin or theme.

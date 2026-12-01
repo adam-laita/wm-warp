@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace WM\Warp;
 
+use WM\Warp\Backup\Backups;
+use WM\Warp\Backup\DatabaseBackup;
 use WM\Warp\Migration\Target;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Package\Packages;
@@ -57,6 +59,9 @@ final class Maintenance {
 
 			$run = Runner::current();
 			Packages::cleanup( time() - Packages::KEEP_SECONDS, null !== $run && in_array( $run['status'], array( Runner::RUNNING, Runner::DONE ), true ) ? (string) ( $run['package'] ?? '' ) : '' );
+
+			$backup = DatabaseBackup::current();
+			Backups::cleanup( null !== $backup ? (string) $backup['id'] : '' );
 
 			if ( wp_doing_cron() ) {
 				Log::cleanup();
