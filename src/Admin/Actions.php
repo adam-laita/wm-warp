@@ -96,6 +96,11 @@ final class Actions {
 				'rollback' === $command ? Target::rollback() : Target::confirm();
 			}
 		} catch ( \Throwable $error ) {
+			Log::exception(
+				$command,
+				$error,
+				array( 'scope' => 'run' === self::post( 'scope' ) ? 'run' : 'target' )
+			);
 			$this->flash->set( 'error', $error->getMessage() );
 			$this->redirect();
 		}

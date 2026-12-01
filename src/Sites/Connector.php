@@ -16,6 +16,7 @@ use WM\Warp\Api\Environment;
 use WM\Warp\Protocol;
 use WM\Warp\Security\Crypto;
 use WM\Warp\Support\Base64Url;
+use WM\Warp\Support\Log;
 
 /**
  * Pairs this site with another site using its key, then runs the handshake.
@@ -179,6 +180,18 @@ final class Connector {
 			( new Client( $this->identity->site_id() ) )->send( Endpoint::of( $connection ), 'disconnect', array(), $connection->secret, $connection->id, $connection->site_id );
 		} catch ( ClientError $error ) {
 			$confirmed = 'revoked' === $error->reason;
+
+			if ( ! $confirmed ) {
+				Log::warning(
+					'disconnect',
+					$error->getMessage(),
+					array(
+						'peer'    => $connection->url,
+						'reason'  => $error->reason,
+						'details' => $error->details,
+					)
+				);
+			}
 		}
 
 		$this->outgoing->delete( $connection->id );

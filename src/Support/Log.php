@@ -67,6 +67,78 @@ final class Log {
 	}
 
 	/**
+	 * Records an error caught as an exception: the message for the user, the class and place of the
+	 * exception and, for an error of the other site, its reason and details.
+	 *
+	 * @param string               $action  What was being done.
+	 * @param \Throwable           $error   Exception.
+	 * @param array<string, mixed> $context Context.
+	 * @param string               $message Message shown to the user, when it differs from the exception's.
+	 */
+	public static function exception( string $action, \Throwable $error, array $context = array(), string $message = '' ): void {
+		$details = array(
+			'exception' => get_class( $error ),
+			'where'     => basename( $error->getFile() ) . ':' . $error->getLine(),
+		);
+
+		if ( '' !== $message && $message !== $error->getMessage() ) {
+			$details['error'] = $error->getMessage();
+		}
+
+		if ( $error instanceof \WM\Warp\Api\ClientError ) {
+			$context += array( 'reason' => $error->reason );
+			$details += $error->details;
+		}
+
+		$context['details'] = $details + ( is_array( $context['details'] ?? null ) ? $context['details'] : array() );
+
+		self::error( $action, '' !== $message ? $message : $error->getMessage(), $context );
+	}
+
+	/**
+	 * The fatal error that ended this request, or null (for shutdown functions).
+	 *
+	 * @return array{type: int, message: string, file: string, line: int}|null
+	 */
+	public static function fatal(): ?array {
+		$error = error_get_last();
+
+		if ( null === $error || 0 === ( $error['type'] & ( E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR ) ) ) {
+			return null;
+		}
+
+		return $error;
+	}
+
+	/**
+	 * Records the fatal error that ended this request, if any (shutdown function).
+	 *
+	 * @param string               $action  What was being done.
+	 * @param array<string, mixed> $context Context.
+	 */
+	public static function fatal_error( string $action, array $context = array() ): void {
+		$error = self::fatal();
+
+		if ( null === $error ) {
+			return;
+		}
+
+		self::error(
+			$action,
+			$error['message'],
+			$context + array(
+				'reason'  => 'fatal',
+				'details' => array(
+					'where'  => basename( $error['file'] ) . ':' . $error['line'],
+					'memory' => memory_get_peak_usage( true ),
+					'limit'  => (string) ini_get( 'memory_limit' ),
+					'time'   => (int) ini_get( 'max_execution_time' ),
+				),
+			)
+		);
+	}
+
+	/**
 	 * Entries of the log, from the oldest.
 	 *
 	 * @param string $run  Only entries of this run, empty for all.

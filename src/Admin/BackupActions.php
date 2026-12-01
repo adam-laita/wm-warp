@@ -18,6 +18,7 @@ use WM\Warp\Database\Schema;
 use WM\Warp\Package\Packages;
 use WM\Warp\Package\SqlConverter;
 use WM\Warp\Sites\SiteIdentity;
+use WM\Warp\Support\Log;
 use WM\Warp\Support\Memory;
 
 /**
@@ -85,6 +86,9 @@ final class BackupActions {
 		$command = isset( $_POST['command'] ) ? sanitize_key( wp_unslash( $_POST['command'] ) ) : '';
 		$id      = isset( $_POST['backup'] ) ? sanitize_key( wp_unslash( $_POST['backup'] ) ) : '';
 
+		// A fatal error of PHP (memory, time) ends the running backup as failed and goes into the log.
+		register_shutdown_function( array( self::class, 'on_fatal' ), $command );
+
 		try {
 			Memory::prepare();
 
@@ -128,7 +132,47 @@ final class BackupActions {
 
 			throw new \RuntimeException( __( 'Unknown command.', 'wm-warp' ) );
 		} catch ( \Throwable $error ) {
+			// A failed start or step is logged by the backup itself, with its state.
+			if ( ! in_array( $command, array( 'start', 'step' ), true ) || null === $error->getPrevious() ) {
+				Log::exception(
+					'backup',
+					$error,
+					array(
+						'command' => $command,
+						'backup'  => $id,
+					)
+				);
+			}
+
 			wp_send_json_error( array( 'message' => $error->getMessage() ) );
+		}
+	}
+
+	/**
+	 * After a fatal error of a backup request: ends the running backup as failed, or logs the error.
+	 *
+	 * @param string $command Command of the request.
+	 */
+	public static function on_fatal( string $command ): void {
+		$fatal = Log::fatal();
+
+		if ( null === $fatal ) {
+			return;
+		}
+
+		$limit = (string) ini_get( 'memory_limit' );
+		ini_set( 'memory_limit', (string) ( memory_get_usage( true ) + 64 * 1024 * 1024 ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed -- Room to record the failure after running out of memory.
+
+		try {
+			if ( in_array( $command, array( 'start', 'step' ), true ) && null !== FileBackup::current() ) {
+				FileBackup::crashed( $fatal, $limit );
+			} elseif ( in_array( $command, array( 'start', 'step' ), true ) && null !== DatabaseBackup::current() ) {
+				DatabaseBackup::crashed( $fatal, $limit );
+			} else {
+				Log::fatal_error( 'backup', array( 'command' => $command ) );
+			}
+		} catch ( \Throwable $failure ) {
+			unset( $failure );
 		}
 	}
 
@@ -176,7 +220,7 @@ final class BackupActions {
 			return array(
 				'url' => AdminPage::url(
 					array(
-						'tab'     => 'transfer',
+						'tab'     => 'backups',
 						'view'    => 'import',
 						'package' => $package,
 					)
@@ -248,6 +292,14 @@ final class BackupActions {
 		try {
 			$backup = Backups::get( $id );
 		} catch ( \UnexpectedValueException $error ) {
+			Log::exception(
+				'backup',
+				$error,
+				array(
+					'command' => 'download',
+					'backup'  => $id,
+				)
+			);
 			wp_die( esc_html( $error->getMessage() ), 404 );
 		}
 

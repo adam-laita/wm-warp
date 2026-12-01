@@ -11,6 +11,7 @@ namespace WM\Warp\Admin;
 
 use WM\Warp\Package\PackageReader;
 use WM\Warp\Package\Packages;
+use WM\Warp\Support\Log;
 
 /**
  * Manual transfer with a package (4.10, 6): start an export, upload a package for import and the
@@ -165,6 +166,14 @@ final class TransferView {
 			try {
 				Packages::read_manifest( $path );
 			} catch ( \UnexpectedValueException $error ) {
+				Log::warning(
+					'package',
+					$error->getMessage(),
+					array(
+						'command' => 'ftp',
+						'file'    => basename( $path ),
+					)
+				);
 				continue;
 			}
 

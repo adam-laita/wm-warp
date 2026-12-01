@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace WM\Warp\Updates;
 
+use WM\Warp\Support\Log;
+
 use const WM\Warp\PLUGIN_FILE;
 use const WM\Warp\VERSION;
 
@@ -129,7 +131,7 @@ final class Updater {
 		$expected = $release->sha256 ?? self::remote_checksum( (string) $release->sha256_url );
 
 		if ( null === $expected ) {
-			return new \WP_Error( 'wm_warp_checksum', __( 'The checksum of the WM Warp update could not be downloaded. Try again later.', 'wm-warp' ) );
+			return self::failed( new \WP_Error( 'wm_warp_checksum', __( 'The checksum of the WM Warp update could not be downloaded. Try again later.', 'wm-warp' ) ), $release );
 		}
 
 		if ( ! function_exists( 'download_url' ) ) {
@@ -139,16 +141,35 @@ final class Updater {
 		$file = download_url( $release->package, 300 );
 
 		if ( is_wp_error( $file ) ) {
-			return $file;
+			return self::failed( $file, $release );
 		}
 
 		if ( ! hash_equals( $expected, (string) hash_file( 'sha256', $file ) ) ) {
 			wp_delete_file( $file );
 
-			return new \WP_Error( 'wm_warp_checksum', __( 'The downloaded update of WM Warp is damaged (its checksum does not match), so it was not installed. Try again later.', 'wm-warp' ) );
+			return self::failed( new \WP_Error( 'wm_warp_checksum', __( 'The downloaded update of WM Warp is damaged (its checksum does not match), so it was not installed. Try again later.', 'wm-warp' ) ), $release );
 		}
 
 		return $file;
+	}
+
+	/**
+	 * Logs a failed download of an update and returns the error for WordPress.
+	 *
+	 * @param \WP_Error $error   Error.
+	 * @param Release   $release Release being installed.
+	 */
+	private static function failed( \WP_Error $error, Release $release ): \WP_Error {
+		Log::error(
+			'update',
+			$error->get_error_message(),
+			array(
+				'reason'  => (string) $error->get_error_code(),
+				'details' => array( 'version' => $release->version ),
+			)
+		);
+
+		return $error;
 	}
 
 	/**
@@ -259,13 +280,18 @@ final class Updater {
 		);
 
 		if ( is_wp_error( $response ) ) {
+			Log::warning( 'update', $response->get_error_message(), array( 'reason' => 'check' ) );
+
 			return array( 'error' => $response->get_error_message() );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 
 		if ( 200 !== $code ) {
-			return array( 'error' => 404 === $code ? __( 'no published release was found', 'wm-warp' ) : 'HTTP ' . $code );
+			$error = 404 === $code ? __( 'no published release was found', 'wm-warp' ) : 'HTTP ' . $code;
+			Log::warning( 'update', $error, array( 'reason' => 'check' ) );
+
+			return array( 'error' => $error );
 		}
 
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );

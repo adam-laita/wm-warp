@@ -18,6 +18,7 @@ use WM\Warp\Files\Reader;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Package\Packages;
 use WM\Warp\Package\ZipWriter;
+use WM\Warp\Support\Log;
 use WM\Warp\Support\Storage;
 use const WM\Warp\VERSION;
 
@@ -281,7 +282,9 @@ final class FileBackup {
 		$state = self::current();
 
 		if ( null !== $state ) {
-			Backups::add_history( self::entry( $state, Backups::CANCELLED, 0, __( 'Cancelled.', 'wm-warp' ) ) );
+			$entry = self::entry( $state, Backups::CANCELLED, 0, __( 'Cancelled.', 'wm-warp' ) );
+			Backups::add_history( $entry );
+			Log::result( 'backup', 'cancelled', array( 'backup' => $entry ) );
 		}
 
 		self::discard();
@@ -675,7 +678,9 @@ final class FileBackup {
 		);
 
 		wp_delete_file( self::list_path( $state ) );
-		Backups::add_history( self::entry( $state, Backups::KEPT, $size ) );
+		$entry = self::entry( $state, Backups::KEPT, $size );
+		Backups::add_history( $entry );
+		Log::result( 'backup', 'done', array( 'backup' => $entry + array( 'seconds' => max( 1, time() - (int) $state['created'] ) ) ) );
 		Storage::delete_json( self::STATE_DIR, self::STATE_NAME );
 
 		return array(
@@ -1061,10 +1066,47 @@ final class FileBackup {
 	 *
 	 * @param array<string, mixed> $state State.
 	 * @param \Throwable           $error Error.
+	 * @param array<string, mixed> $details More details for the log.
 	 */
-	private static function fail( array $state, \Throwable $error ): void {
-		Backups::add_history( self::entry( $state, Backups::FAILED, 0, self::message( $error ) ) );
+	private static function fail( array $state, \Throwable $error, array $details = array() ): void {
+		$entry = self::entry( $state, Backups::FAILED, 0, self::message( $error ) );
+		Backups::add_history( $entry );
+		Log::exception(
+			'backup',
+			$error,
+			array(
+				'backup'  => $entry,
+				'phase'   => (string) ( $state['phase'] ?? '' ),
+				'details' => $details,
+			),
+			self::message( $error )
+		);
 		self::discard();
+	}
+
+	/**
+	 * Ends the running backup as failed after PHP stopped its step (shutdown function); the reason goes
+	 * into the history and the log.
+	 *
+	 * @param array{message: string, file: string, line: int} $fatal Fatal error of PHP.
+	 * @param string                                          $limit memory_limit of PHP before the shutdown.
+	 */
+	public static function crashed( array $fatal, string $limit ): void {
+		$state = self::current();
+
+		if ( null === $state ) {
+			return;
+		}
+
+		$text = match ( true ) {
+			/* translators: %s: memory_limit of PHP, e.g. 256M. */
+			str_contains( $fatal['message'], 'Allowed memory size' ) => sprintf( __( 'PHP of this site ran out of memory (memory_limit %s) during the backup.', 'wm-warp' ), $limit ),
+			str_contains( $fatal['message'], 'Maximum execution time' ) => __( 'PHP of this site ran out of time during the backup.', 'wm-warp' ),
+			/* translators: %s: error message of PHP. */
+			default => sprintf( __( 'PHP of this site stopped with an error: %s', 'wm-warp' ), $fatal['message'] ),
+		};
+
+		self::fail( $state, new \ErrorException( $text, 0, E_ERROR, $fatal['file'], $fatal['line'] ), array( 'error' => $fatal['message'] ) );
 	}
 
 	/**
@@ -1128,7 +1170,7 @@ final class FileBackup {
 	 * @param \Throwable $error Error.
 	 */
 	private static function message( \Throwable $error ): string {
-		return $error instanceof \RuntimeException ? $error->getMessage() : sprintf(
+		return $error instanceof \RuntimeException || $error instanceof \ErrorException ? $error->getMessage() : sprintf(
 			/* translators: %s: technical error message. */
 			__( 'The backup failed: %s', 'wm-warp' ),
 			$error->getMessage()

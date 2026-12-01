@@ -23,6 +23,7 @@ use WM\Warp\Package\PackageReader;
 use WM\Warp\Package\Packages;
 use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\SiteIdentity;
+use WM\Warp\Support\Log;
 
 /**
  * Form of a pull, push, export or import. The browser runs it through MigrationAjax and shows the
@@ -60,6 +61,14 @@ final class MigrationView {
 			$items  = $this->items( $connection, $pull );
 		} catch ( ClientError $exception ) {
 			$error = $exception->getMessage();
+			Log::exception(
+				$direction,
+				$exception,
+				array(
+					'peer'  => $connection->url,
+					'phase' => 'form',
+				)
+			);
 		}
 
 		$this->render_page(
@@ -143,6 +152,14 @@ final class MigrationView {
 		try {
 			$manifest = Packages::manifest( $package );
 		} catch ( \UnexpectedValueException $exception ) {
+			Log::exception(
+				'import',
+				$exception,
+				array(
+					'package' => $package,
+					'phase'   => 'form',
+				)
+			);
 			?>
 			<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( $exception->getMessage() ); ?></p></div>
 			<p><a class="button" href="<?php echo esc_url( $back ); ?>"><?php esc_html_e( 'Back', 'wm-warp' ); ?></a></p>
@@ -175,6 +192,7 @@ final class MigrationView {
 				},
 				'back'       => $backup ? AdminPage::url( array( 'tab' => 'backups' ) ) : $back,
 				'back_label' => $backup ? __( 'Backups', 'wm-warp' ) : __( 'Export / Import', 'wm-warp' ),
+				'restore'    => $backup,
 				'switch'     => '',
 				'notice'     => $notice,
 				'same'       => ! $sql || '' !== self::text( $source, 'home' ),
@@ -409,11 +427,21 @@ final class MigrationView {
 				</div>
 			</div>
 
-			<?php $export ? $this->render_export_result() : $this->render_result( $kind, $host, (string) $page['open_url'] ); ?>
+			<?php $export ? $this->render_export_result() : $this->render_result( $kind, $host, (string) $page['open_url'], ! empty( $page['restore'] ) ); ?>
 
 			<div class="wm-warp__card wm-warp__final" data-wm-warp-final hidden>
 				<p data-wm-warp-final-text data-confirmed="<?php esc_attr_e( 'The migration is confirmed.', 'wm-warp' ); ?>" data-rolled-back="<?php esc_attr_e( 'The migration was undone; the previous data are back.', 'wm-warp' ); ?>" data-cancelled="<?php echo esc_attr( $export ? __( 'The export was cancelled; no package was created.', 'wm-warp' ) : ( Runner::IMPORT === $kind ? __( 'The import was cancelled; this site was not changed.', 'wm-warp' ) : __( 'The migration was cancelled; the target was not changed.', 'wm-warp' ) ) ); ?>" data-deleted="<?php esc_attr_e( 'The package was deleted from the server.', 'wm-warp' ); ?>"></p>
-				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php echo esc_html( 'migration' === $noun ? __( 'Back to sites', 'wm-warp' ) : __( 'Back to Export / Import', 'wm-warp' ) ); ?></a></p>
+				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>">
+				<?php
+				echo esc_html(
+					match ( true ) {
+						! empty( $page['restore'] ) => __( 'Back to the backups', 'wm-warp' ),
+						'migration' === $noun       => __( 'Back to sites', 'wm-warp' ),
+						default                     => __( 'Back to Export / Import', 'wm-warp' ),
+					}
+				);
+				?>
+				</a></p>
 			</div>
 
 			<?php if ( $here ) : ?>
@@ -481,8 +509,9 @@ final class MigrationView {
 	 * @param string $kind     Kind of the run.
 	 * @param string $host     Domain of the other site.
 	 * @param string $open_url Address of the other site (push).
+	 * @param bool   $restore  Whether the import restores a backup of files.
 	 */
-	private function render_result( string $kind, string $host, string $open_url ): void {
+	private function render_result( string $kind, string $host, string $open_url, bool $restore = false ): void {
 		?>
 		<div class="wm-warp__card wm-warp__result" data-wm-warp-result hidden>
 			<h3><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> <?php esc_html_e( 'Done, check the site', 'wm-warp' ); ?></h3>
@@ -498,7 +527,9 @@ final class MigrationView {
 				);
 				?>
 			</p>
-			<?php if ( Runner::IMPORT === $kind ) : ?>
+			<?php if ( $restore ) : ?>
+				<p class="description"><?php esc_html_e( 'Confirm deletes only the copy made for the restore; the backup stays on the server.', 'wm-warp' ); ?></p>
+			<?php elseif ( Runner::IMPORT === $kind ) : ?>
 				<p class="description"><?php esc_html_e( 'Confirm also deletes the uploaded package from the server.', 'wm-warp' ); ?></p>
 			<?php endif; ?>
 			<p class="wm-warp__buttons">

@@ -193,7 +193,10 @@ final class AdminPage {
 
 				$package = isset( $_GET['package'] ) ? sanitize_key( wp_unslash( $_GET['package'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-				if ( 'backups' === $current ) {
+				if ( 'backups' === $current && 'import' === $view ) {
+					// Restore of a files backup: the import form under the Backups tab.
+					( new MigrationView( $this->identity ) )->render_import( $package );
+				} elseif ( 'backups' === $current ) {
 					( new BackupsView() )->render();
 				} elseif ( 'settings' === $current ) {
 					( new SettingsView( $this->identity, $this->incoming ) )->render();

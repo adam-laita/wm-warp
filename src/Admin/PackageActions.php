@@ -13,6 +13,7 @@ use WM\Warp\Migration\Runner;
 use WM\Warp\Package\Packages;
 use WM\Warp\Package\SqlConverter;
 use WM\Warp\Support\Bytes;
+use WM\Warp\Support\Log;
 use WM\Warp\Support\Memory;
 
 /**
@@ -89,6 +90,9 @@ final class PackageActions {
 		$command = isset( $_POST['command'] ) ? sanitize_key( wp_unslash( $_POST['command'] ) ) : '';
 		$id      = isset( $_POST['package'] ) ? sanitize_key( wp_unslash( $_POST['package'] ) ) : '';
 
+		// A fatal error of PHP (memory, time) during an upload or the conversion of SQL goes into the log.
+		register_shutdown_function( array( Log::class, 'fatal_error' ), 'package', array( 'command' => $command ) );
+
 		try {
 			if ( 'delete' === $command ) {
 				self::guard_in_use( $id );
@@ -106,6 +110,16 @@ final class PackageActions {
 
 			throw new \RuntimeException( __( 'Unknown command.', 'wm-warp' ) );
 		} catch ( \Throwable $error ) {
+			Log::exception(
+				'package',
+				$error,
+				array(
+					'command' => $command,
+					'package' => $id,
+					// Nonce checked above.
+					'file'    => isset( $_POST['name'] ) ? wp_basename( sanitize_text_field( wp_unslash( $_POST['name'] ) ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				)
+			);
 			wp_send_json_error( array( 'message' => $error->getMessage() ) );
 		}
 	}
@@ -252,6 +266,19 @@ final class PackageActions {
 		Memory::prepare();
 		$result = SqlConverter::step( $id, $name );
 
+		if ( $result['done'] ) {
+			Log::result(
+				'package',
+				'converted',
+				array(
+					'command' => 'convert',
+					'file'    => $name,
+					'package' => $result['package'],
+					'text'    => $result['text'],
+				)
+			);
+		}
+
 		return $result + array(
 			'url' => $result['done']
 				? AdminPage::url(
@@ -280,6 +307,14 @@ final class PackageActions {
 		try {
 			$manifest = Packages::manifest( $id );
 		} catch ( \UnexpectedValueException $error ) {
+			Log::exception(
+				'package',
+				$error,
+				array(
+					'command' => 'download',
+					'package' => $id,
+				)
+			);
 			wp_die( esc_html( $error->getMessage() ), 404 );
 		}
 
@@ -362,6 +397,14 @@ final class PackageActions {
 			self::guard_in_use( $id );
 			Packages::delete( $id );
 		} catch ( \RuntimeException $error ) {
+			Log::exception(
+				'package',
+				$error,
+				array(
+					'command' => 'delete',
+					'package' => $id,
+				)
+			);
 			wp_die( esc_html( $error->getMessage() ), 409 );
 		}
 

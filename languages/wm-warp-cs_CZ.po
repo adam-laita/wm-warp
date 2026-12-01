@@ -345,7 +345,7 @@ msgstr "Stáhnout a smazat"
 msgid "“Download and delete” removes the backup from the server once the whole file has been downloaded. Without downloading, the backup stays on the server."
 msgstr "„Stáhnout a smazat“ odstraní zálohu ze serveru, jakmile se stáhne celý soubor. Bez stažení záloha na serveru zůstane."
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationView.php
 msgid "Back to the backups"
 msgstr "Zpět na zálohy"
 
@@ -1003,6 +1003,10 @@ msgid "The previous tables and files of this site are kept aside. Confirm to del
 msgstr "Předchozí tabulky a soubory tohoto webu jsou odložené stranou. Potvrzením je smažete, Vrátit zpět obnoví předchozí stav. Migrace se potvrdí sama po 7 dnech nebo při další migraci."
 
 #: src/Admin/MigrationView.php
+msgid "Confirm deletes only the copy made for the restore; the backup stays on the server."
+msgstr "Potvrzení smaže jen kopii vytvořenou pro obnovu, záloha na serveru zůstane."
+
+#: src/Admin/MigrationView.php
 msgid "Confirm also deletes the uploaded package from the server."
 msgstr "Potvrzení také smaže nahraný balíček ze serveru."
 
@@ -1615,6 +1619,20 @@ msgstr "Zrušeno."
 msgid "%1$d tables, %2$s, %3$d s"
 msgstr "tabulek: %1$d, %2$s, %3$d s"
 
+#. translators: %s: memory_limit of PHP, e.g. 256M.
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
+msgid "PHP of this site ran out of memory (memory_limit %s) during the backup."
+msgstr "PHP tohoto webu během zálohy došla paměť (memory_limit %s)."
+
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
+msgid "PHP of this site ran out of time during the backup."
+msgstr "PHP tohoto webu během zálohy došel čas."
+
+#. translators: %s: error message of PHP.
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
+msgid "PHP of this site stopped with an error: %s"
+msgstr "PHP tohoto webu skončilo chybou: %s"
+
 #. translators: 1: number of the table, 2: number of tables, 3: table name, 4: rows written.
 #: src/Backup/DatabaseBackup.php
 msgid "Table %1$d of %2$d: %3$s (%4$s rows written)"
@@ -1735,11 +1753,6 @@ msgstr "PHP tohoto webu během migrace došla paměť (memory_limit %s)."
 #: src/Migration/Runner.php
 msgid "PHP of this site ran out of time during the migration."
 msgstr "PHP tohoto webu během migrace vypršel čas."
-
-#. translators: %s: error message of PHP.
-#: src/Migration/Runner.php
-msgid "PHP of this site stopped with an error: %s"
-msgstr "PHP tohoto webu skončilo chybou: %s"
 
 #. translators: %s: error reported by the database.
 #: src/Migration/Runner.php src/Package/SqlConverter.php

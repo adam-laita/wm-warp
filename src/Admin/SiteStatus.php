@@ -13,6 +13,7 @@ use WM\Warp\Api\ClientError;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\Connector;
 use WM\Warp\Sites\SiteIdentity;
+use WM\Warp\Support\Log;
 
 /**
  * Endpoint of admin-ajax.php the list of sites asks for every site after the page loads: a handshake
@@ -55,6 +56,16 @@ final class SiteStatus {
 		try {
 			( new Connector( $this->identity, $this->outgoing ) )->handshake( $connection );
 		} catch ( ClientError $error ) {
+			// Repeated failures of the same site only raise the count of one log entry.
+			Log::warning(
+				'status',
+				$error->getMessage(),
+				array(
+					'peer'    => $connection->url,
+					'reason'  => $error->reason,
+					'details' => $error->details,
+				)
+			);
 			wp_send_json_success(
 				array(
 					'version'    => '',

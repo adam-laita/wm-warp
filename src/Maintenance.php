@@ -74,7 +74,11 @@ final class Maintenance {
 				Log::cleanup();
 			}
 		} catch ( \Throwable $error ) {
-			unset( $error );
+			try {
+				Log::exception( 'maintenance', $error );
+			} catch ( \Throwable $failure ) {
+				unset( $failure );
+			}
 		}
 	}
 
