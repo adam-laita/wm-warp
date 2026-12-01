@@ -14,11 +14,14 @@ use WM\Warp\Support\Storage;
 /**
  * Where backups live, their list and their history (9.4).
  *
- * Location: a folder next to the WordPress folder, outside the public part of the site, when the
- * server allows writing there (`wm-warp-backups-<hash>`); otherwise wp-content/wm-warp/backups.
- * Every backup is "<id>.sql" or "<id>.sql.gz" with a side file "<id>.json" (manifest), the ID has
- * 32 random hexadecimal characters, so nobody can guess the address even on nginx; downloads go only
- * through PHP. A backup being written is "<id>.part".
+ * Location: wp-content/wm-warp/backups. Every backup is "<id>.sql" or "<id>.sql.gz" with a side file
+ * "<id>.json" (manifest), the ID has 32 random hexadecimal characters, so nobody can guess the
+ * address even on nginx, where the deny files do not work; downloads go only through PHP. A backup
+ * being written is "<id>.part".
+ *
+ * Warp 0.7.0 stored backups next to the WordPress folder when that looked private; on hostings where
+ * every folder of the domain becomes a subdomain it was public. Such a folder is moved here and
+ * removed (move_legacy()).
  *
  * The list is read from the files on disk and the history is a file next to them, so both survive
  * restoring or migrating the database.
@@ -41,88 +44,45 @@ final class Backups {
 	private const PART_MAX    = DAY_IN_SECONDS;
 
 	/**
-	 * Folder for a new backup.
+	 * Folder of the backups.
 	 *
-	 * @throws \RuntimeException When no folder is writable.
+	 * @throws \RuntimeException When it is not writable.
 	 */
 	public static function dir(): string {
-		$outside = self::outside();
+		$dir = Storage::dir( self::INSIDE );
 
-		if ( null !== $outside ) {
-			return $outside;
-		}
-
-		$inside = Storage::dir( self::INSIDE );
-
-		if ( null === $inside ) {
+		if ( null === $dir ) {
 			throw new \RuntimeException( __( 'The folder wp-content/wm-warp is not writable.', 'wm-warp' ) );
 		}
 
-		return $inside;
+		return $dir;
 	}
 
 	/**
-	 * Whether backups are stored outside the public folder of the site.
-	 */
-	public static function is_outside(): bool {
-		return null !== self::outside();
-	}
-
-	/**
-	 * Existing folders with backups: outside and inside.
+	 * Existing folders with backups: this one and, until it is moved, the folder of Warp 0.7.0.
 	 *
 	 * @return list<string>
 	 */
 	public static function dirs(): array {
 		$dirs   = array();
-		$path   = self::outside_path();
 		$inside = trailingslashit( WP_CONTENT_DIR ) . 'wm-warp/' . self::INSIDE . '/';
-
-		if ( null !== $path && is_dir( $path ) ) {
-			$dirs[] = $path;
-		}
+		$legacy = self::legacy_path();
 
 		if ( is_dir( $inside ) ) {
 			$dirs[] = $inside;
+		}
+
+		if ( null !== $legacy && is_dir( $legacy ) ) {
+			$dirs[] = $legacy;
 		}
 
 		return $dirs;
 	}
 
 	/**
-	 * Folder outside the public part of the site, created when allowed.
+	 * Folder next to the WordPress folder used by Warp 0.7.0 (it may not exist).
 	 */
-	private static function outside(): ?string {
-		$path = self::outside_path();
-
-		if ( null === $path ) {
-			return null;
-		}
-
-		if ( is_dir( $path ) ) {
-			return wp_is_writable( $path ) ? $path : null;
-		}
-
-		// Only a request of the web server knows its public folder; WP-CLI sets DOCUMENT_ROOT to the WordPress folder.
-		if ( ( defined( 'WP_CLI' ) && WP_CLI ) || PHP_SAPI === 'cli' ) {
-			return null;
-		}
-
-		$root = isset( $_SERVER['DOCUMENT_ROOT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) ) : '';
-
-		if ( ! self::is_private( dirname( $path ), $root, (string) ini_get( 'open_basedir' ) ) || ! wp_is_writable( dirname( $path ) ) || ! wp_mkdir_p( $path ) ) {
-			return null;
-		}
-
-		self::protect( $path );
-
-		return $path;
-	}
-
-	/**
-	 * Path of the folder outside the WordPress folder (it may not exist).
-	 */
-	public static function outside_path(): ?string {
+	public static function legacy_path(): ?string {
 		$abspath = rtrim( str_replace( '\\', '/', ABSPATH ), '/' );
 		$parent  = dirname( $abspath );
 
@@ -134,65 +94,81 @@ final class Backups {
 	}
 
 	/**
-	 * Whether a folder is outside the public part of the web server and PHP may write there.
+	 * Moves the backups and the history from the folder of Warp 0.7.0 here and removes that folder.
+	 * Unfinished backups there are deleted. Nothing happens while a backup is being written.
 	 *
-	 * @param string $folder       Folder (the parent of the WordPress folder).
-	 * @param string $document_root DOCUMENT_ROOT of the web server; empty = unknown, not allowed.
-	 * @param string $open_basedir Value of open_basedir; empty = no limit.
+	 * @param bool $running Whether a backup is being written right now.
 	 */
-	public static function is_private( string $folder, string $document_root, string $open_basedir ): bool {
-		$folder = self::normalize( $folder );
-		$root   = self::normalize( $document_root );
+	public static function move_legacy( bool $running ): void {
+		$legacy = self::legacy_path();
 
-		if ( self::is_root( $folder ) || self::is_root( $root ) ) {
-			return false;
+		if ( $running || null === $legacy || ! is_dir( $legacy ) || is_link( rtrim( $legacy, '/' ) ) ) {
+			return;
 		}
 
-		// Inside the public folder (WordPress in a subfolder of the site, or a subdomain served from a folder of the main domain).
-		if ( str_starts_with( $folder, $root ) ) {
-			return false;
-		}
+		$target = self::dir();
+		$names  = scandir( $legacy );
+		$files  = array_filter(
+			array_map( static fn( string $name ): string => $legacy . $name, false === $names ? array() : $names ),
+			static fn( string $file ): bool => is_file( $file ) && ! is_link( $file )
+		);
 
-		if ( '' === trim( $open_basedir ) ) {
-			return true;
-		}
+		// Backups first; when one cannot be moved, everything stays for the next attempt.
+		foreach ( $files as $file ) {
+			$name = basename( $file );
 
-		foreach ( explode( PATH_SEPARATOR, $open_basedir ) as $allowed ) {
-			$allowed = self::normalize( $allowed );
-
-			if ( ! self::is_root( $allowed ) && str_starts_with( $folder, $allowed ) ) {
-				return true;
+			if ( 1 === preg_match( '/^[a-f0-9]{32}\.(sql|sql\.gz|json)$/', $name ) && ! self::move( $file, $target . $name ) ) {
+				return;
 			}
 		}
 
-		return false;
-	}
+		$moved = array();
+		foreach ( $files as $file ) {
+			if ( ! file_exists( $file ) ) {
+				continue;
+			}
 
-	/**
-	 * Path with forward slashes and one trailing slash, lower case on Windows; "/" for an empty value.
-	 *
-	 * @param string $path Path.
-	 */
-	private static function normalize( string $path ): string {
-		$path = trim( $path );
+			if ( 1 === preg_match( '/^history-[a-f0-9]{32}\.json$/', basename( $file ) ) ) {
+				$moved = array_merge( $moved, self::read_list( $file ) );
+			}
 
-		if ( '' === $path ) {
-			return '/';
+			// Unfinished backups, the deny files of the folder and temporary files.
+			wp_delete_file( $file );
 		}
 
-		$real = realpath( $path );
-		$path = rtrim( str_replace( '\\', '/', false === $real ? $path : $real ), '/' ) . '/';
+		if ( array() !== $moved ) {
+			$history = array_merge( self::history(), $moved );
+			usort( $history, static fn( array $a, array $b ): int => (int) ( $b['created'] ?? 0 ) <=> (int) ( $a['created'] ?? 0 ) );
+			self::write_history( array_slice( $history, 0, self::HISTORY_MAX ) );
+		}
 
-		return 1 === preg_match( '#^[A-Za-z]:/#', $path ) ? strtolower( $path ) : $path;
+		$left = scandir( $legacy );
+
+		if ( false === $left || array() !== array_diff( $left, array( '.', '..' ) ) ) {
+			return;
+		}
+
+		rmdir( $legacy ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Empty folder of Warp 0.7.0.
 	}
 
 	/**
-	 * Whether a normalized path is the root of a disk ("/" or "c:/"), also for an empty value.
+	 * Moves a file, also between disks.
 	 *
-	 * @param string $path Path from normalize().
+	 * @param string $from Source.
+	 * @param string $to   Target.
 	 */
-	private static function is_root( string $path ): bool {
-		return 1 === preg_match( '#^([a-z]:)?/$#', $path );
+	private static function move( string $from, string $to ): bool {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local backup file.
+		if ( rename( $from, $to ) ) {
+			return true;
+		}
+
+		if ( copy( $from, $to ) && filesize( $from ) === filesize( $to ) ) {
+			wp_delete_file( $from );
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
@@ -357,7 +333,17 @@ final class Backups {
 	public static function history(): array {
 		$file = self::history_file();
 
-		if ( null === $file || ! is_readable( $file ) ) {
+		return null === $file ? array() : self::read_list( $file );
+	}
+
+	/**
+	 * Entries of a history file.
+	 *
+	 * @param string $file History file.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function read_list( string $file ): array {
+		if ( ! is_readable( $file ) ) {
 			return array();
 		}
 
@@ -428,7 +414,7 @@ final class Backups {
 	}
 
 	/**
-	 * File of the history: in the folder of new backups, under a name that cannot be guessed. When the
+	 * File of the history: in the folder of the backups, under a name that cannot be guessed. When the
 	 * salts change (wp-config.php replaced), the newest history file there is used.
 	 *
 	 * @param bool $create Whether a missing file may be created.
@@ -462,24 +448,5 @@ final class Backups {
 		$files = glob( $pattern );
 
 		return false === $files ? array() : $files;
-	}
-
-	/**
-	 * Files that deny web access, in case the folder is public after all.
-	 *
-	 * @param string $dir Folder with a trailing slash.
-	 */
-	private static function protect( string $dir ): void {
-		$files = array(
-			'index.php'  => "<?php\n// Silence is golden.\n",
-			'.htaccess'  => "Require all denied\n",
-			'web.config' => "<?xml version=\"1.0\"?>\n<configuration><system.webServer><authorization><deny users=\"*\" /></authorization></system.webServer></configuration>\n",
-		);
-
-		foreach ( $files as $file => $content ) {
-			if ( ! file_exists( $dir . $file ) ) {
-				file_put_contents( $dir . $file, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Small local files.
-			}
-		}
 	}
 }

@@ -268,10 +268,6 @@ msgid "Backups take %1$s, %2$s of disk space is free."
 msgstr "Zálohy zabírají %1$s, na disku je volných %2$s."
 
 #: src/Admin/BackupsView.php
-msgid "They are stored outside the public folder of the site, so they cannot be reached from the web."
-msgstr "Jsou uložené mimo veřejnou složku webu, takže se k nim z internetu nikdo nedostane."
-
-#: src/Admin/BackupsView.php
 msgid "They are stored in wp-content/wm-warp/backups under names that cannot be guessed; they can be downloaded only here."
 msgstr "Jsou uložené ve wp-content/wm-warp/backups pod názvy, které nejde uhodnout; stáhnout je lze jen tady."
 

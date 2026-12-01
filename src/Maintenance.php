@@ -60,6 +60,7 @@ final class Maintenance {
 			$run = Runner::current();
 			Packages::cleanup( time() - Packages::KEEP_SECONDS, null !== $run && in_array( $run['status'], array( Runner::RUNNING, Runner::DONE ), true ) ? (string) ( $run['package'] ?? '' ) : '' );
 
+			Backups::move_legacy( DatabaseBackup::running() );
 			$backup = DatabaseBackup::current();
 			Backups::cleanup( null !== $backup ? (string) $backup['id'] : '' );
 

@@ -342,7 +342,6 @@ return array (
     'There is not enough free disk space on this server: the package has %1$s and its import needs about as much again, only %2$s is free.' => 'Na tomto serveru není dost volného místa: balíček má %1$s a jeho import potřebuje zhruba stejně tolik navíc, volných je jen %2$s.',
     'There is not enough free disk space on this server: the unpacked SQL file has %1$s and its import needs about as much again, only %2$s is free.' => 'Na tomto serveru není dost volného místa: rozbalený soubor SQL má %1$s a jeho import potřebuje zhruba stejně tolik navíc, volných je jen %2$s.',
     'They are stored in wp-content/wm-warp/backups under names that cannot be guessed; they can be downloaded only here.' => 'Jsou uložené ve wp-content/wm-warp/backups pod názvy, které nejde uhodnout; stáhnout je lze jen tady.',
-    'They are stored outside the public folder of the site, so they cannot be reached from the web.' => 'Jsou uložené mimo veřejnou složku webu, takže se k nim z internetu nikdo nedostane.',
     'This IP address belongs to Cloudflare. Enter the IP address of the hosting behind Cloudflare instead.' => 'Tato IP adresa patří Cloudflare. Zadejte místo ní IP adresu hostingu, který je za Cloudflare.',
     'This is not a valid Warp key. Copy the whole key from the Settings tab of the other site.' => 'Tohle není platný klíč Warpu. Zkopírujte celý klíč ze záložky Nastavení druhého webu.',
     'This is the key of this site. Paste the key of the other site.' => 'Tohle je klíč tohoto webu. Vložte klíč druhého webu.',

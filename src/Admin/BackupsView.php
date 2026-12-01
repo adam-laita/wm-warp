@@ -149,9 +149,7 @@ final class BackupsView {
 			);
 			echo ' ';
 			echo esc_html(
-				Backups::is_outside()
-					? __( 'They are stored outside the public folder of the site, so they cannot be reached from the web.', 'wm-warp' )
-					: __( 'They are stored in wp-content/wm-warp/backups under names that cannot be guessed; they can be downloaded only here.', 'wm-warp' )
+				__( 'They are stored in wp-content/wm-warp/backups under names that cannot be guessed; they can be downloaded only here.', 'wm-warp' )
 			);
 			?>
 		</p>
