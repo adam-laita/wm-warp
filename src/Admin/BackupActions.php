@@ -9,18 +9,23 @@ declare(strict_types=1);
 
 namespace WM\Warp\Admin;
 
+use WM\Warp\Api\Environment;
 use WM\Warp\Backup\Backups;
 use WM\Warp\Backup\DatabaseBackup;
+use WM\Warp\Backup\FileBackup;
+use WM\Warp\Files\Excludes;
 use WM\Warp\Database\Schema;
 use WM\Warp\Package\Packages;
 use WM\Warp\Package\SqlConverter;
+use WM\Warp\Sites\SiteIdentity;
 use WM\Warp\Support\Memory;
 
 /**
  * Backup requests of the admin page (9). Every request checks the capability and the nonce.
  *
- * - admin-ajax: start, step and cancel of a database backup; restore (the backup is copied into the
- *   packages and turned into a package by the Import of SQL, 9.6); delete.
+ * - admin-ajax: start, step and cancel of a database or files backup; restore (the backup is copied
+ *   into the packages: a database backup is turned into a package by the Import of SQL, a ZIP of
+ *   files is a package already, 9.6); delete.
  * - admin-post: download, streamed by PHP with resuming (Range); "Download and delete" deletes the
  *   backup once the whole file was sent.
  */
@@ -28,6 +33,13 @@ final class BackupActions {
 
 	public const AJAX     = 'wm_warp_backup';
 	public const DOWNLOAD = 'wm_warp_backup_download';
+
+	/**
+	 * Constructor.
+	 *
+	 * @param SiteIdentity $identity Identity of this site (for the manifest of a ZIP backup).
+	 */
+	public function __construct( private SiteIdentity $identity ) {}
 
 	/**
 	 * Registers hooks.
@@ -78,18 +90,27 @@ final class BackupActions {
 
 			switch ( $command ) {
 				case 'start':
+					$note = isset( $_POST['note'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['note'] ) ), 0, 200 ) : '';
+					$by   = wp_get_current_user()->user_login;
+
+					if ( FileBackup::FILES === ( isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : '' ) ) {
+						$preset   = isset( $_POST['preset'] ) ? sanitize_key( wp_unslash( $_POST['preset'] ) ) : FileBackup::PRESET_SITE;
+						$chosen   = isset( $_POST['parts'] ) && is_array( $_POST['parts'] ) ? array_values( array_map( 'sanitize_key', wp_unslash( $_POST['parts'] ) ) ) : array();
+						$excludes = isset( $_POST['excludes'] ) ? Excludes::lines( sanitize_textarea_field( wp_unslash( $_POST['excludes'] ) ) ) : array();
+						wp_send_json_success( self::result( FileBackup::start( $preset, $chosen, $excludes, $note, $by, Environment::describe( $this->identity->site_id() ) ) ) );
+					}
+
 					$mode     = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : Schema::MODE_ALL;
 					$selected = isset( $_POST['tables'] ) && is_array( $_POST['tables'] ) ? array_values( array_map( 'sanitize_text_field', wp_unslash( $_POST['tables'] ) ) ) : array();
-					$note     = isset( $_POST['note'] ) ? sanitize_text_field( wp_unslash( $_POST['note'] ) ) : '';
-					$result   = DatabaseBackup::start( $mode, $selected, ! empty( $_POST['compress'] ), mb_substr( $note, 0, 200 ), wp_get_current_user()->user_login );
-					wp_send_json_success( self::result( $result ) );
+					wp_send_json_success( self::result( DatabaseBackup::start( $mode, $selected, ! empty( $_POST['compress'] ), $note, $by ) ) );
 					// No break: wp_send_json_success() ends the request.
 
 				case 'step':
-					wp_send_json_success( self::result( DatabaseBackup::step() ) );
+					wp_send_json_success( self::result( null !== FileBackup::current() ? FileBackup::step() : DatabaseBackup::step() ) );
 					// No break.
 
 				case 'cancel':
+					FileBackup::cancel();
 					DatabaseBackup::cancel();
 					wp_send_json_success( array( 'cancelled' => true ) );
 					// No break.
@@ -127,18 +148,44 @@ final class BackupActions {
 	}
 
 	/**
-	 * Copies a database backup among the packages as an uploaded SQL file; the browser then turns it
-	 * into a package (command "convert" of PackageActions) and opens the import form.
+	 * Copies a backup among the packages. A database backup becomes an uploaded SQL file: the browser
+	 * turns it into a package (command "convert" of PackageActions) and opens the import form. A ZIP of
+	 * files is a package already: the browser opens the import form at once.
 	 *
 	 * @param string $id Backup ID.
-	 * @return array{package: string, name: string, nonce: string}
+	 * @return array<string, string>
 	 * @throws \RuntimeException When the backup cannot be restored.
 	 */
 	private static function restore( string $id ): array {
 		$backup = Backups::get( $id );
+		$type   = (string) ( $backup['manifest']['type'] ?? '' );
 
-		if ( Backups::DATABASE !== ( $backup['manifest']['type'] ?? '' ) ) {
-			throw new \RuntimeException( __( 'Only a database backup can be restored here.', 'wm-warp' ) );
+		if ( Backups::FILES === $type ) {
+			if ( array() === (array) ( $backup['manifest']['groups'] ?? array() ) ) {
+				throw new \RuntimeException( __( 'This backup has no media, plugins or themes. Download it and restore its files by hand.', 'wm-warp' ) );
+			}
+
+			$package = Packages::new_id();
+
+			// A hard link takes no space; when the disk does not allow it, the ZIP is copied.
+			if ( ! self::link_or_copy( $backup['path'], Packages::path( $package ), $backup['size'] ) ) {
+				Packages::delete( $package );
+				throw new \RuntimeException( __( 'The backup could not be copied for the restore; the disk may be full.', 'wm-warp' ) );
+			}
+
+			return array(
+				'url' => AdminPage::url(
+					array(
+						'tab'     => 'transfer',
+						'view'    => 'import',
+						'package' => $package,
+					)
+				),
+			);
+		}
+
+		if ( Backups::DATABASE !== $type ) {
+			throw new \RuntimeException( __( 'This backup cannot be restored here.', 'wm-warp' ) );
 		}
 
 		$free = function_exists( 'disk_free_space' ) ? disk_free_space( Packages::dir() ) : false;
@@ -161,6 +208,28 @@ final class BackupActions {
 			'name'    => self::file_name( $backup['manifest'] ),
 			'nonce'   => wp_create_nonce( PackageActions::AJAX ),
 		);
+	}
+
+	/**
+	 * Hard link of a file, or its copy when the disk does not allow links.
+	 *
+	 * @param string $from Source.
+	 * @param string $to   Target.
+	 * @param int    $size Size of the source.
+	 */
+	private static function link_or_copy( string $from, string $to, int $size ): bool {
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A failed link is expected on some disks; the copy follows.
+		if ( function_exists( 'link' ) && @link( $from, $to ) ) {
+			return true;
+		}
+
+		$free = function_exists( 'disk_free_space' ) ? disk_free_space( dirname( $to ) ) : false;
+
+		if ( false !== $free && $free < $size ) {
+			return false;
+		}
+
+		return copy( $from, $to );
 	}
 
 	/**
@@ -218,7 +287,13 @@ final class BackupActions {
 		ignore_user_abort( true );
 
 		nocache_headers();
-		header( 'Content-Type: ' . ( str_ends_with( $path, '.gz' ) ? 'application/gzip' : 'application/sql' ) );
+		header(
+			'Content-Type: ' . match ( true ) {
+				str_ends_with( $path, '.zip' ) => 'application/zip',
+				str_ends_with( $path, '.gz' ) => 'application/gzip',
+				default => 'application/sql',
+			}
+		);
 		header( 'Content-Disposition: attachment; filename="' . self::file_name( $backup['manifest'] ) . '"' );
 		header( 'Content-Length: ' . ( $end - $start + 1 ) );
 		header( 'Accept-Ranges: bytes' );
@@ -254,16 +329,33 @@ final class BackupActions {
 	}
 
 	/**
-	 * File name for downloading, e.g. warpa.local-database-2026-12-01-1530.sql.gz.
+	 * File name for downloading, e.g. warpa.local-database-2026-12-01-1530.sql.gz or
+	 * warpa.local-files-2026-12-01-1530.zip.
 	 *
 	 * @param array<string, mixed> $manifest Manifest.
 	 */
 	public static function file_name( array $manifest ): string {
-		$host = wp_parse_url( is_string( $manifest['home'] ?? null ) ? $manifest['home'] : '', PHP_URL_HOST );
-		$host = is_string( $host ) ? sanitize_file_name( $host ) : 'WordPress';
 		$file = is_string( $manifest['file'] ?? null ) ? $manifest['file'] : '';
+		$date = wp_date( 'Y-m-d-Hi', (int) ( $manifest['created'] ?? time() ) );
 
-		return $host . '-database-' . wp_date( 'Y-m-d-Hi', (int) ( $manifest['created'] ?? time() ) ) . ( str_ends_with( $file, '.gz' ) ? '.sql.gz' : '.sql' );
+		if ( Backups::FILES === ( $manifest['type'] ?? '' ) ) {
+			return self::host( $manifest['home'] ?? null ) . '-files-' . $date . '.zip';
+		}
+
+		return self::host( $manifest['home'] ?? null ) . '-database-' . $date . ( str_ends_with( $file, '.gz' ) ? '.sql.gz' : '.sql' );
+	}
+
+	/**
+	 * Host of an address for a file name: letters, digits, dots and dashes only (sanitize_file_name()
+	 * would turn "warp.akala.cz" into "warp.akala_.cz").
+	 *
+	 * @param mixed $url Address.
+	 */
+	public static function host( mixed $url ): string {
+		$host = wp_parse_url( is_string( $url ) ? $url : '', PHP_URL_HOST );
+		$host = is_string( $host ) ? trim( (string) preg_replace( '/[^a-z0-9.-]+/', '-', strtolower( $host ) ), '.-' ) : '';
+
+		return '' === $host ? 'WordPress' : $host;
 	}
 
 	/**

@@ -14,10 +14,11 @@ use WM\Warp\Support\Storage;
 /**
  * Where backups live, their list and their history (9.4).
  *
- * Location: wp-content/wm-warp/backups. Every backup is "<id>.sql" or "<id>.sql.gz" with a side file
- * "<id>.json" (manifest), the ID has 32 random hexadecimal characters, so nobody can guess the
- * address even on nginx, where the deny files do not work; downloads go only through PHP. A backup
- * being written is "<id>.part".
+ * Location: wp-content/wm-warp/backups. Every backup is "<id>.sql", "<id>.sql.gz" (database) or
+ * "<id>.zip" (files) with a side file "<id>.json" (manifest), the ID has 32 random hexadecimal
+ * characters, so nobody can guess the address even on nginx, where the deny files do not work;
+ * downloads go only through PHP. A database backup being written is "<id>.part", a ZIP being written
+ * has the side files "<id>.zip.cd" and "<id>.list".
  *
  * Warp 0.7.0 stored backups next to the WordPress folder when that looked private; on hostings where
  * every folder of the domain becomes a subdomain it was public. Such a folder is moved here and
@@ -32,6 +33,12 @@ final class Backups {
 	public const VERSION = 1;
 
 	public const DATABASE = 'database';
+	public const FILES    = 'files';
+
+	/**
+	 * Extensions of the files of one backup (finished and unfinished).
+	 */
+	private const EXTENSIONS = array( '.sql', '.sql.gz', '.part', '.zip', '.zip.cd', '.list', '.json' );
 
 	public const KEPT       = 'kept';
 	public const DOWNLOADED = 'downloaded-deleted';
@@ -211,7 +218,7 @@ final class Backups {
 
 				$path = $dir . basename( $manifest['file'] );
 
-				if ( ! is_file( $path ) ) {
+				if ( ! is_file( $path ) || file_exists( $path . '.cd' ) ) {
 					continue;
 				}
 
@@ -280,7 +287,7 @@ final class Backups {
 		}
 
 		foreach ( self::dirs() as $dir ) {
-			foreach ( array( '.sql', '.sql.gz', '.part', '.json' ) as $extension ) {
+			foreach ( self::EXTENSIONS as $extension ) {
 				if ( file_exists( $dir . $id . $extension ) ) {
 					wp_delete_file( $dir . $id . $extension );
 				}
@@ -313,13 +320,27 @@ final class Backups {
 	/**
 	 * Removes unfinished backups older than a day (the browser was closed during the backup).
 	 *
-	 * @param string $keep ID of the running backup.
+	 * @param string[] $keep IDs of running backups.
+	 * @phpstan-param list<string> $keep
 	 */
-	public static function cleanup( string $keep = '' ): void {
+	public static function cleanup( array $keep = array() ): void {
 		foreach ( self::dirs() as $dir ) {
-			foreach ( self::glob( $dir . '*.part' ) as $file ) {
-				if ( basename( $file, '.part' ) !== $keep && (int) filemtime( $file ) < time() - self::PART_MAX ) {
-					wp_delete_file( $file );
+			foreach ( array_merge( self::glob( $dir . '*.part' ), self::glob( $dir . '*.list' ), self::glob( $dir . '*.zip.cd' ) ) as $file ) {
+				$id = substr( basename( $file ), 0, 32 );
+
+				if ( ! self::is_id( $id ) || in_array( $id, $keep, true ) || (int) filemtime( $file ) >= time() - self::PART_MAX ) {
+					continue;
+				}
+
+				foreach ( array( '.part', '.list', '.zip.cd' ) as $extension ) {
+					if ( file_exists( $dir . $id . $extension ) ) {
+						wp_delete_file( $dir . $id . $extension );
+					}
+				}
+
+				// An unfinished ZIP has no manifest; a finished one keeps it.
+				if ( ! file_exists( $dir . $id . '.json' ) && file_exists( $dir . $id . '.zip' ) ) {
+					wp_delete_file( $dir . $id . '.zip' );
 				}
 			}
 		}

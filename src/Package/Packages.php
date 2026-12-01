@@ -236,8 +236,7 @@ final class Packages {
 	 */
 	public static function download_name( array $manifest ): string {
 		$source = is_array( $manifest['source'] ?? null ) ? $manifest['source'] : array();
-		$host   = wp_parse_url( is_string( $source['home'] ?? null ) ? $source['home'] : '', PHP_URL_HOST );
-		$host   = is_string( $host ) ? sanitize_file_name( $host ) : 'WordPress';
+		$host   = \WM\Warp\Admin\BackupActions::host( $source['home'] ?? null );
 
 		return $host . '-' . wp_date( 'Y-m-d-Hi', (int) ( $manifest['created'] ?? time() ) ) . '.zip';
 	}

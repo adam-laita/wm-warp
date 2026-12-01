@@ -70,7 +70,7 @@ final class DatabaseBackup {
 	public static function start( string $mode, array $selected, bool $compressed, string $note, string $by ): array {
 		global $wpdb;
 
-		if ( self::running() ) {
+		if ( self::running() || FileBackup::running() ) {
 			throw new \RuntimeException( __( 'Another backup is running on this site. Wait until it ends or cancel it.', 'wm-warp' ) );
 		}
 
@@ -461,7 +461,7 @@ final class DatabaseBackup {
 		$index  = min( count( $tables ), (int) $state['index'] + 1 );
 
 		/* translators: 1: number of the table, 2: number of tables, 3: table name, 4: rows written. */
-		return sprintf( __( 'Table %1$d of %2$d: %3$s (%4$s rows written)', 'wm-warp' ), $index, count( $tables ), (string) ( $tables[ $index - 1 ] ?? '' ), number_format_i18n( (int) $state['rows'] ) );
+		return sprintf( __( 'Table %1$d of %2$d: %3$s (%4$s rows written)', 'wm-warp' ), $index, count( $tables ), (string) ( $tables[ $index - 1 ] ?? '' ), self::number( (int) $state['rows'] ) );
 	}
 
 	/**
@@ -484,6 +484,15 @@ final class DatabaseBackup {
 	 */
 	private static function save( array $state ): void {
 		Storage::write_json( self::STATE_DIR, self::STATE_NAME, $state );
+	}
+
+	/**
+	 * Number as plain text (number_format_i18n() puts &nbsp; between thousands in some languages).
+	 *
+	 * @param int $number Number.
+	 */
+	private static function number( int $number ): string {
+		return html_entity_decode( number_format_i18n( $number ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**

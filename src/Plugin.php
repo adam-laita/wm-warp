@@ -73,7 +73,7 @@ final class Plugin {
 			( new Actions( $identity, $outgoing, $incoming, $flash ) )->register();
 			( new MigrationAjax( $identity, $outgoing ) )->register();
 			( new PackageActions() )->register();
-			( new BackupActions() )->register();
+			( new BackupActions( $identity ) )->register();
 			( new ConnectProbe() )->register();
 			( new SiteStatus( $identity, $outgoing ) )->register();
 		}

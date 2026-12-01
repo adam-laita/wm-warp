@@ -156,6 +156,7 @@ final class MigrationView {
 		$tables = PackageReader::choose_tables( $manifest, array( 'mode' => Schema::MODE_ALL ) )['all'];
 		$files  = PackageReader::files( $manifest );
 		$sql    = 'sql' === self::text( $source, 'origin' );
+		$backup = is_array( $manifest['backup'] ?? null );
 		$notice = '';
 
 		if ( $sql ) {
@@ -167,9 +168,13 @@ final class MigrationView {
 		$this->render_page(
 			array(
 				'kind'       => Runner::IMPORT,
-				'title'      => $sql ? __( 'Import an SQL file into this site', 'wm-warp' ) : __( 'Import a package into this site', 'wm-warp' ),
-				'back'       => $back,
-				'back_label' => __( 'Export / Import', 'wm-warp' ),
+				'title'      => match ( true ) {
+					$backup => __( 'Restore a backup of files into this site', 'wm-warp' ),
+					$sql    => __( 'Import an SQL file into this site', 'wm-warp' ),
+					default => __( 'Import a package into this site', 'wm-warp' ),
+				},
+				'back'       => $backup ? AdminPage::url( array( 'tab' => 'backups' ) ) : $back,
+				'back_label' => $backup ? __( 'Backups', 'wm-warp' ) : __( 'Export / Import', 'wm-warp' ),
 				'switch'     => '',
 				'notice'     => $notice,
 				'same'       => ! $sql || '' !== self::text( $source, 'home' ),
@@ -178,8 +183,11 @@ final class MigrationView {
 					$sql
 						/* translators: %s: name of the SQL file. */
 						? sprintf( __( 'SQL file %s', 'wm-warp' ), self::text( $source, 'file' ) )
-						/* translators: %s: date and time of the export. */
-						: sprintf( __( 'package from %s', 'wm-warp' ), AdminPage::date( (int) ( $manifest['created'] ?? 0 ) ) ),
+						: sprintf(
+							/* translators: %s: date and time of the export or backup. */
+							$backup ? __( 'backup from %s', 'wm-warp' ) : __( 'package from %s', 'wm-warp' ),
+							AdminPage::date( (int) ( $manifest['created'] ?? 0 ) )
+						),
 				),
 				'target'     => array( AdminPage::host( self::text( $local, 'home' ) ), __( 'this site', 'wm-warp' ) ),
 				'hidden'     => array(

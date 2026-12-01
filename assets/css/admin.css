@@ -1377,7 +1377,7 @@
 /* Backups (9) */
 
 .wm-warp__backups {
-	grid-template-columns: minmax(min(100%, 26rem), 2fr) repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(min(100%, 14rem), 0.6fr);
 	align-items: start;
 }
 
@@ -1405,6 +1405,23 @@
 .wm-warp__backups .regular-text {
 	width: 100%;
 	max-width: 25rem;
+}
+
+.wm-warp__backups select {
+	max-width: 100%;
+}
+
+.wm-warp__backup-excludes {
+	margin: 0 0 0.75rem;
+}
+
+.wm-warp__backup-excludes summary {
+	cursor: pointer;
+	margin-bottom: 0.5rem;
+}
+
+.wm-warp__backup-excludes textarea {
+	font-size: 0.8125rem;
 }
 
 .wm-warp__later {

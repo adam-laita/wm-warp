@@ -80,7 +80,7 @@ msgstr "Weby"
 msgid "Export / Import"
 msgstr "Export / Import"
 
-#: src/Admin/AdminPage.php
+#: src/Admin/AdminPage.php src/Admin/MigrationView.php
 msgid "Backups"
 msgstr "Zálohy"
 
@@ -135,17 +135,21 @@ msgid "Your session has expired. Reload the page."
 msgstr "Platnost přihlášení vypršela. Načtěte stránku znovu."
 
 #: src/Admin/BackupActions.php
-msgid "Only a database backup can be restored here."
-msgstr "Tady lze obnovit jen zálohu databáze."
+msgid "This backup has no media, plugins or themes. Download it and restore its files by hand."
+msgstr "Tato záloha neobsahuje média, pluginy ani šablony. Stáhněte ji a soubory obnovte ručně."
+
+#: src/Admin/BackupActions.php
+msgid "The backup could not be copied for the restore; the disk may be full."
+msgstr "Zálohu se nepodařilo zkopírovat pro obnovu; disk je možná plný."
+
+#: src/Admin/BackupActions.php
+msgid "This backup cannot be restored here."
+msgstr "Tuto zálohu tady obnovit nejde."
 
 #. translators: 1: size of the backup, 2: free space.
 #: src/Admin/BackupActions.php
 msgid "There is not enough free disk space on this server: the backup has %1$s and its restore needs about three times as much, only %2$s is free."
 msgstr "Na tomto serveru není dost volného místa: záloha má %1$s a její obnova potřebuje zhruba trojnásobek, volných je jen %2$s."
-
-#: src/Admin/BackupActions.php
-msgid "The backup could not be copied for the restore; the disk may be full."
-msgstr "Zálohu se nepodařilo zkopírovat pro obnovu; disk je možná plný."
 
 #: src/Admin/BackupsView.php
 msgid "Backups of this site stored on the server. Download them to keep a copy elsewhere; a backup can be restored here at any time."
@@ -206,6 +210,118 @@ msgid "Back up the database"
 msgstr "Zálohovat databázi"
 
 #: src/Admin/BackupsView.php
+msgid "Complete backup"
+msgstr "Kompletní záloha"
+
+#: src/Admin/BackupsView.php
+msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
+msgstr "Celý web: všechny soubory včetně WordPressu a celá databáze, bez jakéhokoli vybírání."
+
+#: src/Admin/BackupsView.php
+msgid "Whole site"
+msgstr "Celý web"
+
+#: src/Admin/BackupsView.php
+msgid "All files in the WordPress folder: WordPress, configuration and wp-content."
+msgstr "Všechny soubory ve složce WordPressu: WordPress, konfigurace a wp-content."
+
+#: src/Admin/BackupsView.php
+msgid "Without WordPress"
+msgstr "Bez jádra"
+
+#: src/Admin/BackupsView.php
+msgid "wp-content and the configuration, without the files of WordPress itself (as a migration)."
+msgstr "wp-content a konfigurace, bez souborů samotného WordPressu (stejně jako migrace)."
+
+#: src/Admin/BackupsView.php
+msgid "Media"
+msgstr "Média"
+
+#: src/Admin/BackupsView.php
+msgid "The uploads folder."
+msgstr "Složka uploads."
+
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Plugins"
+msgstr "Pluginy"
+
+#: src/Admin/BackupsView.php
+msgid "Plugins and must-use plugins."
+msgstr "Pluginy a must-use pluginy."
+
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Themes"
+msgstr "Šablony"
+
+#: src/Admin/BackupsView.php
+msgid "All themes."
+msgstr "Všechny šablony."
+
+#: src/Admin/BackupsView.php
+msgid "Code of the site"
+msgstr "Kód webu"
+
+#: src/Admin/BackupsView.php
+msgid "Plugins, must-use plugins and themes: a quick backup before updates."
+msgstr "Pluginy, must-use pluginy a šablony: rychlá záloha před aktualizacemi."
+
+#: src/Admin/BackupsView.php
+msgid "Configuration"
+msgstr "Konfigurace"
+
+#: src/Admin/BackupsView.php
+msgid "wp-config.php, .htaccess, .user.ini, php.ini, robots.txt and drop-ins such as object-cache.php: a small backup before changing the server."
+msgstr "wp-config.php, .htaccess, .user.ini, php.ini, robots.txt a drop-iny jako object-cache.php: malá záloha před zásahem do serveru."
+
+#: src/Admin/BackupsView.php
+msgid "Custom choice"
+msgstr "Vlastní výběr"
+
+#: src/Admin/BackupsView.php
+msgid "Choose the groups of files."
+msgstr "Vyberte skupiny souborů."
+
+#: src/Admin/BackupsView.php
+msgid "Plugins (including must-use plugins)"
+msgstr "Pluginy (včetně must-use pluginů)"
+
+#: src/Admin/BackupsView.php
+msgid "Other files in wp-content"
+msgstr "Ostatní soubory ve wp-content"
+
+#: src/Admin/BackupsView.php
+msgid "WordPress itself (wp-admin, wp-includes)"
+msgstr "Samotný WordPress (wp-admin, wp-includes)"
+
+#: src/Admin/BackupsView.php
+msgid "Files"
+msgstr "Soubory"
+
+#: src/Admin/BackupsView.php
+msgid "A ZIP file with the files in the same folders as on the site. Media, plugins and themes can be restored here; everything can be uploaded back by FTP."
+msgstr "Soubor ZIP se soubory ve stejných složkách jako na webu. Média, pluginy a šablony jde obnovit tady, cokoli jde nahrát zpět přes FTP."
+
+#: src/Admin/BackupsView.php
+msgid "What to back up"
+msgstr "Co zálohovat"
+
+#: src/Admin/BackupsView.php
+msgid "Groups of files"
+msgstr "Skupiny souborů"
+
+#: src/Admin/BackupsView.php
+msgid "Exclusions"
+msgstr "Výjimky"
+
+#: src/Admin/BackupsView.php
+msgid "One pattern per line, as in .gitignore; paths start in the WordPress folder. By default caches, folders of other backup plugins, logs and development folders are left out. Warp's own backups and links are never backed up."
+msgstr "Jeden vzor na řádek jako v .gitignore, cesty začínají ve složce WordPressu. Výchozí výjimky vynechají cache, složky jiných zálohovacích pluginů, logy a vývojářské složky. Vlastní zálohy Warpu a odkazy se nezálohují nikdy."
+
+#: src/Admin/BackupsView.php
+msgid "Back up the files"
+msgstr "Zálohovat soubory"
+
+#: src/Admin/BackupsView.php
 msgid "Starting…"
 msgstr "Spouštím…"
 
@@ -232,22 +348,6 @@ msgstr "„Stáhnout a smazat“ odstraní zálohu ze serveru, jakmile se stáhn
 #: src/Admin/BackupsView.php
 msgid "Back to the backups"
 msgstr "Zpět na zálohy"
-
-#: src/Admin/BackupsView.php
-msgid "Files"
-msgstr "Soubory"
-
-#: src/Admin/BackupsView.php
-msgid "All files of the site, or a part of them: media, plugins, themes, configuration."
-msgstr "Všechny soubory webu, nebo jejich část: média, pluginy, šablony, konfigurace."
-
-#: src/Admin/BackupsView.php
-msgid "Complete backup"
-msgstr "Kompletní záloha"
-
-#: src/Admin/BackupsView.php
-msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
-msgstr "Celý web: všechny soubory včetně WordPressu a celá databáze, bez jakéhokoli vybírání."
 
 #: src/Admin/BackupsView.php
 msgid "Coming soon"
@@ -302,6 +402,10 @@ msgstr "Obnovit tuto zálohu? Nejdřív vyberete tabulky a zkontrolujete hledán
 #: src/Admin/BackupsView.php
 msgid "Restore"
 msgstr "Obnovit"
+
+#: src/Admin/BackupsView.php
+msgid "Restore this backup? First you choose the media, plugins or themes; the current files are kept aside until you confirm the restore. Configuration and WordPress itself are restored by hand from the downloaded ZIP."
+msgstr "Obnovit tuto zálohu? Nejdřív vyberete média, pluginy nebo šablony; současné soubory zůstanou odložené, dokud obnovu nepotvrdíte. Konfiguraci a samotný WordPress obnovíte ručně ze staženého ZIPu."
 
 #: src/Admin/BackupsView.php
 msgid "Delete the backup from the server? This cannot be undone."
@@ -384,6 +488,54 @@ msgstr[0] "%1$d tabulka (%2$s), řádků: %3$s"
 msgstr[1] "%1$d tabulky (%2$s), řádků: %3$s"
 msgstr[2] "%1$d tabulek (%2$s), řádků: %3$s"
 
+#: src/Admin/BackupsView.php
+msgid "whole site"
+msgstr "celý web"
+
+#: src/Admin/BackupsView.php
+msgid "without WordPress"
+msgstr "bez jádra"
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "media"
+msgstr "média"
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "plugins"
+msgstr "pluginy"
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "themes"
+msgstr "šablony"
+
+#: src/Admin/BackupsView.php
+msgid "code of the site"
+msgstr "kód webu"
+
+#: src/Admin/BackupsView.php
+msgid "configuration"
+msgstr "konfigurace"
+
+#: src/Admin/BackupsView.php
+msgid "custom choice"
+msgstr "vlastní výběr"
+
+#. translators: 1: number of files, 2: what was backed up, e.g. "whole site", 3: size of the files.
+#: src/Admin/BackupsView.php
+msgid "%1$s file (%2$s), %3$s"
+msgid_plural "%1$s files (%2$s), %3$s"
+msgstr[0] "%1$s soubor (%2$s), %3$s"
+msgstr[1] "%1$s soubory (%2$s), %3$s"
+msgstr[2] "%1$s souborů (%2$s), %3$s"
+
+#. translators: %d: number of files.
+#: src/Admin/BackupsView.php
+msgid "%d file could not be read"
+msgid_plural "%d files could not be read"
+msgstr[0] "%d soubor nešel přečíst"
+msgstr[1] "%d soubory nešly přečíst"
+msgstr[2] "%d souborů nešlo přečíst"
+
 #: src/Admin/MigrationAjax.php
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
 msgstr "Spojení mezi prohlížečem a tímto webem se během migrace přerušilo. Stránka zjistila stav a pokračovala."
@@ -423,14 +575,6 @@ msgstr "Tabulka %s"
 #: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
 msgid "Media Uploads"
 msgstr "Média (uploads)"
-
-#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
-msgid "Themes"
-msgstr "Šablony"
-
-#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
-msgid "Plugins"
-msgstr "Pluginy"
 
 #: src/Admin/MigrationAjax.php
 msgid "Finish"
@@ -619,6 +763,10 @@ msgid "The SQL file does not say in which folder the original site was. If the d
 msgstr "Soubor SQL neříká, ve které složce původní web byl. Pokud databáze obsahuje cesty k souborům, přidejte do find & replace řádek se starou cestou."
 
 #: src/Admin/MigrationView.php
+msgid "Restore a backup of files into this site"
+msgstr "Obnova zálohy souborů do tohoto webu"
+
+#: src/Admin/MigrationView.php
 msgid "Import an SQL file into this site"
 msgstr "Import souboru SQL do tohoto webu"
 
@@ -631,7 +779,11 @@ msgstr "Import balíčku do tohoto webu"
 msgid "SQL file %s"
 msgstr "soubor SQL %s"
 
-#. translators: %s: date and time of the export.
+#. translators: %s: date and time of the export or backup.
+#: src/Admin/MigrationView.php
+msgid "backup from %s"
+msgstr "záloha z %s"
+
 #: src/Admin/MigrationView.php
 msgid "package from %s"
 msgstr "balíček z %s"
@@ -1321,18 +1473,6 @@ msgstr[0] "databáze (%d tabulka)"
 msgstr[1] "databáze (%d tabulky)"
 msgstr[2] "databáze (%d tabulek)"
 
-#: src/Admin/TransferView.php
-msgid "media"
-msgstr "média"
-
-#: src/Admin/TransferView.php
-msgid "themes"
-msgstr "šablony"
-
-#: src/Admin/TransferView.php
-msgid "plugins"
-msgstr "pluginy"
-
 #. translators: 1: name of a file group, 2: number of files.
 #: src/Admin/TransferView.php
 msgid "%1$s (%2$s files)"
@@ -1441,15 +1581,15 @@ msgstr "Druhý web odpověděl chybou (HTTP %d). Podívejte se do jeho PHP logu 
 msgid "The backup is no longer on the server."
 msgstr "Záloha už na serveru není."
 
-#: src/Backup/Backups.php src/Backup/DatabaseBackup.php
+#: src/Backup/Backups.php src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "The backup could not be saved; the disk may be full."
 msgstr "Zálohu se nepodařilo uložit; disk je možná plný."
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "Another backup is running on this site. Wait until it ends or cancel it."
 msgstr "Na tomto webu běží jiná záloha. Počkejte, až skončí, nebo ji zrušte."
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "A migration is running on this site. Wait until it ends or cancel it."
 msgstr "Na tomto webu běží migrace. Počkejte, až skončí, nebo ji zrušte."
 
@@ -1462,11 +1602,11 @@ msgstr "PHP na tomto serveru neumí komprimovat soubory (chybí zlib). Zálohujt
 msgid "There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free."
 msgstr "Na tomto serveru není dost volného místa: záloha potřebuje zhruba %1$s, volných je jen %2$s."
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "No backup is running."
 msgstr "Žádná záloha neběží."
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "Cancelled."
 msgstr "Zrušeno."
 
@@ -1481,9 +1621,42 @@ msgid "Table %1$d of %2$d: %3$s (%4$s rows written)"
 msgstr "Tabulka %1$d z %2$d: %3$s (zapsáno řádků: %4$s)"
 
 #. translators: %s: technical error message.
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "The backup failed: %s"
 msgstr "Záloha selhala: %s"
+
+#: src/Backup/FileBackup.php
+msgid "Choose at least one group of files."
+msgstr "Vyberte aspoň jednu skupinu souborů."
+
+#: src/Backup/FileBackup.php
+msgid "There are no files to back up in the chosen groups."
+msgstr "Ve vybraných skupinách nejsou žádné soubory k zálohování."
+
+#. translators: 1: size of the files, 2: free space.
+#: src/Backup/FileBackup.php
+msgid "There is not enough free disk space on this server: the files take %1$s, only %2$s is free."
+msgstr "Na tomto serveru není dost volného místa: soubory zabírají %1$s, volných je jen %2$s."
+
+#. translators: %s: path of the file.
+#: src/Backup/FileBackup.php
+msgid "The file %s changed during the backup. Try the backup again."
+msgstr "Soubor %s se během zálohy změnil. Spusťte zálohu znovu."
+
+#. translators: 1: number of files, 2: size of the backup, 3: duration in seconds.
+#: src/Backup/FileBackup.php
+msgid "%1$s files, %2$s, %3$d s"
+msgstr "Souborů: %1$s, %2$s, %3$d s"
+
+#. translators: 1: number of files found, 2: their size.
+#: src/Backup/FileBackup.php
+msgid "Looking for files: %1$s files, %2$s"
+msgstr "Hledání souborů: %1$s souborů, %2$s"
+
+#. translators: 1: files written, 2: number of files, 3: size written, 4: size of all files.
+#: src/Backup/FileBackup.php
+msgid "File %1$s of %2$s (%3$s of %4$s)"
+msgstr "Soubor %1$s z %2$s (%3$s z %4$s)"
 
 #. translators: %s: path of a plugin or theme.
 #: src/Migration/FileRun.php

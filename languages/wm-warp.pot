@@ -78,7 +78,7 @@ msgstr ""
 msgid "Export / Import"
 msgstr ""
 
-#: src/Admin/AdminPage.php
+#: src/Admin/AdminPage.php src/Admin/MigrationView.php
 msgid "Backups"
 msgstr ""
 
@@ -133,16 +133,20 @@ msgid "Your session has expired. Reload the page."
 msgstr ""
 
 #: src/Admin/BackupActions.php
-msgid "Only a database backup can be restored here."
+msgid "This backup has no media, plugins or themes. Download it and restore its files by hand."
+msgstr ""
+
+#: src/Admin/BackupActions.php
+msgid "The backup could not be copied for the restore; the disk may be full."
+msgstr ""
+
+#: src/Admin/BackupActions.php
+msgid "This backup cannot be restored here."
 msgstr ""
 
 #. translators: 1: size of the backup, 2: free space.
 #: src/Admin/BackupActions.php
 msgid "There is not enough free disk space on this server: the backup has %1$s and its restore needs about three times as much, only %2$s is free."
-msgstr ""
-
-#: src/Admin/BackupActions.php
-msgid "The backup could not be copied for the restore; the disk may be full."
 msgstr ""
 
 #: src/Admin/BackupsView.php
@@ -204,6 +208,118 @@ msgid "Back up the database"
 msgstr ""
 
 #: src/Admin/BackupsView.php
+msgid "Complete backup"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Whole site"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "All files in the WordPress folder: WordPress, configuration and wp-content."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Without WordPress"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "wp-content and the configuration, without the files of WordPress itself (as a migration)."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Media"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "The uploads folder."
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Plugins"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Plugins and must-use plugins."
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+msgid "Themes"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "All themes."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Code of the site"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Plugins, must-use plugins and themes: a quick backup before updates."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Configuration"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "wp-config.php, .htaccess, .user.ini, php.ini, robots.txt and drop-ins such as object-cache.php: a small backup before changing the server."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Custom choice"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Choose the groups of files."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Plugins (including must-use plugins)"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Other files in wp-content"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "WordPress itself (wp-admin, wp-includes)"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Files"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "A ZIP file with the files in the same folders as on the site. Media, plugins and themes can be restored here; everything can be uploaded back by FTP."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "What to back up"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Groups of files"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Exclusions"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "One pattern per line, as in .gitignore; paths start in the WordPress folder. By default caches, folders of other backup plugins, logs and development folders are left out. Warp's own backups and links are never backed up."
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Back up the files"
+msgstr ""
+
+#: src/Admin/BackupsView.php
 msgid "Starting…"
 msgstr ""
 
@@ -229,22 +345,6 @@ msgstr ""
 
 #: src/Admin/BackupsView.php
 msgid "Back to the backups"
-msgstr ""
-
-#: src/Admin/BackupsView.php
-msgid "Files"
-msgstr ""
-
-#: src/Admin/BackupsView.php
-msgid "All files of the site, or a part of them: media, plugins, themes, configuration."
-msgstr ""
-
-#: src/Admin/BackupsView.php
-msgid "Complete backup"
-msgstr ""
-
-#: src/Admin/BackupsView.php
-msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
 msgstr ""
 
 #: src/Admin/BackupsView.php
@@ -299,6 +399,10 @@ msgstr ""
 
 #: src/Admin/BackupsView.php
 msgid "Restore"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "Restore this backup? First you choose the media, plugins or themes; the current files are kept aside until you confirm the restore. Configuration and WordPress itself are restored by hand from the downloaded ZIP."
 msgstr ""
 
 #: src/Admin/BackupsView.php
@@ -381,6 +485,52 @@ msgid_plural "%1$d tables (%2$s), %3$s rows"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Admin/BackupsView.php
+msgid "whole site"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "without WordPress"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "media"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "plugins"
+msgstr ""
+
+#: src/Admin/BackupsView.php src/Admin/TransferView.php
+msgid "themes"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "code of the site"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "configuration"
+msgstr ""
+
+#: src/Admin/BackupsView.php
+msgid "custom choice"
+msgstr ""
+
+#. translators: 1: number of files, 2: what was backed up, e.g. "whole site", 3: size of the files.
+#: src/Admin/BackupsView.php
+msgid "%1$s file (%2$s), %3$s"
+msgid_plural "%1$s files (%2$s), %3$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of files.
+#: src/Admin/BackupsView.php
+msgid "%d file could not be read"
+msgid_plural "%d files could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/Admin/MigrationAjax.php
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
 msgstr ""
@@ -419,14 +569,6 @@ msgstr ""
 
 #: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
 msgid "Media Uploads"
-msgstr ""
-
-#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
-msgid "Themes"
-msgstr ""
-
-#: src/Admin/MigrationAjax.php src/Admin/MigrationView.php
-msgid "Plugins"
 msgstr ""
 
 #: src/Admin/MigrationAjax.php
@@ -609,6 +751,10 @@ msgid "The SQL file does not say in which folder the original site was. If the d
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "Restore a backup of files into this site"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Import an SQL file into this site"
 msgstr ""
 
@@ -621,7 +767,11 @@ msgstr ""
 msgid "SQL file %s"
 msgstr ""
 
-#. translators: %s: date and time of the export.
+#. translators: %s: date and time of the export or backup.
+#: src/Admin/MigrationView.php
+msgid "backup from %s"
+msgstr ""
+
 #: src/Admin/MigrationView.php
 msgid "package from %s"
 msgstr ""
@@ -1310,18 +1460,6 @@ msgid_plural "database (%d tables)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/TransferView.php
-msgid "media"
-msgstr ""
-
-#: src/Admin/TransferView.php
-msgid "themes"
-msgstr ""
-
-#: src/Admin/TransferView.php
-msgid "plugins"
-msgstr ""
-
 #. translators: 1: name of a file group, 2: number of files.
 #: src/Admin/TransferView.php
 msgid "%1$s (%2$s files)"
@@ -1430,15 +1568,15 @@ msgstr ""
 msgid "The backup is no longer on the server."
 msgstr ""
 
-#: src/Backup/Backups.php src/Backup/DatabaseBackup.php
+#: src/Backup/Backups.php src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "The backup could not be saved; the disk may be full."
 msgstr ""
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "Another backup is running on this site. Wait until it ends or cancel it."
 msgstr ""
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "A migration is running on this site. Wait until it ends or cancel it."
 msgstr ""
 
@@ -1451,11 +1589,11 @@ msgstr ""
 msgid "There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free."
 msgstr ""
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "No backup is running."
 msgstr ""
 
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "Cancelled."
 msgstr ""
 
@@ -1470,8 +1608,41 @@ msgid "Table %1$d of %2$d: %3$s (%4$s rows written)"
 msgstr ""
 
 #. translators: %s: technical error message.
-#: src/Backup/DatabaseBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "The backup failed: %s"
+msgstr ""
+
+#: src/Backup/FileBackup.php
+msgid "Choose at least one group of files."
+msgstr ""
+
+#: src/Backup/FileBackup.php
+msgid "There are no files to back up in the chosen groups."
+msgstr ""
+
+#. translators: 1: size of the files, 2: free space.
+#: src/Backup/FileBackup.php
+msgid "There is not enough free disk space on this server: the files take %1$s, only %2$s is free."
+msgstr ""
+
+#. translators: %s: path of the file.
+#: src/Backup/FileBackup.php
+msgid "The file %s changed during the backup. Try the backup again."
+msgstr ""
+
+#. translators: 1: number of files, 2: size of the backup, 3: duration in seconds.
+#: src/Backup/FileBackup.php
+msgid "%1$s files, %2$s, %3$d s"
+msgstr ""
+
+#. translators: 1: number of files found, 2: their size.
+#: src/Backup/FileBackup.php
+msgid "Looking for files: %1$s files, %2$s"
+msgstr ""
+
+#. translators: 1: files written, 2: number of files, 3: size written, 4: size of all files.
+#: src/Backup/FileBackup.php
+msgid "File %1$s of %2$s (%3$s of %4$s)"
 msgstr ""
 
 #. translators: %s: path of a plugin or theme.
