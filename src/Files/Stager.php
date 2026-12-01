@@ -149,10 +149,17 @@ final class Stager {
 				continue;
 			}
 
-			$stat = Fs::stat( $target . self::PART_SUFFIX );
-			$hash = '' === $part['hash'] ? '' : (string) Fs::hash( $target . self::PART_SUFFIX );
+			if ( 0 === $part['offset'] ) {
+				// A whole file in one part is checked in memory: reading it back from the disk is slow on Windows (the antivirus scans it).
+				$size = $part['length'];
+				$hash = '' === $part['hash'] ? '' : hash( 'xxh128', $data );
+			} else {
+				$stat = Fs::stat( $target . self::PART_SUFFIX );
+				$size = null === $stat ? -1 : $stat[0];
+				$hash = '' === $part['hash'] ? '' : (string) Fs::hash( $target . self::PART_SUFFIX );
+			}
 
-			if ( null === $stat || $stat[0] !== $part['size'] || $hash !== $part['hash'] ) {
+			if ( $size !== $part['size'] || $hash !== $part['hash'] ) {
 				throw new \UnexpectedValueException( sprintf( 'The file %s arrived damaged (its size or contents differ from the source).', $path ) );
 			}
 
