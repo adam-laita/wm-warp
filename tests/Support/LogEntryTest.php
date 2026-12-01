@@ -94,6 +94,15 @@ final class LogEntryTest extends TestCase {
 		self::assertTrue( LogEntry::repeats( $a, array( 'time' => '2026-11-23T10:00:05Z' ) + $a ) );
 		self::assertFalse( LogEntry::repeats( $a, array( 'table' => 'wp_options' ) + $a ) );
 		self::assertFalse( LogEntry::repeats( $a, array( 'run' => 'r2' ) + $a ) );
+
+		$result = array(
+			'level'   => 'result',
+			'action'  => 'backup',
+			'message' => 'done',
+			'backup'  => array( 'id' => 'b1' ),
+		);
+
+		self::assertFalse( LogEntry::repeats( $result, array( 'backup' => array( 'id' => 'b2' ) ) + $result ) );
 	}
 
 	/**
