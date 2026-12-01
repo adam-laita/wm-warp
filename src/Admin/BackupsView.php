@@ -43,6 +43,8 @@ final class BackupsView {
 			data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
 			data-nonce="<?php echo esc_attr( wp_create_nonce( BackupActions::AJAX ) ); ?>"
 			data-leave="<?php esc_attr_e( 'The backup is still running. Leaving the page stops it.', 'wm-warp' ); ?>"
+			<?php /* translators: %s: HTTP status code, e.g. 500. */ ?>
+			data-server-error="<?php esc_attr_e( 'The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened.', 'wm-warp' ); ?>"
 			data-running="<?php echo esc_attr( $running ); ?>"
 		>
 			<section class="wm-warp__card wm-warp__transfer-action" data-wm-warp-backup-card="<?php echo esc_attr( Backups::DATABASE ); ?>">

@@ -140,6 +140,11 @@ final class LogEntry {
 			return false;
 		}
 
+		// Backups have no run ID: errors of different backups are not repeats.
+		if ( ( $previous['backup']['id'] ?? null ) !== ( $entry['backup']['id'] ?? null ) ) {
+			return false;
+		}
+
 		foreach ( array( 'level', 'site', 'action', 'run', 'phase', 'table', 'reason', 'message' ) as $key ) {
 			if ( ( $previous[ $key ] ?? null ) !== ( $entry[ $key ] ?? null ) ) {
 				return false;

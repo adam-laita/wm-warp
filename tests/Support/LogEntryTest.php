@@ -103,6 +103,11 @@ final class LogEntryTest extends TestCase {
 		);
 
 		self::assertFalse( LogEntry::repeats( $result, array( 'backup' => array( 'id' => 'b2' ) ) + $result ) );
+
+		$failed = array( 'level' => 'error' ) + $result;
+
+		self::assertTrue( LogEntry::repeats( $failed, $failed ) );
+		self::assertFalse( LogEntry::repeats( $failed, array( 'backup' => array( 'id' => 'b2' ) ) + $failed ) );
 	}
 
 	/**

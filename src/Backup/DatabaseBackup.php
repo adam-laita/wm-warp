@@ -424,12 +424,13 @@ final class DatabaseBackup {
 	 *
 	 * @param array{message: string, file: string, line: int} $fatal Fatal error of PHP.
 	 * @param string                                          $limit memory_limit of PHP before the shutdown.
+	 * @return string|null Reason for the user, null when no backup was running.
 	 */
-	public static function crashed( array $fatal, string $limit ): void {
+	public static function crashed( array $fatal, string $limit ): ?string {
 		$state = self::current();
 
 		if ( null === $state ) {
-			return;
+			return null;
 		}
 
 		$text = match ( true ) {
@@ -441,6 +442,8 @@ final class DatabaseBackup {
 		};
 
 		self::fail( $state, new \ErrorException( $text, 0, E_ERROR, $fatal['file'], $fatal['line'] ), array( 'error' => $fatal['message'] ) );
+
+		return $text;
 	}
 
 	/**

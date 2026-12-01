@@ -784,7 +784,9 @@
 			return fetch( url, { method: 'POST', body: body, credentials: 'same-origin' } )
 				.then( function ( response ) {
 					return response.json().catch( function () {
-						throw new Error( 'HTTP ' + response.status );
+						var broken = new Error( 'HTTP ' + response.status );
+						broken.status = response.status;
+						throw broken;
 					} );
 				} )
 				.then( function ( json ) {
@@ -797,8 +799,18 @@
 				} );
 		};
 
+		// An error page of the server instead of an answer: 500 = PHP stopped without a message of Warp
+		// (repeating the step would not help); 502–504 and others of a proxy are still repeated.
+		var serverError = function ( error ) {
+			if ( error.status >= 500 ) {
+				error.message = root.getAttribute( 'data-server-error' ).replace( '%s', error.status );
+				error.final = 500 === error.status;
+			}
+			throw error;
+		};
+
 		var request = function ( command, data ) {
-			return post( ajaxUrl, Object.assign( { action: 'wm_warp_backup', command: command, nonce: root.getAttribute( 'data-nonce' ) }, data || {} ) );
+			return post( ajaxUrl, Object.assign( { action: 'wm_warp_backup', command: command, nonce: root.getAttribute( 'data-nonce' ) }, data || {} ) ).catch( serverError );
 		};
 
 		var fail = function ( box, message ) {

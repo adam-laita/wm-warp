@@ -346,6 +346,7 @@ return array (
     'The rows of the table %1$s in the SQL file have no value of the column %2$s. Export the data with complete INSERT statements.' => 'Řádky tabulky %1$s v souboru SQL nemají hodnotu sloupce %2$s. Exportujte data s úplnými příkazy INSERT.',
     'The server ended a step of the migration with an error (HTTP 500). PHP of this site probably ran out of memory or time.' => 'Server ukončil krok migrace chybou (HTTP 500). PHP tohoto webu pravděpodobně došla paměť nebo čas.',
     'The server password (HTTP authentication) of the other site is wrong. Check the user name and password.' => 'Heslo serveru (HTTP autorizace) druhého webu nesouhlasí. Zkontrolujte uživatelské jméno a heslo.',
+    'The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened.' => 'Server požadavek ukončil chybou (HTTP %s). Načtěte stránku znovu: co se stalo, ukáže historie záloh níže.',
     'The site %s can no longer connect to this site.' => 'Web %s se už k tomuto webu nemůže připojit.',
     'The site %s did not answer in time. Check that it is running and reachable from this server.' => 'Web %s neodpověděl včas. Zkontrolujte, že běží a že je z tohoto serveru dostupný.',
     'The site %s is connected.' => 'Web %s je připojený.',

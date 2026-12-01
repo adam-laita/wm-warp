@@ -87,7 +87,10 @@ final class BackupActions {
 		$id      = isset( $_POST['backup'] ) ? sanitize_key( wp_unslash( $_POST['backup'] ) ) : '';
 
 		// A fatal error of PHP (memory, time) ends the running backup as failed and goes into the log.
+		// The handler of WordPress runs first and answers with its HTML page "critical error", which the
+		// page of backups cannot show: its text is replaced by the answer of Warp with the reason.
 		register_shutdown_function( array( self::class, 'on_fatal' ), $command );
+		add_filter( 'wp_php_error_message', static fn( mixed $text ): mixed => self::fatal_json( $command ) ?? $text );
 
 		try {
 			Memory::prepare();
@@ -149,31 +152,73 @@ final class BackupActions {
 	}
 
 	/**
-	 * After a fatal error of a backup request: ends the running backup as failed, or logs the error.
+	 * After a fatal error of a backup request, when the handler of WordPress did not answer: ends the
+	 * running backup as failed and answers the browser with the reason.
 	 *
 	 * @param string $command Command of the request.
 	 */
 	public static function on_fatal( string $command ): void {
+		$json = self::fatal_json( $command );
+
+		if ( null === $json || headers_sent() ) {
+			return;
+		}
+
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+
+		status_header( 500 );
+		header( 'Content-Type: application/json; charset=' . get_option( 'blog_charset' ) );
+		echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON answer.
+	}
+
+	/**
+	 * Handles a fatal error of a backup request once: ends the running backup as failed (history and
+	 * log), or logs the error, and returns the answer for the browser (an error of Warp in JSON).
+	 *
+	 * @param string $command Command of the request.
+	 * @return string|null JSON answer, null without a fatal error.
+	 */
+	public static function fatal_json( string $command ): ?string {
+		static $json = null;
+
+		if ( null !== $json ) {
+			return $json;
+		}
+
 		$fatal = Log::fatal();
 
 		if ( null === $fatal ) {
-			return;
+			return null;
 		}
 
 		$limit = (string) ini_get( 'memory_limit' );
 		ini_set( 'memory_limit', (string) ( memory_get_usage( true ) + 64 * 1024 * 1024 ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed -- Room to record the failure after running out of memory.
 
+		$message = null;
+
 		try {
 			if ( in_array( $command, array( 'start', 'step' ), true ) && null !== FileBackup::current() ) {
-				FileBackup::crashed( $fatal, $limit );
+				$message = FileBackup::crashed( $fatal, $limit );
 			} elseif ( in_array( $command, array( 'start', 'step' ), true ) && null !== DatabaseBackup::current() ) {
-				DatabaseBackup::crashed( $fatal, $limit );
+				$message = DatabaseBackup::crashed( $fatal, $limit );
 			} else {
 				Log::fatal_error( 'backup', array( 'command' => $command ) );
 			}
 		} catch ( \Throwable $failure ) {
 			unset( $failure );
 		}
+
+		$json = (string) wp_json_encode(
+			array(
+				'success' => false,
+				/* translators: %s: error message of PHP. */
+				'data'    => array( 'message' => $message ?? sprintf( __( 'PHP of this site stopped with an error: %s', 'wm-warp' ), $fatal['message'] ) ),
+			)
+		);
+
+		return $json;
 	}
 
 	/**

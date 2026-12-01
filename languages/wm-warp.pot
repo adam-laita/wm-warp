@@ -132,6 +132,11 @@ msgstr ""
 msgid "Your session has expired. Reload the page."
 msgstr ""
 
+#. translators: %s: error message of PHP.
+#: src/Admin/BackupActions.php src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
+msgid "PHP of this site stopped with an error: %s"
+msgstr ""
+
 #: src/Admin/BackupActions.php
 msgid "This backup has no media, plugins or themes. Download it and restore its files by hand."
 msgstr ""
@@ -155,6 +160,11 @@ msgstr ""
 
 #: src/Admin/BackupsView.php
 msgid "The backup is still running. Leaving the page stops it."
+msgstr ""
+
+#. translators: %s: HTTP status code, e.g. 500.
+#: src/Admin/BackupsView.php
+msgid "The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened."
 msgstr ""
 
 #: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
@@ -1613,11 +1623,6 @@ msgstr ""
 
 #: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "PHP of this site ran out of time during the backup."
-msgstr ""
-
-#. translators: %s: error message of PHP.
-#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
-msgid "PHP of this site stopped with an error: %s"
 msgstr ""
 
 #. translators: 1: number of the table, 2: number of tables, 3: table name, 4: rows written.

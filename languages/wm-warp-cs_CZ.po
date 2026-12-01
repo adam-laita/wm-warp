@@ -134,6 +134,11 @@ msgstr "Vrátit zpět"
 msgid "Your session has expired. Reload the page."
 msgstr "Platnost přihlášení vypršela. Načtěte stránku znovu."
 
+#. translators: %s: error message of PHP.
+#: src/Admin/BackupActions.php src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
+msgid "PHP of this site stopped with an error: %s"
+msgstr "PHP tohoto webu skončilo chybou: %s"
+
 #: src/Admin/BackupActions.php
 msgid "This backup has no media, plugins or themes. Download it and restore its files by hand."
 msgstr "Tato záloha neobsahuje média, pluginy ani šablony. Stáhněte ji a soubory obnovte ručně."
@@ -158,6 +163,11 @@ msgstr "Zálohy tohoto webu uložené na serveru. Stáhněte si je, ať máte ko
 #: src/Admin/BackupsView.php
 msgid "The backup is still running. Leaving the page stops it."
 msgstr "Záloha stále běží. Odchodem ze stránky se zastaví."
+
+#. translators: %s: HTTP status code, e.g. 500.
+#: src/Admin/BackupsView.php
+msgid "The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened."
+msgstr "Server požadavek ukončil chybou (HTTP %s). Načtěte stránku znovu: co se stalo, ukáže historie záloh níže."
 
 #: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
 msgid "Database"
@@ -1627,11 +1637,6 @@ msgstr "PHP tohoto webu během zálohy došla paměť (memory_limit %s)."
 #: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
 msgid "PHP of this site ran out of time during the backup."
 msgstr "PHP tohoto webu během zálohy došel čas."
-
-#. translators: %s: error message of PHP.
-#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
-msgid "PHP of this site stopped with an error: %s"
-msgstr "PHP tohoto webu skončilo chybou: %s"
 
 #. translators: 1: number of the table, 2: number of tables, 3: table name, 4: rows written.
 #: src/Backup/DatabaseBackup.php
