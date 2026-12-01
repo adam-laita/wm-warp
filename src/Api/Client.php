@@ -290,18 +290,26 @@ final class Client {
 			$options['proxy'] = new \WpOrg\Requests\Proxy\Http( $proxy->use_authentication() ? array( $proxy->host() . ':' . $proxy->port(), $proxy->username(), $proxy->password() ) : $proxy->host() . ':' . $proxy->port() );
 		}
 
+		// Requests applies neither the certificate options nor the "curl.before_send" hook to parallel
+		// requests: their cURL handles are set here, before they join the multi handle.
 		$resolver = $this->resolver( $endpoint );
-		if ( null !== $resolver ) {
-			$hooks = new \WpOrg\Requests\Hooks();
-			$url   = $endpoint->rest_url;
-			$hooks->register(
-				'curl.before_send',
-				static function ( $handle ) use ( $resolver, $url ): void {
+		$verify   = $endpoint->verify_tls;
+		$url      = $endpoint->rest_url;
+		$hooks    = new \WpOrg\Requests\Hooks();
+		$hooks->register(
+			'curl.before_multi_add',
+			static function ( $handle ) use ( $resolver, $verify, $url ): void {
+				if ( ! $verify ) {
+					curl_setopt( $handle, CURLOPT_SSL_VERIFYPEER, false ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Handle of a Requests transport.
+					curl_setopt( $handle, CURLOPT_SSL_VERIFYHOST, 0 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Handle of a Requests transport.
+				}
+
+				if ( null !== $resolver ) {
 					$resolver( $handle, array(), $url );
 				}
-			);
-			$options['hooks'] = $hooks;
-		}
+			}
+		);
+		$options['hooks'] = $hooks;
 
 		return $options;
 	}
