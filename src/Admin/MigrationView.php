@@ -383,7 +383,7 @@ final class MigrationView {
 
 				<div class="notice notice-error inline" data-wm-warp-form-error hidden role="alert"><p></p></div>
 				<div class="wm-warp__submitbar">
-					<button type="submit" class="button button-primary button-hero"><span class="dashicons <?php echo esc_attr( $export ? 'dashicons-archive' : $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $submit ); ?></button>
+					<button type="submit" class="button button-primary button-hero" disabled data-wm-warp-ready><span class="dashicons <?php echo esc_attr( $export ? 'dashicons-archive' : $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $submit ); ?></button>
 					<a class="button button-large" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php esc_html_e( 'Cancel', 'wm-warp' ); ?></a>
 				</div>
 			</form>

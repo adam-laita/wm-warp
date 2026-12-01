@@ -509,6 +509,11 @@
 			}, RETRY_DELAYS[ attempt ] );
 		};
 
+		// The button stays disabled until this script runs: a submit before it would reload the page without the plugin.
+		form.querySelectorAll( '[data-wm-warp-ready]' ).forEach( function ( button ) {
+			button.disabled = false;
+		} );
+
 		form.addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
 			part( 'form-error' ).hidden = true;
