@@ -395,17 +395,20 @@
 		var rules = part( 'rules' );
 		var template = root.querySelector( '[data-wm-warp-rule-template]' );
 
-		part( 'add-rule' ).addEventListener( 'click', function () {
-			rules.appendChild( template.content.cloneNode( true ) );
-			rules.lastElementChild.querySelector( 'input' ).focus();
-		} );
+		// Find & replace is missing when there is no database, e.g. a package with files only.
+		if ( rules && template && part( 'add-rule' ) ) {
+			part( 'add-rule' ).addEventListener( 'click', function () {
+				rules.appendChild( template.content.cloneNode( true ) );
+				rules.lastElementChild.querySelector( 'input' ).focus();
+			} );
 
-		rules.addEventListener( 'click', function ( event ) {
-			var remove = event.target.closest( '[data-wm-warp-remove-rule]' );
-			if ( remove ) {
-				remove.closest( 'tr' ).remove();
-			}
-		} );
+			rules.addEventListener( 'click', function ( event ) {
+				var remove = event.target.closest( '[data-wm-warp-remove-rule]' );
+				if ( remove ) {
+					remove.closest( 'tr' ).remove();
+				}
+			} );
+		}
 
 		// Sections with a checkbox in the legend: Database, Media, Themes, Plugins.
 		form.querySelectorAll( '[data-wm-warp-group-toggle]' ).forEach( function ( toggle ) {
