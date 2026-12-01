@@ -1381,6 +1381,12 @@
 	align-items: start;
 }
 
+@media screen and (max-width: 960px) {
+	.wm-warp__backups {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 .wm-warp__backups .wm-warp__transfer-action form > p,
 .wm-warp__backups .wm-warp__transfer-action > div > p {
 	margin: 0 0 0.75rem;
