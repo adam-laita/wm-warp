@@ -139,13 +139,18 @@ msgstr "Platnost přihlášení vypršela. Načtěte stránku znovu."
 msgid "PHP of this site stopped with an error: %s"
 msgstr "PHP tohoto webu skončilo chybou: %s"
 
+#. translators: 1: size of the database in the backup, 2: free space.
 #: src/Admin/BackupActions.php
-msgid "This backup has no media, plugins or themes. Download it and restore its files by hand."
-msgstr "Tato záloha neobsahuje média, pluginy ani šablony. Stáhněte ji a soubory obnovte ručně."
+msgid "There is not enough free disk space on this server: the database in the backup has %1$s and its restore needs about three times as much, only %2$s is free."
+msgstr "Na serveru není dost volného místa: databáze v záloze má %1$s a její obnova potřebuje zhruba trojnásobek, volných je jen %2$s."
 
 #: src/Admin/BackupActions.php
 msgid "The backup could not be copied for the restore; the disk may be full."
 msgstr "Zálohu se nepodařilo zkopírovat pro obnovu; disk je možná plný."
+
+#: src/Admin/BackupActions.php
+msgid "This backup has no media, plugins or themes. Download it and restore its files by hand."
+msgstr "Tato záloha neobsahuje média, pluginy ani šablony. Stáhněte ji a soubory obnovte ručně."
 
 #: src/Admin/BackupActions.php
 msgid "This backup cannot be restored here."
@@ -218,14 +223,6 @@ msgstr "Záloha je přesná kopie tabulek. Tabulky se čtou jedna po druhé, pro
 #: src/Admin/BackupsView.php
 msgid "Back up the database"
 msgstr "Zálohovat databázi"
-
-#: src/Admin/BackupsView.php
-msgid "Complete backup"
-msgstr "Kompletní záloha"
-
-#: src/Admin/BackupsView.php
-msgid "The whole site: all files including WordPress and the whole database, without choosing anything."
-msgstr "Celý web: všechny soubory včetně WordPressu a celá databáze, bez jakéhokoli vybírání."
 
 #: src/Admin/BackupsView.php
 msgid "Whole site"
@@ -360,8 +357,24 @@ msgid "Back to the backups"
 msgstr "Zpět na zálohy"
 
 #: src/Admin/BackupsView.php
-msgid "Coming soon"
-msgstr "Připravujeme"
+msgid "Complete backup"
+msgstr "Kompletní záloha"
+
+#: src/Admin/BackupsView.php
+msgid "The whole site in one ZIP file: all files including WordPress and the configuration, and the whole database. There is nothing to choose."
+msgstr "Celý web v jednom souboru ZIP: všechny soubory včetně WordPressu a konfigurace a celá databáze. Nic se nevybírá."
+
+#: src/Admin/BackupsView.php
+msgid "Left out: caches, folders of other backup plugins, logs (*.log) and development folders (.git, node_modules). Warp's own backups and links are never backed up."
+msgstr "Vynechá se: cache, složky jiných zálohovacích pluginů, logy (*.log) a vývojářské složky (.git, node_modules). Zálohy Warpu a odkazy se nezálohují nikdy."
+
+#: src/Admin/BackupsView.php
+msgid "Restore brings back the database, media, plugins and themes at once, with Confirm and Undo. The configuration and WordPress itself are restored by hand from the downloaded ZIP."
+msgstr "Obnova vrátí databázi, média, pluginy a šablony najednou, s možností Potvrdit a Vrátit zpět. Konfigurace a samotný WordPress se obnovují ručně ze staženého ZIPu."
+
+#: src/Admin/BackupsView.php
+msgid "Back up everything"
+msgstr "Zálohovat vše"
 
 #: src/Admin/BackupsView.php
 msgid "Backups on the server"
@@ -406,12 +419,16 @@ msgid "Download"
 msgstr "Stáhnout"
 
 #: src/Admin/BackupsView.php
-msgid "Restore this backup? First you choose the tables and check the find & replace; the current tables are kept aside until you confirm the restore."
-msgstr "Obnovit tuto zálohu? Nejdřív vyberete tabulky a zkontrolujete hledání a nahrazení; současné tabulky zůstanou odložené, dokud obnovu nepotvrdíte."
+msgid "Restore this backup? First you choose the tables, media, plugins and themes and check the find & replace; the current tables and files are kept aside until you confirm the restore. Configuration and WordPress itself are restored by hand from the downloaded ZIP."
+msgstr "Obnovit tuto zálohu? Nejdřív vyberete tabulky, média, pluginy a šablony a zkontrolujete hledání a nahrazení; současné tabulky a soubory zůstanou odložené, dokud obnovu nepotvrdíte. Konfigurace a samotný WordPress se obnovují ručně ze staženého ZIPu."
 
 #: src/Admin/BackupsView.php
 msgid "Restore"
 msgstr "Obnovit"
+
+#: src/Admin/BackupsView.php
+msgid "Restore this backup? First you choose the tables and check the find & replace; the current tables are kept aside until you confirm the restore."
+msgstr "Obnovit tuto zálohu? Nejdřív vyberete tabulky a zkontrolujete hledání a nahrazení; současné tabulky zůstanou odložené, dokud obnovu nepotvrdíte."
 
 #: src/Admin/BackupsView.php
 msgid "Restore this backup? First you choose the media, plugins or themes; the current files are kept aside until you confirm the restore. Configuration and WordPress itself are restored by hand from the downloaded ZIP."
@@ -473,10 +490,22 @@ msgstr "Výsledek"
 msgid "Started by"
 msgstr "Spustil(a)"
 
+#: src/Admin/BackupsView.php
+msgid "Complete"
+msgstr "Kompletní"
+
 #. translators: %s: user login.
 #: src/Admin/BackupsView.php
 msgid "by %s"
 msgstr "%s"
+
+#. translators: 1: number of tables, 2: number of rows, 3: files (e.g. "18,531 files (whole site), 983 MB").
+#: src/Admin/BackupsView.php
+msgid "%1$d table, %2$s rows · %3$s"
+msgid_plural "%1$d tables, %2$s rows · %3$s"
+msgstr[0] "%1$d tabulka, %2$s řádků · %3$s"
+msgstr[1] "%1$d tabulky, %2$s řádků · %3$s"
+msgstr[2] "%1$d tabulek, %2$s řádků · %3$s"
 
 #: src/Admin/BackupsView.php
 msgid "all tables"
@@ -771,6 +800,10 @@ msgstr "Adresu původního webu se v souboru SQL nepodařilo najít. Přidejte d
 #: src/Admin/MigrationView.php
 msgid "The SQL file does not say in which folder the original site was. If the database contains paths to files, add a row with the old path to the find & replace."
 msgstr "Soubor SQL neříká, ve které složce původní web byl. Pokud databáze obsahuje cesty k souborům, přidejte do find & replace řádek se starou cestou."
+
+#: src/Admin/MigrationView.php
+msgid "Restore a complete backup into this site"
+msgstr "Obnovit kompletní zálohu do tohoto webu"
 
 #: src/Admin/MigrationView.php
 msgid "Restore a backup of files into this site"
@@ -1481,6 +1514,14 @@ msgstr "Balíčky se samy smažou 7 dní po vytvoření nebo nahrání."
 
 #. translators: %d: number of tables.
 #: src/Admin/TransferView.php
+msgid "complete backup: database (%d table, prepared at the import)"
+msgid_plural "complete backup: database (%d tables, prepared at the import)"
+msgstr[0] "kompletní záloha: databáze (%d tabulka, připraví se při importu)"
+msgstr[1] "kompletní záloha: databáze (%d tabulky, připraví se při importu)"
+msgstr[2] "kompletní záloha: databáze (%d tabulek, připraví se při importu)"
+
+#. translators: %d: number of tables.
+#: src/Admin/TransferView.php
 msgid "database (%d table)"
 msgid_plural "database (%d tables)"
 msgstr[0] "databáze (%d tabulka)"
@@ -1666,10 +1707,24 @@ msgstr "Na tomto serveru není dost volného místa: soubory zabírají %1$s, vo
 msgid "The file %s changed during the backup. Try the backup again."
 msgstr "Soubor %s se během zálohy změnil. Spusťte zálohu znovu."
 
+#. translators: 1: number of tables, 2: number of files, 3: size of the backup, 4: duration in seconds.
+#: src/Backup/FileBackup.php
+msgid "%1$d tables and %2$s files, %3$s, %4$d s"
+msgstr "tabulky: %1$d, soubory: %2$s, %3$s, %4$d s"
+
 #. translators: 1: number of files, 2: size of the backup, 3: duration in seconds.
 #: src/Backup/FileBackup.php
 msgid "%1$s files, %2$s, %3$d s"
 msgstr "Souborů: %1$s, %2$s, %3$d s"
+
+#: src/Backup/FileBackup.php
+msgid "Backing up the database…"
+msgstr "Zálohuji databázi…"
+
+#. translators: %s: progress of the database backup, e.g. "Table 3 of 118: wp_posts (2,000 rows written)".
+#: src/Backup/FileBackup.php
+msgid "Database: %s"
+msgstr "Databáze: %s"
 
 #. translators: 1: number of files found, 2: their size.
 #: src/Backup/FileBackup.php
@@ -1788,6 +1843,10 @@ msgstr "Na tomto webu žádná migrace není."
 msgid "The package is incomplete: the list of its files is missing."
 msgstr "Balíček je neúplný: chybí v něm seznam souborů."
 
+#: src/Package/PackageReader.php
+msgid "The package is incomplete: the backup with its files is no longer on the server. Restore the backup again."
+msgstr "Balíček je neúplný: záloha s jeho soubory už na serveru není. Spusťte obnovu zálohy znovu."
+
 #. translators: %s: table name.
 #: src/Package/PackageReader.php
 msgid "The package is damaged: rows of the table %s do not match."
@@ -1818,12 +1877,16 @@ msgid "The SQL file is no longer on the server. Upload it again."
 msgstr "Soubor SQL už na serveru není. Nahrajte ho znovu."
 
 #: src/Package/SqlConverter.php
-msgid "The .gz file is damaged."
-msgstr "Soubor .gz je poškozený."
+msgid "The backup is damaged: its database cannot be read."
+msgstr "Záloha je poškozená: její databázi nejde přečíst."
 
 #: src/Package/SqlConverter.php
 msgid "The SQL file could not be unpacked; the disk may be full."
 msgstr "Soubor SQL se nepodařilo rozbalit; disk je možná plný."
+
+#: src/Package/SqlConverter.php
+msgid "The .gz file is damaged."
+msgstr "Soubor .gz je poškozený."
 
 #. translators: 1: size of the unpacked SQL file, 2: free space.
 #: src/Package/SqlConverter.php
@@ -1866,6 +1929,11 @@ msgstr "Soubor SQL používá časové pásmo %s, které tato databáze nezná. 
 #: src/Package/SqlConverter.php
 msgid "The rows of the table %1$s in the SQL file have no value of the column %2$s. Export the data with complete INSERT statements."
 msgstr "Řádky tabulky %1$s v souboru SQL nemají hodnotu sloupce %2$s. Exportujte data s úplnými příkazy INSERT."
+
+#. translators: %s: size of the copied part.
+#: src/Package/SqlConverter.php
+msgid "Taking the database out of the backup: %s"
+msgstr "Vyjímám databázi ze zálohy: %s"
 
 #. translators: %s: size of the unpacked part.
 #: src/Package/SqlConverter.php

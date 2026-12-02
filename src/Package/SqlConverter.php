@@ -24,6 +24,9 @@ use WM\Warp\Support\Storage;
  * for any package: table choice, find & replace, temporary tables, swap, Confirm and Undo.
  *
  * Steps, each a few seconds long (the browser repeats them):
+ * 0. extract — for a complete backup (a ZIP whose manifest names its database, 9.11), the .sql.gz is
+ *    copied out of the ZIP; the new package then reads its files from that ZIP (files_package), and the
+ *    ZIP stays until the package is deleted;
  * 1. unpack — a .sql.gz file is unpacked next to it;
  * 2. scan — every statement is checked (SqlPolicy) and nothing from the file is executed as it is:
  *    every CREATE TABLE is created under Warp's own name (wmws_…) only to learn its exact structure
@@ -69,6 +72,7 @@ final class SqlConverter {
 
 		try {
 			$state = match ( (string) $state['phase'] ) {
+				'extract'  => self::extract( $state, $deadline ),
 				'unpack'   => self::unpack( $state, $deadline ),
 				'scan'     => self::scan( $state, $deadline ),
 				'describe' => self::describe( $state, $deadline ),
@@ -127,10 +131,11 @@ final class SqlConverter {
 			throw new \RuntimeException( __( 'Another migration is running on this site. Wait until it ends or cancel it.', 'wm-warp' ) );
 		}
 
-		$gz  = is_file( Packages::path( $id, self::GZ ) );
-		$sql = Packages::path( $id, self::SQL );
+		$gz       = is_file( Packages::path( $id, self::GZ ) );
+		$sql      = Packages::path( $id, self::SQL );
+		$complete = ! $gz && ! is_file( $sql ) ? self::complete( $id ) : null;
 
-		if ( ! $gz && ! is_file( $sql ) ) {
+		if ( ! $gz && ! is_file( $sql ) && null === $complete ) {
 			throw new \RuntimeException( __( 'The SQL file is no longer on the server. Upload it again.', 'wm-warp' ) );
 		}
 
@@ -139,7 +144,9 @@ final class SqlConverter {
 		return array(
 			'id'       => $id,
 			'name'     => '' !== $name ? $name : 'database.sql',
-			'phase'    => $gz ? 'unpack' : 'scan',
+			'phase'    => null !== $complete ? 'extract' : ( $gz ? 'unpack' : 'scan' ),
+			'complete' => $complete,
+			'copied'   => 0,
 			'unpacked' => 0,
 			'size'     => $gz ? 0 : (int) filesize( $sql ),
 			'pos'      => 0,
@@ -156,6 +163,111 @@ final class SqlConverter {
 			'run'      => bin2hex( random_bytes( 16 ) ),
 			'cursor'   => null,
 		);
+	}
+
+	/**
+	 * The database of a complete backup in a package: where it lies in the ZIP and what the new package
+	 * takes over from the backup (its description of the site and its files).
+	 *
+	 * @param string $id Package ID.
+	 * @return array<string, mixed>|null Null when the package is not a complete backup.
+	 * @throws \RuntimeException When the backup is damaged.
+	 * @throws \UnexpectedValueException Inside, turned into the RuntimeException above.
+	 */
+	private static function complete( string $id ): ?array {
+		if ( ! Packages::exists( $id ) ) {
+			return null;
+		}
+
+		try {
+			$manifest = Packages::manifest( $id );
+			$database = is_array( $manifest['backup'] ?? null ) && is_array( $manifest['backup']['database'] ?? null ) ? $manifest['backup']['database'] : null;
+
+			if ( null === $database || ! is_string( $database['entry'] ?? null ) ) {
+				return null;
+			}
+
+			$reader  = new ZipReader( Packages::path( $id ) );
+			$entries = $reader->entries();
+			$entry   = $entries[ $database['entry'] ] ?? null;
+
+			if ( null === $entry || ZipWriter::STORED !== $entry['method'] ) {
+				throw new \UnexpectedValueException( 'The database is missing in the backup.' );
+			}
+
+			return array(
+				'offset'   => $reader->data_offset( $entry ),
+				'length'   => $entry['length'],
+				'crc'      => $entry['crc'],
+				'source'   => is_array( $manifest['source'] ?? null ) ? $manifest['source'] : array(),
+				'files'    => PackageReader::files( $manifest ),
+				'backup'   => $manifest['backup'],
+				'created'  => (int) ( $manifest['created'] ?? time() ),
+				'selected' => array_keys( PackageReader::files( $manifest ) ),
+			);
+		} catch ( \UnexpectedValueException $error ) {
+			throw new \RuntimeException( __( 'The backup is damaged: its database cannot be read.', 'wm-warp' ), 0, $error );
+		}
+	}
+
+	/**
+	 * Copies the database of a complete backup out of its ZIP as a .sql.gz file.
+	 *
+	 * @param array<string, mixed> $state    State.
+	 * @param float                $deadline End of the step.
+	 * @return array<string, mixed>
+	 * @throws \RuntimeException When the backup is damaged or the disk is full.
+	 */
+	private static function extract( array $state, float $deadline ): array {
+		$complete = (array) $state['complete'];
+		$target   = Packages::path( (string) $state['id'], self::GZ . '.part' );
+		$length   = (int) $complete['length'];
+		$done     = max( 0, (int) $state['copied'] );
+		$reader   = new ZipReader( Packages::path( (string) $state['id'] ) );
+		$out      = fopen( $target, 'c+b' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Local package file.
+
+		if ( false === $out ) {
+			throw new \RuntimeException( __( 'The folder wp-content/wm-warp is not writable.', 'wm-warp' ) );
+		}
+
+		try {
+			// The step before may have written more than it saved.
+			ftruncate( $out, $done );
+			fseek( $out, $done );
+
+			while ( $done < $length && microtime( true ) < $deadline ) {
+				$block = $reader->range( (int) $complete['offset'] + $done, min( self::UNPACK_BLOCK, $length - $done ) );
+
+				if ( fwrite( $out, $block ) !== strlen( $block ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Local package file.
+					throw new \RuntimeException( __( 'The SQL file could not be unpacked; the disk may be full.', 'wm-warp' ) );
+				}
+
+				$done += strlen( $block );
+			}
+		} catch ( \UnexpectedValueException $error ) {
+			throw new \RuntimeException( __( 'The backup is damaged: its database cannot be read.', 'wm-warp' ), 0, $error );
+		} finally {
+			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Local package file.
+		}
+
+		$state['copied'] = $done;
+
+		if ( $done < $length ) {
+			return $state;
+		}
+
+		if ( hash_file( 'crc32b', $target ) !== sprintf( '%08x', (int) $complete['crc'] ) ) {
+			throw new \RuntimeException( __( 'The backup is damaged: its database cannot be read.', 'wm-warp' ) );
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+		if ( ! rename( $target, Packages::path( (string) $state['id'], self::GZ ) ) ) {
+			throw new \RuntimeException( __( 'The folder wp-content/wm-warp is not writable.', 'wm-warp' ) );
+		}
+
+		$state['phase'] = 'unpack';
+
+		return $state;
 	}
 
 	/**
@@ -607,30 +719,48 @@ final class SqlConverter {
 
 		[ $prefix, $home, $siteurl ] = self::site( $state );
 		$host                        = '' !== $home ? (string) wp_parse_url( $home, PHP_URL_HOST ) : '';
+		$complete                    = is_array( $state['complete'] ?? null ) ? $state['complete'] : null;
+
+		$source = array(
+			'name'    => '' !== $host ? $host : (string) $state['name'],
+			'home'    => $home,
+			'siteurl' => $siteurl,
+			'path'    => '',
+			'prefix'  => $prefix,
+			'wp'      => '',
+			'php'     => '',
+			'db'      => '',
+			'origin'  => 'sql',
+			'file'    => (string) $state['name'],
+		);
+		$extra  = array();
+
+		// A complete backup: the description of the site from the backup, the files from its ZIP.
+		if ( null !== $complete ) {
+			$source = array( 'origin' => 'backup' ) + (array) $complete['source'] + $source;
+			$extra  = array(
+				'files'         => (object) (array) $complete['files'],
+				'files_package' => (string) $state['id'],
+				'backup'        => (array) $complete['backup'],
+				// The form shows when the backup was made, not when it was converted.
+				'created'       => (int) $complete['created'],
+			);
+		}
+
+		// Time zone of the TIMESTAMP values (SET time_zone of the file); empty = that of this server.
+		$source['time_zone'] = (string) ( $state['zone'] ?? '' );
 
 		$state['package'] = PackageWriter::start(
 			(string) $state['run'],
-			array(
-				'name'      => '' !== $host ? $host : (string) $state['name'],
-				'home'      => $home,
-				'siteurl'   => $siteurl,
-				'path'      => '',
-				'prefix'    => $prefix,
-				'wp'        => '',
-				'php'       => '',
-				'db'        => '',
-				'origin'    => 'sql',
-				'file'      => (string) $state['name'],
-				// Time zone of the TIMESTAMP values (SET time_zone of the file); empty = that of this server.
-				'time_zone' => (string) ( $state['zone'] ?? '' ),
-			),
+			$source,
 			array(
 				'database' => true,
 				'mode'     => Schema::MODE_ALL,
 				'selected' => array(),
 				'rules'    => array(),
-				'files'    => array(),
-			)
+				'files'    => null !== $complete ? (array) $complete['selected'] : array(),
+			),
+			$extra
 		);
 
 		PackageWriter::handle(
@@ -950,7 +1080,12 @@ final class SqlConverter {
 		PackageWriter::handle( 'package/close', array( 'run_id' => $state['run'] ), '' );
 		PackageWriter::abort(); // Only forgets the state: the closed package stays.
 
-		Packages::delete( (string) $state['id'] );
+		// The ZIP of a complete backup stays: the new package reads its files from it.
+		if ( is_array( $state['complete'] ?? null ) ) {
+			Packages::delete_sql( (string) $state['id'] );
+		} else {
+			Packages::delete( (string) $state['id'] );
+		}
 		$state['phase'] = 'done';
 
 		return $state;
@@ -1031,6 +1166,8 @@ final class SqlConverter {
 	 */
 	private static function text( array $state ): string {
 		return match ( (string) $state['phase'] ) {
+			/* translators: %s: size of the copied part. */
+			'extract' => sprintf( __( 'Taking the database out of the backup: %s', 'wm-warp' ), self::size( (int) $state['copied'] ) ),
 			/* translators: %s: size of the unpacked part. */
 			'unpack' => sprintf( __( 'Unpacking the SQL file: %s', 'wm-warp' ), self::size( (int) $state['unpacked'] ) ),
 			'scan',

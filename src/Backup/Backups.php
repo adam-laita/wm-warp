@@ -18,7 +18,8 @@ use WM\Warp\Support\Storage;
  * "<id>.zip" (files) with a side file "<id>.json" (manifest), the ID has 32 random hexadecimal
  * characters, so nobody can guess the address even on nginx, where the deny files do not work;
  * downloads go only through PHP. A database backup being written is "<id>.part", a ZIP being written
- * has the side files "<id>.zip.cd" and "<id>.list".
+ * has the side files "<id>.zip.cd" and "<id>.list" (a complete backup also "<id>.sql.gz", its
+ * database waiting for the ZIP).
  *
  * Warp 0.7.0 stored backups next to the WordPress folder when that looked private; on hostings where
  * every folder of the domain becomes a subdomain it was public. Such a folder is moved here and
@@ -34,6 +35,7 @@ final class Backups {
 
 	public const DATABASE = 'database';
 	public const FILES    = 'files';
+	public const COMPLETE = 'complete';
 
 	/**
 	 * Extensions of the files of one backup (finished and unfinished).
@@ -338,9 +340,12 @@ final class Backups {
 					}
 				}
 
-				// An unfinished ZIP has no manifest; a finished one keeps it.
-				if ( ! file_exists( $dir . $id . '.json' ) && file_exists( $dir . $id . '.zip' ) ) {
-					wp_delete_file( $dir . $id . '.zip' );
+				// An unfinished ZIP (and the database of an unfinished complete backup) has no manifest;
+				// a finished backup keeps it.
+				foreach ( array( '.zip', '.sql.gz' ) as $extension ) {
+					if ( ! file_exists( $dir . $id . '.json' ) && file_exists( $dir . $id . $extension ) ) {
+						wp_delete_file( $dir . $id . $extension );
+					}
 				}
 			}
 		}

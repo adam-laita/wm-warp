@@ -167,14 +167,15 @@ final class MigrationView {
 			return;
 		}
 
-		$local  = Environment::describe( $this->identity->site_id() );
-		$source = is_array( $manifest['source'] ?? null ) ? $manifest['source'] : array();
-		$items  = PackageReader::items( $manifest );
-		$tables = PackageReader::choose_tables( $manifest, array( 'mode' => Schema::MODE_ALL ) )['all'];
-		$files  = PackageReader::files( $manifest );
-		$sql    = 'sql' === self::text( $source, 'origin' );
-		$backup = is_array( $manifest['backup'] ?? null );
-		$notice = '';
+		$local    = Environment::describe( $this->identity->site_id() );
+		$source   = is_array( $manifest['source'] ?? null ) ? $manifest['source'] : array();
+		$items    = PackageReader::items( $manifest );
+		$tables   = PackageReader::choose_tables( $manifest, array( 'mode' => Schema::MODE_ALL ) )['all'];
+		$files    = PackageReader::files( $manifest );
+		$sql      = 'sql' === self::text( $source, 'origin' );
+		$backup   = is_array( $manifest['backup'] ?? null );
+		$complete = $backup && is_array( $manifest['backup']['database'] ?? null );
+		$notice   = '';
 
 		if ( $sql ) {
 			$notice = '' === self::text( $source, 'home' )
@@ -186,6 +187,7 @@ final class MigrationView {
 			array(
 				'kind'       => Runner::IMPORT,
 				'title'      => match ( true ) {
+					$complete => __( 'Restore a complete backup into this site', 'wm-warp' ),
 					$backup => __( 'Restore a backup of files into this site', 'wm-warp' ),
 					$sql    => __( 'Import an SQL file into this site', 'wm-warp' ),
 					default => __( 'Import a package into this site', 'wm-warp' ),

@@ -16,7 +16,6 @@ use WM\Warp\Database\Schema;
 
 /**
  * Backups of this site (9): the three kinds of backups, the backups on the server and the history.
- * This version makes database and files backups; the complete backup follows (9.9).
  */
 final class BackupsView {
 
@@ -30,7 +29,7 @@ final class BackupsView {
 		$prefix   = (string) $wpdb->base_prefix;
 		$prefixed = array_filter( $tables, static fn( array $table ): bool => str_starts_with( $table['name'], $prefix ) );
 		$running  = match ( true ) {
-			FileBackup::running()     => FileBackup::FILES,
+			FileBackup::running()     => FileBackup::running_type(),
 			DatabaseBackup::running() => Backups::DATABASE,
 			default                   => '',
 		};
@@ -47,6 +46,8 @@ final class BackupsView {
 			data-server-error="<?php esc_attr_e( 'The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened.', 'wm-warp' ); ?>"
 			data-running="<?php echo esc_attr( $running ); ?>"
 		>
+			<?php $this->render_complete(); ?>
+
 			<section class="wm-warp__card wm-warp__transfer-action" data-wm-warp-backup-card="<?php echo esc_attr( Backups::DATABASE ); ?>">
 				<h2><span class="dashicons dashicons-database" aria-hidden="true"></span> <?php esc_html_e( 'Database', 'wm-warp' ); ?></h2>
 				<p><?php esc_html_e( 'An SQL file with the tables of this site. It can be restored here, or by phpMyAdmin, WP-CLI or another tool.', 'wm-warp' ); ?></p>
@@ -96,7 +97,6 @@ final class BackupsView {
 			</section>
 
 			<?php $this->render_files(); ?>
-			<?php $this->render_later( 'backup', __( 'Complete backup', 'wm-warp' ), __( 'The whole site: all files including WordPress and the whole database, without choosing anything.', 'wm-warp' ) ); ?>
 		</div>
 
 		<?php
@@ -194,17 +194,26 @@ final class BackupsView {
 	}
 
 	/**
-	 * Card of a kind of backup that comes in a later version.
-	 *
-	 * @param string $icon  Dashicon name without the prefix.
-	 * @param string $title Title.
-	 * @param string $text  Description.
+	 * Card of the complete backup: no choice, only a note (9.1, 9.11).
 	 */
-	private function render_later( string $icon, string $title, string $text ): void {
+	private function render_complete(): void {
 		?>
-		<section class="wm-warp__card wm-warp__transfer-action wm-warp__later" aria-disabled="true">
-			<h2><span class="dashicons dashicons-<?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $title ); ?> <span class="wm-warp__badge"><?php esc_html_e( 'Coming soon', 'wm-warp' ); ?></span></h2>
-			<p><?php echo esc_html( $text ); ?></p>
+		<section class="wm-warp__card wm-warp__transfer-action" data-wm-warp-backup-card="<?php echo esc_attr( Backups::COMPLETE ); ?>">
+			<h2><span class="dashicons dashicons-backup" aria-hidden="true"></span> <?php esc_html_e( 'Complete backup', 'wm-warp' ); ?></h2>
+			<p><?php esc_html_e( 'The whole site in one ZIP file: all files including WordPress and the configuration, and the whole database. There is nothing to choose.', 'wm-warp' ); ?></p>
+
+			<form data-wm-warp-backup-form>
+				<input type="hidden" name="type" value="<?php echo esc_attr( Backups::COMPLETE ); ?>">
+				<p class="description"><?php esc_html_e( 'Left out: caches, folders of other backup plugins, logs (*.log) and development folders (.git, node_modules). Warp\'s own backups and links are never backed up.', 'wm-warp' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Restore brings back the database, media, plugins and themes at once, with Confirm and Undo. The configuration and WordPress itself are restored by hand from the downloaded ZIP.', 'wm-warp' ); ?></p>
+				<p>
+					<label for="wm-warp-backup-complete-note"><?php esc_html_e( 'Note (optional)', 'wm-warp' ); ?></label><br>
+					<input type="text" id="wm-warp-backup-complete-note" name="note" class="regular-text" maxlength="200" placeholder="<?php esc_attr_e( 'e.g. before updating plugins', 'wm-warp' ); ?>">
+				</p>
+				<p><button type="submit" class="button button-primary button-hero" disabled data-wm-warp-ready><?php esc_html_e( 'Back up everything', 'wm-warp' ); ?></button></p>
+			</form>
+
+			<?php $this->render_status(); ?>
 		</section>
 		<?php
 	}
@@ -265,7 +274,9 @@ final class BackupsView {
 						<td><?php echo esc_html( (string) size_format( $backup['size'], 1 ) ); ?></td>
 						<td class="wm-warp__packages-actions">
 							<a class="button" href="<?php echo esc_url( BackupActions::download_url( $backup['id'] ) ); ?>"><?php esc_html_e( 'Download', 'wm-warp' ); ?></a>
-							<?php if ( Backups::FILES !== ( $manifest['type'] ?? '' ) ) : ?>
+							<?php if ( Backups::COMPLETE === ( $manifest['type'] ?? '' ) ) : ?>
+								<button type="button" class="button" data-wm-warp-restore="<?php echo esc_attr( $backup['id'] ); ?>" data-confirm="<?php esc_attr_e( 'Restore this backup? First you choose the tables, media, plugins and themes and check the find & replace; the current tables and files are kept aside until you confirm the restore. Configuration and WordPress itself are restored by hand from the downloaded ZIP.', 'wm-warp' ); ?>"><?php esc_html_e( 'Restore', 'wm-warp' ); ?></button>
+							<?php elseif ( Backups::FILES !== ( $manifest['type'] ?? '' ) ) : ?>
 								<button type="button" class="button" data-wm-warp-restore="<?php echo esc_attr( $backup['id'] ); ?>" data-confirm="<?php esc_attr_e( 'Restore this backup? First you choose the tables and check the find & replace; the current tables are kept aside until you confirm the restore.', 'wm-warp' ); ?>"><?php esc_html_e( 'Restore', 'wm-warp' ); ?></button>
 							<?php elseif ( array() !== (array) ( $manifest['groups'] ?? array() ) ) : ?>
 								<button type="button" class="button" data-wm-warp-restore="<?php echo esc_attr( $backup['id'] ); ?>" data-confirm="<?php esc_attr_e( 'Restore this backup? First you choose the media, plugins or themes; the current files are kept aside until you confirm the restore. Configuration and WordPress itself are restored by hand from the downloaded ZIP.', 'wm-warp' ); ?>"><?php esc_html_e( 'Restore', 'wm-warp' ); ?></button>
@@ -348,6 +359,7 @@ final class BackupsView {
 		return match ( $type ) {
 			Backups::DATABASE => __( 'Database', 'wm-warp' ),
 			Backups::FILES    => __( 'Files', 'wm-warp' ),
+			Backups::COMPLETE => __( 'Complete', 'wm-warp' ),
 			default           => $type,
 		};
 	}
@@ -370,6 +382,18 @@ final class BackupsView {
 	private static function contents( array $manifest ): string {
 		if ( Backups::FILES === ( $manifest['type'] ?? '' ) ) {
 			return self::files_contents( $manifest );
+		}
+
+		if ( Backups::COMPLETE === ( $manifest['type'] ?? '' ) ) {
+			$tables = (int) ( $manifest['database']['tables'] ?? 0 );
+
+			return sprintf(
+				/* translators: 1: number of tables, 2: number of rows, 3: files (e.g. "18,531 files (whole site), 983 MB"). */
+				_n( '%1$d table, %2$s rows · %3$s', '%1$d tables, %2$s rows · %3$s', $tables, 'wm-warp' ),
+				$tables,
+				number_format_i18n( (int) ( $manifest['database']['rows'] ?? 0 ) ),
+				self::files_contents( $manifest )
+			);
 		}
 
 		$tables = is_array( $manifest['tables'] ?? null ) ? count( $manifest['tables'] ) : 0;
@@ -395,14 +419,15 @@ final class BackupsView {
 	 */
 	private static function files_contents( array $manifest ): string {
 		$presets = array(
-			FileBackup::PRESET_SITE    => __( 'whole site', 'wm-warp' ),
-			FileBackup::PRESET_CONTENT => __( 'without WordPress', 'wm-warp' ),
-			FileBackup::PRESET_MEDIA   => __( 'media', 'wm-warp' ),
-			FileBackup::PRESET_PLUGINS => __( 'plugins', 'wm-warp' ),
-			FileBackup::PRESET_THEMES  => __( 'themes', 'wm-warp' ),
-			FileBackup::PRESET_CODE    => __( 'code of the site', 'wm-warp' ),
-			FileBackup::PRESET_CONFIG  => __( 'configuration', 'wm-warp' ),
-			FileBackup::PRESET_CUSTOM  => __( 'custom choice', 'wm-warp' ),
+			FileBackup::PRESET_SITE     => __( 'whole site', 'wm-warp' ),
+			FileBackup::PRESET_CONTENT  => __( 'without WordPress', 'wm-warp' ),
+			FileBackup::PRESET_MEDIA    => __( 'media', 'wm-warp' ),
+			FileBackup::PRESET_PLUGINS  => __( 'plugins', 'wm-warp' ),
+			FileBackup::PRESET_THEMES   => __( 'themes', 'wm-warp' ),
+			FileBackup::PRESET_CODE     => __( 'code of the site', 'wm-warp' ),
+			FileBackup::PRESET_CONFIG   => __( 'configuration', 'wm-warp' ),
+			FileBackup::PRESET_CUSTOM   => __( 'custom choice', 'wm-warp' ),
+			FileBackup::PRESET_COMPLETE => __( 'whole site', 'wm-warp' ),
 		);
 		$files   = (int) ( $manifest['files'] ?? 0 );
 		$text    = sprintf(

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace WM\Warp\Admin;
 
 use WM\Warp\Migration\Runner;
+use WM\Warp\Package\PackageReader;
 use WM\Warp\Package\Packages;
 use WM\Warp\Package\SqlConverter;
 use WM\Warp\Support\Bytes;
@@ -217,13 +218,23 @@ final class PackageActions {
 		}
 
 		try {
-			Packages::read_manifest( $path );
+			$manifest = Packages::read_manifest( $path );
 		} catch ( \UnexpectedValueException $error ) {
 			Packages::delete( $id );
 			throw new \RuntimeException( $error->getMessage(), 0, $error );
 		}
 
 		rename( $path, Packages::path( $id ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+
+		// A complete backup: its database becomes a package first (SqlConverter); the browser sends "convert".
+		if ( is_array( $manifest['backup'] ?? null ) && is_array( $manifest['backup']['database'] ?? null ) ) {
+			return array(
+				'package'  => $id,
+				'received' => $received,
+				'done'     => false,
+				'convert'  => true,
+			);
+		}
 
 		return array(
 			'package'  => $id,
@@ -283,13 +294,27 @@ final class PackageActions {
 			'url' => $result['done']
 				? AdminPage::url(
 					array(
-						'tab'     => 'transfer',
+						// The restore of a backup stays under Backups.
+						'tab'     => self::restores( $result['package'] ) ? 'backups' : 'transfer',
 						'view'    => 'import',
 						'package' => $result['package'],
 					)
 				)
 				: '',
 		);
+	}
+
+	/**
+	 * Whether a package restores a backup (a complete backup converted for the restore).
+	 *
+	 * @param string $id Package ID.
+	 */
+	private static function restores( string $id ): bool {
+		try {
+			return is_array( Packages::manifest( $id )['backup'] ?? null );
+		} catch ( \UnexpectedValueException $error ) {
+			return false;
+		}
 	}
 
 	/**
@@ -306,6 +331,14 @@ final class PackageActions {
 
 		try {
 			$manifest = Packages::manifest( $id );
+			$archive  = PackageReader::archive( $manifest, $id );
+
+			// The restore package of a complete backup holds only its database: the ZIP of the backup is
+			// what can be imported elsewhere.
+			if ( $archive !== $id ) {
+				$id       = $archive;
+				$manifest = Packages::manifest( $id );
+			}
 		} catch ( \UnexpectedValueException $error ) {
 			Log::exception(
 				'package',

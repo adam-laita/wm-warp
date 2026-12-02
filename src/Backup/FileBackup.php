@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp\Backup;
 
+use WM\Warp\Database\Schema;
 use WM\Warp\Files\Excludes;
 use WM\Warp\Files\Fs;
 use WM\Warp\Files\Groups;
@@ -35,6 +36,11 @@ use const WM\Warp\VERSION;
  * file), "files" adds them to the ZIP (large files in parts), "close" writes the indexes, README.md
  * and the manifest. Links and junctions are never followed; Warp's own folder wp-content/wm-warp
  * (backups, packages) and staging folders never go into a backup.
+ *
+ * The complete backup (9.1, 9.11) is the preset "complete": the files of the whole site with the
+ * default exclusions, and before them the whole database as an embedded DatabaseBackup ("database"
+ * phase), stored in the root of the ZIP as warp-database.sql.gz. The restore turns it into a package
+ * by the Import of SQL and reads the files from this ZIP (SqlConverter, PackageReader).
  */
 final class FileBackup {
 
@@ -49,6 +55,13 @@ final class FileBackup {
 	public const PRESET_CONFIG  = 'config';
 	public const PRESET_CUSTOM  = 'custom';
 
+	public const PRESET_COMPLETE = 'complete';
+
+	/**
+	 * Name of the database in the ZIP of a complete backup.
+	 */
+	public const DATABASE_ENTRY = 'warp-database.sql.gz';
+
 	public const PART_UPLOADS = 'uploads';
 	public const PART_PLUGINS = 'plugins';
 	public const PART_THEMES  = 'themes';
@@ -57,18 +70,21 @@ final class FileBackup {
 	public const PART_CORE    = 'core';
 	public const PART_REST    = 'rest';
 
+	public const PART_DATABASE = 'database';
+
 	/**
 	 * Parts of each preset (Custom: chosen by the user from CUSTOM_PARTS).
 	 */
 	public const PRESETS = array(
-		self::PRESET_SITE    => array( self::PART_CORE, self::PART_CONFIG, self::PART_UPLOADS, self::PART_PLUGINS, self::PART_THEMES, self::PART_OTHER, self::PART_REST ),
-		self::PRESET_CONTENT => array( self::PART_CONFIG, self::PART_UPLOADS, self::PART_PLUGINS, self::PART_THEMES, self::PART_OTHER ),
-		self::PRESET_MEDIA   => array( self::PART_UPLOADS ),
-		self::PRESET_PLUGINS => array( self::PART_PLUGINS ),
-		self::PRESET_THEMES  => array( self::PART_THEMES ),
-		self::PRESET_CODE    => array( self::PART_PLUGINS, self::PART_THEMES ),
-		self::PRESET_CONFIG  => array( self::PART_CONFIG ),
-		self::PRESET_CUSTOM  => array(),
+		self::PRESET_SITE     => array( self::PART_CORE, self::PART_CONFIG, self::PART_UPLOADS, self::PART_PLUGINS, self::PART_THEMES, self::PART_OTHER, self::PART_REST ),
+		self::PRESET_CONTENT  => array( self::PART_CONFIG, self::PART_UPLOADS, self::PART_PLUGINS, self::PART_THEMES, self::PART_OTHER ),
+		self::PRESET_MEDIA    => array( self::PART_UPLOADS ),
+		self::PRESET_PLUGINS  => array( self::PART_PLUGINS ),
+		self::PRESET_THEMES   => array( self::PART_THEMES ),
+		self::PRESET_CODE     => array( self::PART_PLUGINS, self::PART_THEMES ),
+		self::PRESET_CONFIG   => array( self::PART_CONFIG ),
+		self::PRESET_CUSTOM   => array(),
+		self::PRESET_COMPLETE => array( self::PART_CORE, self::PART_CONFIG, self::PART_UPLOADS, self::PART_PLUGINS, self::PART_THEMES, self::PART_OTHER, self::PART_REST ),
 	);
 
 	/**
@@ -123,6 +139,17 @@ final class FileBackup {
 		$state = self::current();
 
 		return null !== $state && time() - (int) ( $state['updated'] ?? 0 ) < self::STALE;
+	}
+
+	/**
+	 * Kind of the running backup of this class: Backups::COMPLETE or Backups::FILES; empty when none runs.
+	 */
+	public static function running_type(): string {
+		if ( ! self::running() ) {
+			return '';
+		}
+
+		return self::PRESET_COMPLETE === ( self::current()['preset'] ?? '' ) ? Backups::COMPLETE : Backups::FILES;
 	}
 
 	/**
@@ -191,6 +218,13 @@ final class FileBackup {
 
 		self::discard();
 
+		$complete = self::PRESET_COMPLETE === $preset;
+
+		// The complete backup has no choice: the default exclusions (9.11).
+		if ( $complete ) {
+			$excludes = self::default_excludes();
+		}
+
 		$id    = Backups::new_id();
 		$dir   = Backups::dir();
 		$roots = self::roots();
@@ -205,7 +239,12 @@ final class FileBackup {
 			'roots'    => $roots,
 			'stack'    => array_reverse( $tops ),
 			'extra'    => $extra,
-			'phase'    => 'scan',
+			'phase'    => $complete ? 'database' : 'scan',
+			'database' => null,
+			'db_step'  => array(
+				'percent' => 0,
+				'text'    => '',
+			),
 			'count'    => 0,
 			'bytes'    => 0,
 			'position' => 0,
@@ -248,7 +287,13 @@ final class FileBackup {
 		$deadline = microtime( true ) + self::STEP_SECONDS;
 
 		try {
-			if ( 'scan' === $state['phase'] ) {
+			// The database of a complete backup takes whole steps of its own.
+			if ( 'database' === $state['phase'] ) {
+				$state    = self::database( $state );
+				$deadline = 0.0;
+			}
+
+			if ( 'scan' === $state['phase'] && microtime( true ) < $deadline ) {
 				$state = self::scan( $state, $deadline );
 			}
 
@@ -291,20 +336,66 @@ final class FileBackup {
 	}
 
 	/**
-	 * Removes an unfinished backup with its state.
+	 * Removes an unfinished backup with its state (and the database of a complete backup).
 	 */
 	private static function discard(): void {
 		$state = self::current();
 
 		if ( null !== $state ) {
-			foreach ( array( self::zip_path( $state ), self::zip_path( $state ) . '.cd', self::list_path( $state ) ) as $file ) {
+			foreach ( array( self::zip_path( $state ), self::zip_path( $state ) . '.cd', self::list_path( $state ), self::database_path( $state ) ) as $file ) {
 				if ( file_exists( $file ) ) {
 					wp_delete_file( $file );
 				}
 			}
+
+			if ( ( DatabaseBackup::current()['id'] ?? '' ) === $state['id'] ) {
+				DatabaseBackup::discard();
+			}
 		}
 
 		Storage::delete_json( self::STATE_DIR, self::STATE_NAME );
+	}
+
+	/**
+	 * One step of the database of a complete backup: all tables, compressed. When it is done, the
+	 * file goes first into the list of files.
+	 *
+	 * @param array<string, mixed> $state State.
+	 * @return array<string, mixed>
+	 * @throws \RuntimeException When the database backup failed.
+	 */
+	private static function database( array $state ): array {
+		$running = DatabaseBackup::current();
+		$result  = null !== $running && $running['id'] === $state['id']
+			? DatabaseBackup::step()
+			: DatabaseBackup::start( Schema::MODE_ALL, array(), true, (string) $state['note'], (string) $state['by'], (string) $state['id'] );
+
+		$state['db_step'] = array(
+			'percent' => (int) $result['percent'],
+			'text'    => (string) $result['text'],
+		);
+
+		if ( ! $result['done'] ) {
+			return $state;
+		}
+
+		$path = self::database_path( $state );
+		$stat = Fs::stat( $path );
+
+		if ( null === $stat ) {
+			throw new \RuntimeException( __( 'The backup could not be saved; the disk may be full.', 'wm-warp' ) );
+		}
+
+		$state['database'] = array(
+			'size'   => $stat[0],
+			'tables' => (int) ( $result['tables'] ?? 0 ),
+			'rows'   => (int) ( $result['rows'] ?? 0 ),
+		);
+		self::append_list( $state, self::line( $path, self::DATABASE_ENTRY, self::PART_DATABASE, $stat, '', '' ) );
+		$state          = self::count( $state, $stat[0] );
+		$state['phase'] = 'scan';
+
+		return $state;
 	}
 
 	/**
@@ -621,9 +712,12 @@ final class FileBackup {
 			);
 		}
 
-		$id      = (string) $state['id'];
-		$backup  = array(
-			'type'     => self::FILES,
+		$id       = (string) $state['id'];
+		$complete = self::PRESET_COMPLETE === $state['preset'];
+		$type     = $complete ? Backups::COMPLETE : self::FILES;
+		$database = is_array( $state['database'] ) ? $state['database'] : null;
+		$backup   = array(
+			'type'     => $type,
 			'preset'   => (string) $state['preset'],
 			'parts'    => (object) $parts,
 			'excludes' => array_values( (array) $state['excludes'] ),
@@ -632,6 +726,16 @@ final class FileBackup {
 			'skipped'  => array_values( (array) $state['skipped'] ),
 			'note'     => (string) $state['note'],
 		);
+
+		if ( null !== $database ) {
+			$backup['database'] = array(
+				'entry'  => self::DATABASE_ENTRY,
+				'size'   => (int) $database['size'],
+				'tables' => (int) $database['tables'],
+				'rows'   => (int) $database['rows'],
+			);
+		}
+
 		$package = array(
 			'format'    => Packages::FORMAT,
 			'version'   => Packages::VERSION,
@@ -654,30 +758,37 @@ final class FileBackup {
 		$dir  = (string) $state['dir'];
 		$size = (int) filesize( self::zip_path( $state ) );
 
-		Backups::save_manifest(
-			$dir,
-			array(
-				'format'   => Backups::FORMAT,
-				'version'  => Backups::VERSION,
-				'id'       => $id,
-				'type'     => self::FILES,
-				'file'     => $id . '.zip',
-				'created'  => (int) $state['created'],
-				'finished' => time(),
-				'home'     => home_url(),
-				'warp'     => VERSION,
-				'preset'   => (string) $state['preset'],
-				'parts'    => array_keys( $parts ),
-				'groups'   => array_keys( $files ),
-				'files'    => (int) $state['written'],
-				'bytes'    => array_sum( array_column( $parts, 'bytes' ) ),
-				'skipped'  => count( (array) $state['skipped'] ),
-				'note'     => (string) $state['note'],
-				'by'       => (string) $state['by'],
-			)
+		$manifest = array(
+			'format'   => Backups::FORMAT,
+			'version'  => Backups::VERSION,
+			'id'       => $id,
+			'type'     => $type,
+			'file'     => $id . '.zip',
+			'created'  => (int) $state['created'],
+			'finished' => time(),
+			'home'     => home_url(),
+			'warp'     => VERSION,
+			'preset'   => (string) $state['preset'],
+			'parts'    => array_keys( $parts ),
+			'groups'   => array_keys( $files ),
+			'files'    => max( 0, (int) $state['written'] - ( null !== $database ? 1 : 0 ) ),
+			'bytes'    => array_sum( array_column( $parts, 'bytes' ) ) - (int) ( $database['size'] ?? 0 ),
+			'skipped'  => count( (array) $state['skipped'] ),
+			'note'     => (string) $state['note'],
+			'by'       => (string) $state['by'],
 		);
 
+		if ( null !== $database ) {
+			$manifest['database'] = $backup['database'];
+		}
+
+		Backups::save_manifest( $dir, $manifest );
+
 		wp_delete_file( self::list_path( $state ) );
+
+		if ( file_exists( self::database_path( $state ) ) ) {
+			wp_delete_file( self::database_path( $state ) );
+		}
 		$entry = self::entry( $state, Backups::KEPT, $size );
 		Backups::add_history( $entry );
 		Log::result( 'backup', 'done', array( 'backup' => $entry + array( 'seconds' => max( 1, time() - (int) $state['created'] ) ) ) );
@@ -686,8 +797,11 @@ final class FileBackup {
 		return array(
 			'done'    => true,
 			'percent' => 100,
-			/* translators: 1: number of files, 2: size of the backup, 3: duration in seconds. */
-			'text'    => sprintf( __( '%1$s files, %2$s, %3$d s', 'wm-warp' ), self::number( (int) $state['written'] ), self::size( $size ), max( 1, time() - (int) $state['created'] ) ),
+			'text'    => null !== $database
+				/* translators: 1: number of tables, 2: number of files, 3: size of the backup, 4: duration in seconds. */
+				? sprintf( __( '%1$d tables and %2$s files, %3$s, %4$d s', 'wm-warp' ), (int) $database['tables'], self::number( (int) $manifest['files'] ), self::size( $size ), max( 1, time() - (int) $state['created'] ) )
+				/* translators: 1: number of files, 2: size of the backup, 3: duration in seconds. */
+				: sprintf( __( '%1$s files, %2$s, %3$d s', 'wm-warp' ), self::number( (int) $state['written'] ), self::size( $size ), max( 1, time() - (int) $state['created'] ) ),
 			'id'      => $id,
 			'size'    => $size,
 		);
@@ -719,9 +833,9 @@ final class FileBackup {
 	 * @param array<string, array{count: int, bytes: int}> $parts   Files by part.
 	 */
 	private static function readme( array $package, array $parts ): string {
-		$source = (array) $package['source'];
-		$backup = (array) $package['backup'];
-		$names  = array(
+		$source   = (array) $package['source'];
+		$backup   = (array) $package['backup'];
+		$names    = array(
 			self::PART_CORE    => 'WordPress (wp-admin, wp-includes and the files of WordPress in its folder)',
 			self::PART_CONFIG  => 'Configuration (wp-config.php, .htaccess, .user.ini, drop-ins…)',
 			self::PART_UPLOADS => 'Media (uploads)',
@@ -730,8 +844,9 @@ final class FileBackup {
 			self::PART_OTHER   => 'Other files in wp-content',
 			self::PART_REST    => 'Other files in the WordPress folder',
 		);
-		$lines  = array(
-			'# WM Warp backup of files',
+		$database = is_array( $backup['database'] ?? null ) ? $backup['database'] : null;
+		$lines    = array(
+			null !== $database ? '# WM Warp complete backup' : '# WM Warp backup of files',
 			'',
 			'- Site: ' . (string) ( $source['name'] ?? '' ) . ' (' . (string) ( $source['home'] ?? '' ) . ')',
 			'- Created: ' . gmdate( 'Y-m-d H:i', (int) $package['created'] ) . ' UTC, Warp ' . (string) $package['warp'],
@@ -743,6 +858,11 @@ final class FileBackup {
 		);
 
 		foreach ( $parts as $part => $info ) {
+			if ( self::PART_DATABASE === $part ) {
+				$lines[] = '- Database: `' . self::DATABASE_ENTRY . '`, ' . (int) ( $database['tables'] ?? 0 ) . ' tables, ' . (int) ( $database['rows'] ?? 0 ) . ' rows, ' . $info['bytes'] . ' bytes';
+				continue;
+			}
+
 			$lines[] = '- ' . ( $names[ $part ] ?? $part ) . ': ' . $info['count'] . ' files, ' . $info['bytes'] . ' bytes';
 		}
 
@@ -768,9 +888,15 @@ final class FileBackup {
 		$lines[] = '';
 		$lines[] = '## Restore';
 		$lines[] = '';
-		$lines[] = '- With Warp: Tools → Warp → Backups → Restore, or upload this ZIP in Export / Import. Warp restores media, plugins and themes with Confirm and Undo.';
-		$lines[] = '- By hand: unpack the ZIP and upload the files you need by FTP into the WordPress folder (configuration and WordPress itself are restored only this way).';
-		$lines[] = '- `warp-manifest.json` and the folder `warp-index` are for Warp; they are not part of the site.';
+		if ( null !== $database ) {
+			$lines[] = '- With Warp: Tools → Warp → Backups → Restore, or upload this ZIP in Export / Import. Warp restores the database, media, plugins and themes at once, with Confirm and Undo.';
+			$lines[] = '- By hand: unpack the ZIP and upload the files by FTP into the WordPress folder (configuration and WordPress itself are restored only this way). Import `' . self::DATABASE_ENTRY . '` (gzip-compressed SQL, TIMESTAMP values in UTC) by phpMyAdmin, Adminer, WP-CLI (`gunzip -c ' . self::DATABASE_ENTRY . ' | wp db import -`) or mysql.';
+			$lines[] = '- `warp-manifest.json`, `' . self::DATABASE_ENTRY . '` and the folder `warp-index` are for Warp; they are not part of the site.';
+		} else {
+			$lines[] = '- With Warp: Tools → Warp → Backups → Restore, or upload this ZIP in Export / Import. Warp restores media, plugins and themes with Confirm and Undo.';
+			$lines[] = '- By hand: unpack the ZIP and upload the files you need by FTP into the WordPress folder (configuration and WordPress itself are restored only this way).';
+			$lines[] = '- `warp-manifest.json` and the folder `warp-index` are for Warp; they are not part of the site.';
+		}
 
 		return implode( "\n", $lines ) . "\n";
 	}
@@ -1124,11 +1250,12 @@ final class FileBackup {
 	private static function entry( array $state, string $fate, int $size, string $error = '' ): array {
 		return array(
 			'id'      => (string) $state['id'],
-			'type'    => self::FILES,
+			'type'    => self::PRESET_COMPLETE === $state['preset'] ? Backups::COMPLETE : self::FILES,
 			'preset'  => (string) $state['preset'],
 			'created' => (int) $state['created'],
 			'size'    => $size,
-			'files'   => (int) $state['written'],
+			// The database of a complete backup is the first entry of the ZIP, not a file of the site.
+			'files'   => max( 0, (int) $state['written'] - ( is_array( $state['database'] ?? null ) ? 1 : 0 ) ),
 			'result'  => '' === $error ? 'ok' : 'error',
 			'error'   => $error,
 			'fate'    => $fate,
@@ -1143,13 +1270,21 @@ final class FileBackup {
 	 * @param array<string, mixed> $state State.
 	 */
 	private static function percent( array $state ): int {
+		// A complete backup: the database takes the first fifth.
+		$base  = self::PRESET_COMPLETE === $state['preset'] ? 20 : 0;
+		$share = 100 - $base;
+
+		if ( 'database' === $state['phase'] ) {
+			return (int) floor( $base * (int) ( $state['db_step']['percent'] ?? 0 ) / 100 );
+		}
+
 		if ( 'scan' === $state['phase'] ) {
-			return 1;
+			return $base + 1;
 		}
 
 		$done = (int) $state['done'] + ( is_array( $state['file'] ) ? (int) $state['file']['offset'] : 0 );
 
-		return (int) min( 99, 2 + floor( 97 * $done / max( 1, (int) $state['bytes'] ) ) );
+		return (int) min( 99, $base + 2 + floor( ( $share - 3 ) * $done / max( 1, (int) $state['bytes'] ) ) );
 	}
 
 	/**
@@ -1158,6 +1293,17 @@ final class FileBackup {
 	 * @param array<string, mixed> $state State.
 	 */
 	private static function text( array $state ): string {
+		if ( 'database' === $state['phase'] ) {
+			$text = (string) ( $state['db_step']['text'] ?? '' );
+
+			if ( '' === $text ) {
+				return __( 'Backing up the database…', 'wm-warp' );
+			}
+
+			/* translators: %s: progress of the database backup, e.g. "Table 3 of 118: wp_posts (2,000 rows written)". */
+			return sprintf( __( 'Database: %s', 'wm-warp' ), $text );
+		}
+
 		if ( 'scan' === $state['phase'] ) {
 			/* translators: 1: number of files found, 2: their size. */
 			return sprintf( __( 'Looking for files: %1$s files, %2$s', 'wm-warp' ), self::number( (int) $state['count'] ), self::size( (int) $state['bytes'] ) );
@@ -1187,6 +1333,15 @@ final class FileBackup {
 	 */
 	private static function zip_path( array $state ): string {
 		return (string) $state['dir'] . (string) $state['id'] . '.zip';
+	}
+
+	/**
+	 * Path of the database of a complete backup while it waits for the ZIP.
+	 *
+	 * @param array<string, mixed> $state State.
+	 */
+	private static function database_path( array $state ): string {
+		return (string) $state['dir'] . (string) $state['id'] . '.sql.gz';
 	}
 
 	/**

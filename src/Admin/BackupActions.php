@@ -24,9 +24,10 @@ use WM\Warp\Support\Memory;
 /**
  * Backup requests of the admin page (9). Every request checks the capability and the nonce.
  *
- * - admin-ajax: start, step and cancel of a database or files backup; restore (the backup is copied
- *   into the packages: a database backup is turned into a package by the Import of SQL, a ZIP of
- *   files is a package already, 9.6); delete.
+ * - admin-ajax: start, step and cancel of a database, files or complete backup; restore (the backup
+ *   is copied into the packages: a database backup is turned into a package by the Import of SQL, a
+ *   ZIP of files is a package already, the database of a complete backup is turned into a package that
+ *   reads its files from the ZIP, 9.6, 9.11); delete.
  * - admin-post: download, streamed by PHP with resuming (Range); "Download and delete" deletes the
  *   backup once the whole file was sent.
  */
@@ -100,7 +101,13 @@ final class BackupActions {
 					$note = isset( $_POST['note'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['note'] ) ), 0, 200 ) : '';
 					$by   = wp_get_current_user()->user_login;
 
-					if ( FileBackup::FILES === ( isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : '' ) ) {
+					$type = isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : '';
+
+					if ( Backups::COMPLETE === $type ) {
+						wp_send_json_success( self::result( FileBackup::start( FileBackup::PRESET_COMPLETE, array(), array(), $note, $by, Environment::describe( $this->identity->site_id() ) ) ) );
+					}
+
+					if ( FileBackup::FILES === $type ) {
 						$preset   = isset( $_POST['preset'] ) ? sanitize_key( wp_unslash( $_POST['preset'] ) ) : FileBackup::PRESET_SITE;
 						$chosen   = isset( $_POST['parts'] ) && is_array( $_POST['parts'] ) ? array_values( array_map( 'sanitize_key', wp_unslash( $_POST['parts'] ) ) ) : array();
 						$excludes = isset( $_POST['excludes'] ) ? Excludes::lines( sanitize_textarea_field( wp_unslash( $_POST['excludes'] ) ) ) : array();
@@ -239,7 +246,8 @@ final class BackupActions {
 	/**
 	 * Copies a backup among the packages. A database backup becomes an uploaded SQL file: the browser
 	 * turns it into a package (command "convert" of PackageActions) and opens the import form. A ZIP of
-	 * files is a package already: the browser opens the import form at once.
+	 * files is a package already: the browser opens the import form at once. The ZIP of a complete
+	 * backup is linked too, and the browser converts its database (SqlConverter reads it from the ZIP).
 	 *
 	 * @param string $id Backup ID.
 	 * @return array<string, string>
@@ -248,6 +256,29 @@ final class BackupActions {
 	private static function restore( string $id ): array {
 		$backup = Backups::get( $id );
 		$type   = (string) ( $backup['manifest']['type'] ?? '' );
+
+		if ( Backups::COMPLETE === $type ) {
+			$database = (int) ( $backup['manifest']['database']['size'] ?? 0 );
+			$free     = function_exists( 'disk_free_space' ) ? disk_free_space( Packages::dir() ) : false;
+
+			if ( false !== $free && $free < $database * 3 ) {
+				/* translators: 1: size of the database in the backup, 2: free space. */
+				throw new \RuntimeException( sprintf( __( 'There is not enough free disk space on this server: the database in the backup has %1$s and its restore needs about three times as much, only %2$s is free.', 'wm-warp' ), self::size( $database ), self::size( (int) $free ) ) );
+			}
+
+			$package = Packages::new_id();
+
+			if ( ! self::link_or_copy( $backup['path'], Packages::path( $package ), $backup['size'] ) ) {
+				Packages::delete( $package );
+				throw new \RuntimeException( __( 'The backup could not be copied for the restore; the disk may be full.', 'wm-warp' ) );
+			}
+
+			return array(
+				'package' => $package,
+				'name'    => self::file_name( $backup['manifest'] ),
+				'nonce'   => wp_create_nonce( PackageActions::AJAX ),
+			);
+		}
 
 		if ( Backups::FILES === $type ) {
 			if ( array() === (array) ( $backup['manifest']['groups'] ?? array() ) ) {
@@ -426,8 +457,8 @@ final class BackupActions {
 	}
 
 	/**
-	 * File name for downloading, e.g. warpa.local-database-2026-12-01-1530.sql.gz or
-	 * warpa.local-files-2026-12-01-1530.zip.
+	 * File name for downloading, e.g. warpa.local-database-2026-12-01-1530.sql.gz,
+	 * warpa.local-files-2026-12-01-1530.zip or warpa.local-complete-2026-12-01-1530.zip.
 	 *
 	 * @param array<string, mixed> $manifest Manifest.
 	 */
@@ -437,6 +468,10 @@ final class BackupActions {
 
 		if ( Backups::FILES === ( $manifest['type'] ?? '' ) ) {
 			return self::host( $manifest['home'] ?? null ) . '-files-' . $date . '.zip';
+		}
+
+		if ( Backups::COMPLETE === ( $manifest['type'] ?? '' ) ) {
+			return self::host( $manifest['home'] ?? null ) . '-complete-' . $date . '.zip';
 		}
 
 		return self::host( $manifest['home'] ?? null ) . '-database-' . $date . ( str_ends_with( $file, '.gz' ) ? '.sql.gz' : '.sql' );

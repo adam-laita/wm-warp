@@ -39,7 +39,8 @@ final class PackageReader {
 	 */
 	public static function open( string $run_id, string $id ): array {
 		$manifest = Packages::manifest( $id );
-		$reader   = new ZipReader( Packages::path( $id ) );
+		$archive  = self::archive( $manifest, $id );
+		$reader   = new ZipReader( Packages::path( $archive ) );
 		$entries  = $reader->entries();
 
 		foreach ( Groups::ALL as $group ) {
@@ -61,12 +62,35 @@ final class PackageReader {
 			self::STATE_DIR,
 			self::STATE_NAME,
 			array(
-				'run_id' => $run_id,
-				'id'     => $id,
+				'run_id'  => $run_id,
+				'id'      => $id,
+				'archive' => $archive,
 			)
 		);
 
 		return $manifest;
+	}
+
+	/**
+	 * Package whose ZIP holds the files: the package itself, or the ZIP of a complete backup that the
+	 * restore package points to (files_package, 9.11).
+	 *
+	 * @param array<string, mixed> $manifest Manifest.
+	 * @param string               $id       Package ID.
+	 * @throws \UnexpectedValueException When the ZIP of the backup is gone.
+	 */
+	public static function archive( array $manifest, string $id ): string {
+		$other = is_string( $manifest['files_package'] ?? null ) ? $manifest['files_package'] : '';
+
+		if ( '' === $other || $other === $id ) {
+			return $id;
+		}
+
+		if ( ! Packages::exists( $other ) ) {
+			throw new \UnexpectedValueException( __( 'The package is incomplete: the backup with its files is no longer on the server. Restore the backup again.', 'wm-warp' ) );
+		}
+
+		return $other;
 	}
 
 	/**
@@ -143,7 +167,7 @@ final class PackageReader {
 			'files/items' => self::result( self::items( Packages::manifest( $id ) ) ),
 			'files/scan'  => self::result( self::scan( $data ) ),
 			'files/hash'  => self::result( self::hashes( $data ) ),
-			'files/read'  => self::read( $id, $data ),
+			'files/read'  => self::read( is_string( $state['archive'] ?? null ) ? $state['archive'] : $id, $data ),
 			'db/tables'   => self::result( self::choose_tables( Packages::manifest( $id ), $data ) ),
 			'db/export'   => self::export( $id, $data ),
 			default       => throw new \UnexpectedValueException( 'Unknown route.' ),
@@ -239,7 +263,7 @@ final class PackageReader {
 	/**
 	 * Parts of files, in the format of Reader::read().
 	 *
-	 * @param string               $id   Package ID.
+	 * @param string               $id   ID of the package whose ZIP holds the files.
 	 * @param array<string, mixed> $data Data: parts (group, path, offset, length, size).
 	 * @return array{data: array<string, mixed>, payload: string}
 	 */

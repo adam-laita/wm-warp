@@ -151,6 +151,7 @@ final class Packages {
 	 */
 	public static function all(): array {
 		$list = array();
+		$used = array();
 
 		foreach ( self::glob( '*.zip' ) as $path ) {
 			$id = basename( $path, '.zip' );
@@ -168,14 +169,25 @@ final class Packages {
 				$error = $exception->getMessage();
 			}
 
+			$size = (int) filesize( $path );
+
+			// A restore package of a complete backup: its download is the ZIP of the backup.
+			if ( is_string( $manifest['files_package'] ?? null ) && self::exists( $manifest['files_package'] ) ) {
+				$used[] = $manifest['files_package'];
+				$size   = (int) filesize( self::path( $manifest['files_package'] ) );
+			}
+
 			$list[] = array(
 				'id'       => $id,
-				'size'     => (int) filesize( $path ),
+				'size'     => $size,
 				'time'     => (int) filemtime( $path ),
 				'manifest' => $manifest,
 				'error'    => $error,
 			);
 		}
+
+		// The ZIP of a complete backup under its restore package is not a package of its own.
+		$list = array_values( array_filter( $list, static fn( array $package ): bool => ! in_array( $package['id'], $used, true ) ) );
 
 		usort( $list, static fn( array $a, array $b ): int => $b['time'] <=> $a['time'] );
 
@@ -183,7 +195,8 @@ final class Packages {
 	}
 
 	/**
-	 * Deletes a package with its side files.
+	 * Deletes a package with its side files; the restore package of a complete backup also with the
+	 * ZIP of the backup it reads its files from.
 	 *
 	 * @param string $id Package ID.
 	 */
@@ -192,7 +205,43 @@ final class Packages {
 			return;
 		}
 
-		foreach ( array( '.zip', '.zip.cd', '.upload', SqlConverter::SQL, SqlConverter::GZ ) as $extension ) {
+		$other = '';
+
+		if ( self::exists( $id ) ) {
+			try {
+				$manifest = self::read_manifest( self::path( $id ) );
+				$other    = is_string( $manifest['files_package'] ?? null ) && $manifest['files_package'] !== $id ? $manifest['files_package'] : '';
+			} catch ( \UnexpectedValueException $error ) {
+				unset( $error );
+			}
+		}
+
+		foreach ( array( '.zip', '.zip.cd', '.upload' ) as $extension ) {
+			$path = self::path( $id, $extension );
+
+			if ( file_exists( $path ) ) {
+				wp_delete_file( $path );
+			}
+		}
+
+		self::delete_sql( $id );
+
+		if ( '' !== $other ) {
+			self::delete( $other );
+		}
+	}
+
+	/**
+	 * Deletes the SQL files of a package (an upload or the database of a complete backup being converted).
+	 *
+	 * @param string $id Package ID.
+	 */
+	public static function delete_sql( string $id ): void {
+		if ( ! self::is_id( $id ) ) {
+			return;
+		}
+
+		foreach ( array( SqlConverter::SQL, SqlConverter::GZ, SqlConverter::GZ . '.part' ) as $extension ) {
 			$path = self::path( $id, $extension );
 
 			if ( file_exists( $path ) ) {

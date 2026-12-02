@@ -43,9 +43,11 @@ final class PackageWriter {
 	 * @param string               $run_id    Run ID.
 	 * @param array<string, mixed> $source    Description of this site (Environment::describe).
 	 * @param array<string, mixed> $selection What the export contains, for the manifest.
+	 * @param array<string, mixed> $extra     Keys that replace those of the manifest (the restore of a
+	 *                                        complete backup: files, files_package, backup).
 	 * @return string Package ID.
 	 */
-	public static function start( string $run_id, array $source, array $selection ): string {
+	public static function start( string $run_id, array $source, array $selection, array $extra = array() ): string {
 		self::abort();
 
 		$id = Packages::new_id();
@@ -57,6 +59,7 @@ final class PackageWriter {
 				'writer'    => ZipWriter::create( Packages::path( $id ) ),
 				'source'    => $source,
 				'selection' => $selection,
+				'extra'     => $extra,
 				'started'   => time(),
 				'groups'    => array(),
 				'tables'    => array(),
@@ -421,6 +424,7 @@ final class PackageWriter {
 			'tables'    => $tables,
 			'files'     => (object) $files,
 		);
+		$manifest = array_merge( $manifest, is_array( $state['extra'] ?? null ) ? $state['extra'] : array() );
 
 		$writer->add( 'README.md', self::readme( $manifest ), time(), true );
 		$writer->add( Packages::MANIFEST, (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), time(), true );

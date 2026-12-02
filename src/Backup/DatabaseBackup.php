@@ -26,6 +26,10 @@ use const WM\Warp\VERSION;
  * a faithful copy: nothing is left out except Warp's own options (connections with their secrets),
  * which never leave the site. A compressed backup is appended as a new gzip member in every step;
  * gzip, zcat, phpMyAdmin and PHP read such a file as one stream.
+ *
+ * A complete backup (FileBackup) runs a database backup as its first phase ("embedded"): it gets the
+ * ID of the complete backup, ends as "<id>.sql.gz" without its own manifest, history entry or log
+ * record, and the complete backup puts it into its ZIP.
  */
 final class DatabaseBackup {
 
@@ -65,13 +69,14 @@ final class DatabaseBackup {
 	 * @param bool     $compressed Whether to write .sql.gz.
 	 * @param string   $note       Note of the user.
 	 * @param string   $by         Who started it (user login, "WP-CLI").
-	 * @return array{done: bool, percent: int, text: string}
+	 * @param string   $embed_id   ID of the complete backup this one is part of; empty for a database backup.
+	 * @return array{done: bool, percent: int, text: string, path?: string, tables?: int, rows?: int}
 	 * @throws \RuntimeException When the backup cannot start.
 	 */
-	public static function start( string $mode, array $selected, bool $compressed, string $note, string $by ): array {
+	public static function start( string $mode, array $selected, bool $compressed, string $note, string $by, string $embed_id = '' ): array {
 		global $wpdb;
 
-		if ( self::running() || FileBackup::running() ) {
+		if ( self::running() || ( '' === $embed_id && FileBackup::running() ) ) {
 			throw new \RuntimeException( __( 'Another backup is running on this site. Wait until it ends or cancel it.', 'wm-warp' ) );
 		}
 
@@ -103,9 +108,10 @@ final class DatabaseBackup {
 			throw new \RuntimeException( sprintf( __( 'There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free.', 'wm-warp' ), self::size( (int) ( $compressed ? $need / 3 : $need ) ), self::size( (int) $free ) ) );
 		}
 
-		$id    = Backups::new_id();
+		$id    = Backups::is_id( $embed_id ) ? $embed_id : Backups::new_id();
 		$state = array(
 			'id'         => $id,
+			'embedded'   => '' !== $embed_id,
 			'dir'        => $dir,
 			'mode'       => $mode,
 			'tables'     => $tables,
@@ -133,7 +139,7 @@ final class DatabaseBackup {
 	/**
 	 * Works on the running backup for a few seconds.
 	 *
-	 * @return array{done: bool, percent: int, text: string, id?: string, size?: int, download?: bool}
+	 * @return array{done: bool, percent: int, text: string, id?: string, size?: int, path?: string, tables?: int, rows?: int}
 	 * @throws \RuntimeException When the backup failed (it is removed and written into the history).
 	 */
 	public static function step(): array {
@@ -183,7 +189,7 @@ final class DatabaseBackup {
 	public static function cancel(): void {
 		$state = self::current();
 
-		if ( null !== $state ) {
+		if ( null !== $state && empty( $state['embedded'] ) ) {
 			$entry = self::entry( $state, Backups::CANCELLED, 0, __( 'Cancelled.', 'wm-warp' ) );
 			Backups::add_history( $entry );
 			Log::result( 'backup', 'cancelled', array( 'backup' => $entry ) );
@@ -193,9 +199,10 @@ final class DatabaseBackup {
 	}
 
 	/**
-	 * Removes an unfinished backup with its state.
+	 * Removes an unfinished backup with its state, without a history entry (the complete backup it
+	 * belongs to failed or was cancelled).
 	 */
-	private static function discard(): void {
+	public static function discard(): void {
 		$state = self::current();
 
 		if ( null !== $state ) {
@@ -344,7 +351,7 @@ final class DatabaseBackup {
 	 * Finishes the file, its manifest and the history entry.
 	 *
 	 * @param array<string, mixed> $state State.
-	 * @return array{done: bool, percent: int, text: string, id: string, size: int}
+	 * @return array{done: bool, percent: int, text: string, id: string, size: int, path?: string, tables?: int, rows?: int}
 	 * @throws \RuntimeException When the file cannot be finished.
 	 */
 	private static function finish( array $state ): array {
@@ -358,6 +365,22 @@ final class DatabaseBackup {
 		}
 
 		$size = (int) filesize( $dir . $file );
+
+		// Part of a complete backup: the complete backup takes the file over.
+		if ( ! empty( $state['embedded'] ) ) {
+			Storage::delete_json( self::STATE_DIR, self::STATE_NAME );
+
+			return array(
+				'done'    => true,
+				'percent' => 100,
+				'text'    => '',
+				'id'      => $id,
+				'size'    => $size,
+				'path'    => $dir . $file,
+				'tables'  => count( (array) $state['tables'] ),
+				'rows'    => (int) $state['rows'],
+			);
+		}
 
 		Backups::save_manifest(
 			$dir,
@@ -403,6 +426,12 @@ final class DatabaseBackup {
 	 * @param array<string, mixed> $details More details for the log.
 	 */
 	private static function fail( array $state, \Throwable $error, array $details = array() ): void {
+		// Part of a complete backup: that one records the failure.
+		if ( ! empty( $state['embedded'] ) ) {
+			self::discard();
+			return;
+		}
+
 		$entry = self::entry( $state, Backups::FAILED, 0, self::message( $error ) );
 		Backups::add_history( $entry );
 		Log::exception(

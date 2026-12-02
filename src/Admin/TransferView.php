@@ -135,7 +135,11 @@ final class TransferView {
 						<td class="wm-warp__packages-actions">
 							<?php if ( null !== $manifest ) : ?>
 								<a class="button" href="<?php echo esc_url( PackageActions::download_url( $package['id'] ) ); ?>"><?php esc_html_e( 'Download', 'wm-warp' ); ?></a>
-								<a class="button" href="<?php echo esc_url( $import ); ?>"><?php esc_html_e( 'Import', 'wm-warp' ); ?></a>
+								<?php if ( self::complete_backup( $manifest ) ) : ?>
+									<button type="button" class="button" data-wm-warp-convert="<?php echo esc_attr( $package['id'] ); ?>" data-name="<?php echo esc_attr( AdminPage::host( (string) ( $source['home'] ?? '' ) ) . '.zip' ); ?>"><?php esc_html_e( 'Import', 'wm-warp' ); ?></button>
+								<?php else : ?>
+									<a class="button" href="<?php echo esc_url( $import ); ?>"><?php esc_html_e( 'Import', 'wm-warp' ); ?></a>
+								<?php endif; ?>
 							<?php endif; ?>
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-wm-warp-confirm="<?php esc_attr_e( 'Delete the package from the server?', 'wm-warp' ); ?>">
 								<input type="hidden" name="action" value="<?php echo esc_attr( PackageActions::DELETE ); ?>">
@@ -187,6 +191,16 @@ final class TransferView {
 	}
 
 	/**
+	 * Whether a package is the ZIP of a complete backup: its database is SQL, turned into a package at
+	 * the import (SqlConverter).
+	 *
+	 * @param array<string, mixed> $manifest Manifest.
+	 */
+	private static function complete_backup( array $manifest ): bool {
+		return is_array( $manifest['backup'] ?? null ) && is_array( $manifest['backup']['database'] ?? null ) && array() === PackageReader::tables( $manifest );
+	}
+
+	/**
 	 * Short description of what a package contains.
 	 *
 	 * @param array<string, mixed> $manifest Manifest.
@@ -195,7 +209,11 @@ final class TransferView {
 		$parts  = array();
 		$tables = PackageReader::tables( $manifest );
 
-		if ( array() !== $tables ) {
+		if ( self::complete_backup( $manifest ) ) {
+			$count = (int) ( $manifest['backup']['database']['tables'] ?? 0 );
+			/* translators: %d: number of tables. */
+			$parts[] = sprintf( _n( 'complete backup: database (%d table, prepared at the import)', 'complete backup: database (%d tables, prepared at the import)', $count, 'wm-warp' ), $count );
+		} elseif ( array() !== $tables ) {
 			/* translators: %d: number of tables. */
 			$parts[] = sprintf( _n( 'database (%d table)', 'database (%d tables)', count( $tables ), 'wm-warp' ), count( $tables ) );
 		}

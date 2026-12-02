@@ -756,6 +756,26 @@
 			} );
 		} );
 
+		// A complete backup among the packages (uploaded by FTP): its database is prepared first.
+		document.querySelectorAll( '[data-wm-warp-convert]' ).forEach( function ( button ) {
+			button.addEventListener( 'click', function () {
+				if ( uploading ) {
+					return;
+				}
+
+				errorBox.hidden = true;
+				progress.hidden = false;
+				bar.value = 0;
+				text.textContent = text.getAttribute( 'data-checking' );
+				inputs.forEach( function ( other ) {
+					other.disabled = true;
+				} );
+				uploading = true;
+				progress.scrollIntoView( { block: 'center' } );
+				convert( { name: button.getAttribute( 'data-name' ) }, button.getAttribute( 'data-wm-warp-convert' ), 0 );
+			} );
+		} );
+
 		window.addEventListener( 'beforeunload', function ( event ) {
 			if ( uploading ) {
 				event.preventDefault();
@@ -919,6 +939,12 @@
 			var collect = function () {
 				var data = { note: form.querySelector( 'input[name="note"]' ).value };
 				var type = form.querySelector( 'input[name="type"]' );
+
+				// The complete backup has nothing to choose.
+				if ( type && 'complete' === type.value ) {
+					data.type = type.value;
+					return data;
+				}
 
 				if ( type ) {
 					data.type = type.value;

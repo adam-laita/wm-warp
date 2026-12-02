@@ -1424,14 +1424,6 @@
 	font-size: 0.8125rem;
 }
 
-.wm-warp__later {
-	opacity: 0.65;
-}
-
-.wm-warp__later h2 .wm-warp__badge {
-	margin-left: auto;
-}
-
 .wm-warp__type {
 	display: inline-block;
 	margin-right: 0.5rem;
