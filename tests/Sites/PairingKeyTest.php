@@ -11,6 +11,7 @@ namespace WM\Warp\Tests\Sites;
 
 use PHPUnit\Framework\TestCase;
 use WM\Warp\Sites\PairingKey;
+use WM\Warp\Sites\SiteIdentity;
 
 /**
  * Encoding and parsing of the key.
@@ -68,5 +69,15 @@ final class PairingKeyTest extends TestCase {
 		self::assertNull( PairingKey::decode( $short_secret->encode() ) );
 		self::assertNull( PairingKey::decode( $bad_id->encode() ) );
 		self::assertNull( PairingKey::decode( $bad_url->encode() ) );
+	}
+
+	/**
+	 * The REST address of the key is built from the home URL, without a language of the admin.
+	 */
+	public function test_rest_base(): void {
+		self::assertSame( 'https://example.test/wp-json/wm-warp/v1/', SiteIdentity::rest_base( 'https://example.test', 'wp-json', true ) );
+		self::assertSame( 'https://example.test/sub/wp-json/wm-warp/v1/', SiteIdentity::rest_base( 'https://example.test/sub/', 'wp-json', true ) );
+		self::assertSame( 'https://example.test/index.php/wp-json/wm-warp/v1/', SiteIdentity::rest_base( 'https://example.test', 'index.php/wp-json', true ) );
+		self::assertSame( 'https://example.test/index.php?rest_route=/wm-warp/v1/', SiteIdentity::rest_base( 'https://example.test', 'wp-json', false ) );
 	}
 }
