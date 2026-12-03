@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp\Files;
 
+use WM\Warp\Support\BuilderCache;
 use WM\Warp\Support\Storage;
 
 /**
@@ -320,6 +321,8 @@ final class Stager {
 			$state['finished'] = time();
 			self::save( $state );
 			Storage::delete_json( self::STATE_DIR, self::SWAPLIST );
+			// Generated CSS of the source may have come with the media.
+			BuilderCache::clear( 'migration', array( 'run' => $run_id ) );
 			wp_cache_flush();
 		}
 
@@ -603,6 +606,7 @@ final class Stager {
 
 		self::delete_staging( $state );
 		self::delete_state();
+		BuilderCache::clear( 'rollback', array( 'run' => $state['run_id'] ) );
 		wp_cache_flush();
 	}
 

@@ -297,6 +297,7 @@ return array (
     'The backup is no longer on the server.' => 'Záloha už na serveru není.',
     'The backup is ready' => 'Záloha je hotová',
     'The backup is still running. Leaving the page stops it.' => 'Záloha stále běží. Odchodem ze stránky se zastaví.',
+    'The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data).' => 'Mezipaměť page builderu se nepodařilo vyčistit. Vytvořte ji znovu v builderu (Elementor: Nástroje → Regenerate CSS & Data).',
     'The checksum of the WM Warp update could not be downloaded. Try again later.' => 'Kontrolní součet aktualizace WM Warp se nepodařilo stáhnout. Zkuste to později.',
     'The connection between the browser and this site was interrupted during the migration. The page checked the state and went on.' => 'Spojení mezi prohlížečem a tímto webem se během migrace přerušilo. Stránka zjistila stav a pokračovala.',
     'The connection to this site was interrupted and could not be restored. The work on the server may have gone on: reload the page to see the state.' => 'Spojení s tímto webem se přerušilo a nepodařilo se ho obnovit. Práce na serveru mohla pokračovat: obnovte stránku a podívejte se na stav.',

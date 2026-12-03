@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp\Database;
 
+use WM\Warp\Support\BuilderCache;
 use WM\Warp\Support\Storage;
 use const WM\Warp\PLUGIN_FILE;
 
@@ -235,6 +236,8 @@ final class Importer {
 			Db::query( 'SET SESSION foreign_key_checks = 1' );
 		}
 
+		// Files of the migration are already swapped in; caches built from the old data go.
+		BuilderCache::clear( 'migration', array( 'run' => $run_id ) );
 		wp_cache_flush();
 
 		return array(
@@ -317,6 +320,7 @@ final class Importer {
 		}
 
 		self::delete_state();
+		BuilderCache::clear( 'rollback', array( 'run' => $state['run_id'] ) );
 		wp_cache_flush();
 	}
 
