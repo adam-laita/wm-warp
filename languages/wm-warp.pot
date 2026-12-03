@@ -1175,6 +1175,54 @@ msgstr ""
 msgid "Technical details"
 msgstr ""
 
+#. translators: 1: domain, 2: date, 3: kind of content, 4: title.
+#: src/Admin/MigrationView.php
+msgid "Last change of content on %1$s: %2$s (%3$s: %4$s). Warp has no record of an earlier migration with this site, so it cannot tell what was changed there since."
+msgstr ""
+
+#. translators: 1: domain, 2: date of the last migration.
+#: src/Admin/MigrationView.php
+msgid "No content was changed on %1$s since the last migration (%2$s)."
+msgstr ""
+
+#. translators: %s: number of changed items.
+#: src/Admin/MigrationView.php
+msgid "changed %s"
+msgstr ""
+
+#. translators: %s: number of added items.
+#: src/Admin/MigrationView.php
+msgid "added %s"
+msgstr ""
+
+#. translators: 1: kind of content (Pages), 2: numbers of changed and added items.
+#: src/Admin/MigrationView.php
+msgid "%1$s: %2$s"
+msgstr ""
+
+#. translators: 1: domain, 2: date of the last migration.
+#: src/Admin/MigrationView.php
+msgid "Content changed on %1$s since the last migration (%2$s) will be replaced"
+msgstr ""
+
+#. translators: 1: titles, 2: number of other items.
+#: src/Admin/MigrationView.php
+msgid "%1$s and %2$s more"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Warp does not stop the migration. If you need these changes, move them to the source first."
+msgstr ""
+
+#. translators: %s: title of a post or page.
+#: src/Admin/MigrationView.php
+msgid "(no title)"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "“%s”"
+msgstr ""
+
 #: src/Admin/MigrationView.php
 msgid "Leave out transients"
 msgstr ""
@@ -1495,6 +1543,10 @@ msgstr ""
 #. translators: 1: version on the target, 2: version on the source.
 #: src/Admin/MigrationView.php
 msgid "downgrade %1$s → %2$s"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The changed content could not be found."
 msgstr ""
 
 #: src/Admin/PackageActions.php

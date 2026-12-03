@@ -1129,6 +1129,14 @@
 	font-style: normal;
 }
 
+.wm-warp__content-note {
+	margin: 0 0 1rem;
+}
+
+.wm-warp__content-note.notice p {
+	margin: 0.35rem 0;
+}
+
 .wm-warp__tables select {
 	width: 100%;
 	max-width: 36rem;

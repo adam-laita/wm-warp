@@ -14,6 +14,7 @@ use WM\Warp\Api\ClientError;
 use WM\Warp\Api\Endpoint;
 use WM\Warp\Api\Environment;
 use WM\Warp\Database\Catalog;
+use WM\Warp\Database\ContentChanges;
 use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\ReplaceRule;
 use WM\Warp\Database\Schema;
@@ -63,15 +64,20 @@ final class MigrationView {
 		if ( null !== $saved && ( $saved['connection'] !== $connection->id || $saved['direction'] !== $direction ) ) {
 			$saved = null;
 		}
-		$tables = array();
-		$items  = array();
-		$others = array();
+		$tables  = array();
+		$items   = array();
+		$others  = array();
+		$content = null;
+		$since   = ContentChanges::last_sync_with( $connection->id );
 
 		try {
 			$tables = $pull ? $this->remote_tables( $connection ) : Schema::tables();
 			$items  = $this->items( $connection, $pull );
-			// Tables of the target of a push, for the summary of the smart options (4.13, 4.14).
-			$others = $pull ? Schema::tables() : $this->remote_tables( $connection );
+			// Tables of the target of a push, for the summary of the smart options (4.13, 4.14), and its changed content (4.14).
+			$others = $pull ? Schema::tables() : $this->remote_tables( $connection, $since, $content );
+			if ( $pull ) {
+				$content = self::local_content( $since );
+			}
 		} catch ( ClientError $exception ) {
 			$error = $exception->getMessage();
 			Log::exception(
@@ -118,6 +124,7 @@ final class MigrationView {
 				'open_url'   => $pull ? '' : $connection->url,
 				'saved'      => $saved,
 				'autostart'  => null !== $saved && $run,
+				'content'    => $content,
 				'smart'      => self::smart( $tables, self::text( $source, 'prefix' ), $others, self::text( $target, 'prefix' ), self::active( $items['plugins_target'] ?? array() ) ),
 			)
 		);
@@ -425,6 +432,7 @@ final class MigrationView {
 				<fieldset class="wm-warp__section" data-wm-warp-group>
 					<legend><label><input type="checkbox" name="database" value="1" checked data-wm-warp-group-toggle> <span class="dashicons dashicons-database" aria-hidden="true"></span> <?php esc_html_e( 'Database', 'wm-warp' ); ?></label></legend>
 					<div class="wm-warp__section-body" data-wm-warp-group-body>
+					<?php self::render_content( is_array( $page['content'] ?? null ) ? $page['content'] : null, (string) $page['target'][0] ); ?>
 					<label class="wm-warp__choice">
 						<input type="radio" name="mode" value="<?php echo esc_attr( Schema::MODE_PREFIX ); ?>" checked>
 						<?php
@@ -598,6 +606,112 @@ final class MigrationView {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Warning about content changed on the target since the last migration (4.14, kind 4). Nothing is blocked.
+	 *
+	 * @param array<string, mixed>|null $content Changed content (ContentChanges), null = unknown.
+	 * @param string                    $host    Domain of the target.
+	 */
+	private static function render_content( ?array $content, string $host ): void {
+		if ( null === $content ) {
+			return;
+		}
+
+		$format = (string) get_option( 'date_format' );
+		$moment = $format . ' ' . (string) get_option( 'time_format' );
+		$since  = (int) ( $content['since'] ?? 0 );
+		$total  = (int) ( $content['total'] ?? 0 );
+		$last   = is_array( $content['last'] ?? null ) ? $content['last'] : null;
+
+		if ( 0 === $since ) {
+			if ( null === $last || 0 === (int) ( $last['modified'] ?? 0 ) ) {
+				return;
+			}
+			?>
+			<p class="description wm-warp__content-note" data-wm-warp-content>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: domain, 2: date, 3: kind of content, 4: title. */
+						__( 'Last change of content on %1$s: %2$s (%3$s: %4$s). Warp has no record of an earlier migration with this site, so it cannot tell what was changed there since.', 'wm-warp' ),
+						$host,
+						wp_date( $format, (int) $last['modified'] ),
+						(string) $last['label'],
+						self::title( (string) $last['title'] )
+					)
+				);
+				?>
+			</p>
+			<?php
+			return;
+		}
+
+		if ( 0 === $total ) {
+			?>
+			<p class="description wm-warp__content-note" data-wm-warp-content>
+				<?php
+				/* translators: 1: domain, 2: date of the last migration. */
+				echo esc_html( sprintf( __( 'No content was changed on %1$s since the last migration (%2$s).', 'wm-warp' ), $host, wp_date( $moment, $since ) ) );
+				?>
+			</p>
+			<?php
+			return;
+		}
+
+		$types = array();
+		foreach ( is_array( $content['types'] ?? null ) ? $content['types'] : array() as $type ) {
+			$parts = array();
+			if ( $type['changed'] > 0 ) {
+				/* translators: %s: number of changed items. */
+				$parts[] = sprintf( __( 'changed %s', 'wm-warp' ), number_format_i18n( $type['changed'] ) );
+			}
+			if ( $type['added'] > 0 ) {
+				/* translators: %s: number of added items. */
+				$parts[] = sprintf( __( 'added %s', 'wm-warp' ), number_format_i18n( $type['added'] ) );
+			}
+			/* translators: 1: kind of content (Pages), 2: numbers of changed and added items. */
+			$types[] = sprintf( __( '%1$s: %2$s', 'wm-warp' ), $type['label'], implode( ', ', $parts ) );
+		}
+
+		$titles = array();
+		foreach ( is_array( $content['items'] ?? null ) ? $content['items'] : array() as $item ) {
+			$titles[] = self::title( (string) $item['title'] );
+		}
+		$more = $total - count( $titles );
+		?>
+		<div class="notice notice-warning inline wm-warp__content-note" data-wm-warp-content role="status">
+			<p><strong>
+				<?php
+				/* translators: 1: domain, 2: date of the last migration. */
+				echo esc_html( sprintf( __( 'Content changed on %1$s since the last migration (%2$s) will be replaced', 'wm-warp' ), $host, wp_date( $moment, $since ) ) );
+				?>
+			</strong></p>
+			<p><?php echo esc_html( implode( ' · ', $types ) ); ?></p>
+			<p>
+				<?php
+				echo esc_html(
+					$more > 0
+						/* translators: 1: titles, 2: number of other items. */
+						? sprintf( __( '%1$s and %2$s more', 'wm-warp' ), implode( ', ', $titles ), number_format_i18n( $more ) )
+						: implode( ', ', $titles )
+				);
+				?>
+			</p>
+			<p class="description"><?php esc_html_e( 'Warp does not stop the migration. If you need these changes, move them to the source first.', 'wm-warp' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Title in quotes, or a placeholder for content without a title.
+	 *
+	 * @param string $title Title.
+	 */
+	private static function title( string $title ): string {
+		/* translators: %s: title of a post or page. */
+		return '' === $title ? __( '(no title)', 'wm-warp' ) : sprintf( __( '“%s”', 'wm-warp' ), $title );
 	}
 
 	/**
@@ -1017,21 +1131,48 @@ final class MigrationView {
 	}
 
 	/**
+	 * Content of this site changed since the last migration, null when it cannot be found.
+	 *
+	 * @param int $since Time of the last migration, 0 = none.
+	 * @return array{since: int, total: int, types: list<array{label: string, changed: int, added: int}>, items: list<array{title: string, label: string, modified: int, added: bool}>, last: array{title: string, label: string, modified: int}|null}|null
+	 */
+	private static function local_content( int $since ): ?array {
+		try {
+			return ContentChanges::since( $since );
+		} catch ( \Throwable $exception ) {
+			Log::exception( 'content', $exception, array( 'phase' => 'form' ), __( 'The changed content could not be found.', 'wm-warp' ) );
+
+			return null;
+		}
+	}
+
+	/**
 	 * Tables of the other site.
 	 *
-	 * @param Connection $connection Other site.
+	 * @param Connection                $connection Other site.
+	 * @param int|null                  $since      With the content changed there since this time (4.14), null = without.
+	 * @param array<string, mixed>|null $content    Receives the changed content; null when the other site does not know it (older Warp).
+	 * @param-out array{since: int, total: int, types: list<array{label: string, changed: int, added: int}>, items: list<array{title: string, label: string, modified: int, added: bool}>, last: array{title: string, label: string, modified: int}|null}|null $content
 	 * @return list<array{name: string, rows: int, bytes: int}>
 	 * @throws ClientError When the other site cannot be reached.
 	 */
-	private function remote_tables( Connection $connection ): array {
+	private function remote_tables( Connection $connection, ?int $since = null, ?array &$content = null ): array {
+		$request = array( 'describe' => false );
+		if ( null !== $since ) {
+			$request['content_since'] = $since;
+		}
+
 		$response = ( new Client( $this->identity->site_id() ) )->send(
 			Endpoint::of( $connection ),
 			'db/tables',
-			array( 'describe' => false ),
+			$request,
 			$connection->secret,
 			$connection->id,
 			$connection->site_id
 		);
+
+		$found   = $response['content'] ?? null;
+		$content = is_array( $found ) ? ContentChanges::summarize( (int) ( $found['since'] ?? 0 ), is_array( $found['types'] ?? null ) ? $found['types'] : array(), is_array( $found['items'] ?? null ) ? $found['items'] : array(), $found['last'] ?? null ) : null;
 
 		$tables = array();
 		foreach ( is_array( $response['all'] ?? null ) ? $response['all'] : array() as $table ) {

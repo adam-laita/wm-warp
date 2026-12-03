@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WM\Warp\Api;
 
+use WM\Warp\Database\ContentChanges;
 use WM\Warp\Database\Db;
 use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\Exporter;
@@ -18,6 +19,7 @@ use WM\Warp\Database\Schema;
 use WM\Warp\Database\TableInfo;
 use WM\Warp\Migration\Target;
 use WM\Warp\Sites\Connection;
+use WM\Warp\Support\Log;
 use WM\Warp\Support\Memory;
 
 /**
@@ -74,12 +76,21 @@ final class DatabaseRoutes {
 		$names    = Schema::choose( $mode, $selected, $wpdb->base_prefix );
 		$describe = true === ( $data['describe'] ?? true );
 
-		return array(
-			'data' => array(
-				'all'    => Schema::tables(),
-				'tables' => $describe ? array_map( static fn( string $name ): array => Schema::describe( $name )->to_array(), $names ) : array(),
-			),
+		$result = array(
+			'all'    => Schema::tables(),
+			'tables' => $describe ? array_map( static fn( string $name ): array => Schema::describe( $name )->to_array(), $names ) : array(),
 		);
+
+		// Content changed here since the last migration, for the warning in the form (4.14, kind 4).
+		if ( is_int( $data['content_since'] ?? null ) ) {
+			try {
+				$result['content'] = ContentChanges::since( max( 0, $data['content_since'] ) );
+			} catch ( \Throwable $exception ) {
+				Log::exception( 'content', $exception, array( 'phase' => 'form' ), 'The changed content could not be found.' );
+			}
+		}
+
+		return array( 'data' => $result );
 	}
 
 	/**

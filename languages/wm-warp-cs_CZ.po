@@ -1190,6 +1190,54 @@ msgstr "Migrace selhala. Cílový web se nezměnil."
 msgid "Technical details"
 msgstr "Technické podrobnosti"
 
+#. translators: 1: domain, 2: date, 3: kind of content, 4: title.
+#: src/Admin/MigrationView.php
+msgid "Last change of content on %1$s: %2$s (%3$s: %4$s). Warp has no record of an earlier migration with this site, so it cannot tell what was changed there since."
+msgstr "Poslední změna obsahu na %1$s: %2$s (%3$s: %4$s). Warp nemá záznam o dřívější migraci s tímto webem, proto nepozná, co se tam od té doby změnilo."
+
+#. translators: 1: domain, 2: date of the last migration.
+#: src/Admin/MigrationView.php
+msgid "No content was changed on %1$s since the last migration (%2$s)."
+msgstr "Na %1$s se od poslední migrace (%2$s) nezměnil žádný obsah."
+
+#. translators: %s: number of changed items.
+#: src/Admin/MigrationView.php
+msgid "changed %s"
+msgstr "změněno %s"
+
+#. translators: %s: number of added items.
+#: src/Admin/MigrationView.php
+msgid "added %s"
+msgstr "přidáno %s"
+
+#. translators: 1: kind of content (Pages), 2: numbers of changed and added items.
+#: src/Admin/MigrationView.php
+msgid "%1$s: %2$s"
+msgstr "%1$s: %2$s"
+
+#. translators: 1: domain, 2: date of the last migration.
+#: src/Admin/MigrationView.php
+msgid "Content changed on %1$s since the last migration (%2$s) will be replaced"
+msgstr "Obsah změněný na %1$s od poslední migrace (%2$s) bude přepsán"
+
+#. translators: 1: titles, 2: number of other items.
+#: src/Admin/MigrationView.php
+msgid "%1$s and %2$s more"
+msgstr "%1$s a dalších %2$s"
+
+#: src/Admin/MigrationView.php
+msgid "Warp does not stop the migration. If you need these changes, move them to the source first."
+msgstr "Warp migraci nezastaví. Pokud změny potřebujete, přeneste je nejdřív na zdroj."
+
+#. translators: %s: title of a post or page.
+#: src/Admin/MigrationView.php
+msgid "(no title)"
+msgstr "(bez názvu)"
+
+#: src/Admin/MigrationView.php
+msgid "“%s”"
+msgstr "„%s“"
+
 #: src/Admin/MigrationView.php
 msgid "Leave out transients"
 msgstr "Vynechat transienty"
@@ -1511,6 +1559,10 @@ msgstr "aktualizace %1$s → %2$s"
 #: src/Admin/MigrationView.php
 msgid "downgrade %1$s → %2$s"
 msgstr "snížení verze %1$s → %2$s"
+
+#: src/Admin/MigrationView.php
+msgid "The changed content could not be found."
+msgstr "Změněný obsah se nepodařilo zjistit."
 
 #: src/Admin/PackageActions.php
 msgid "A part of the upload did not arrive. Try it again."
