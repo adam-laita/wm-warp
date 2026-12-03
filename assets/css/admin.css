@@ -639,6 +639,14 @@
 	margin: 0;
 }
 
+.wm-warp__presets-title {
+	margin: 1rem 0 0;
+}
+
+[data-wm-warp-backup-media] .wm-warp__presets {
+	margin-top: 0.4rem;
+}
+
 /* Environment of a site (4.8) */
 
 .wm-warp__env {

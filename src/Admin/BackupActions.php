@@ -111,7 +111,8 @@ final class BackupActions {
 						$preset   = isset( $_POST['preset'] ) ? sanitize_key( wp_unslash( $_POST['preset'] ) ) : FileBackup::PRESET_SITE;
 						$chosen   = isset( $_POST['parts'] ) && is_array( $_POST['parts'] ) ? array_values( array_map( 'sanitize_key', wp_unslash( $_POST['parts'] ) ) ) : array();
 						$excludes = isset( $_POST['excludes'] ) ? Excludes::lines( sanitize_textarea_field( wp_unslash( $_POST['excludes'] ) ) ) : array();
-						wp_send_json_success( self::result( FileBackup::start( $preset, $chosen, $excludes, $note, $by, Environment::describe( $this->identity->site_id() ) ) ) );
+						$media    = MediaPresets::from_post();
+						wp_send_json_success( self::result( FileBackup::start( $preset, $chosen, $excludes, $note, $by, Environment::describe( $this->identity->site_id() ), $media ) ) );
 					}
 
 					$mode     = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : Schema::MODE_ALL;

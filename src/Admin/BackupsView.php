@@ -148,6 +148,10 @@ final class BackupsView {
 						<label class="wm-warp__choice"><input type="checkbox" name="parts" value="<?php echo esc_attr( $part ); ?>"> <?php echo esc_html( $label ); ?></label>
 					<?php endforeach; ?>
 				</fieldset>
+				<div data-wm-warp-backup-media data-presets="<?php echo esc_attr( implode( ' ', array_keys( array_filter( FileBackup::PRESETS, static fn( array $preset_parts ): bool => in_array( FileBackup::PART_UPLOADS, $preset_parts, true ) ) ) ) ); ?>">
+					<p class="wm-warp__presets-title"><strong><?php esc_html_e( 'Media', 'wm-warp' ); ?></strong></p>
+					<?php MediaPresets::render( false, null, __( 'Back up', 'wm-warp' ) ); ?>
+				</div>
 				<details class="wm-warp__backup-excludes">
 					<summary><?php esc_html_e( 'Exclusions', 'wm-warp' ); ?></summary>
 					<p>
@@ -437,6 +441,15 @@ final class BackupsView {
 			$presets[ (string) ( $manifest['preset'] ?? '' ) ] ?? '',
 			size_format( (int) ( $manifest['bytes'] ?? 0 ), 1 )
 		);
+
+		if ( true === ( $manifest['media'] ?? false ) ) {
+			$text .= ' · ' . __( 'not all media', 'wm-warp' );
+		}
+
+		if ( (int) ( $manifest['big'] ?? 0 ) > 0 ) {
+			/* translators: %d: number of files. */
+			$text .= ' · ' . sprintf( _n( '%d large media file left out', '%d large media files left out', (int) $manifest['big'], 'wm-warp' ), (int) $manifest['big'] );
+		}
 
 		if ( (int) ( $manifest['skipped'] ?? 0 ) > 0 ) {
 			/* translators: %d: number of files. */

@@ -294,25 +294,9 @@ final class MigrationAjax {
 				$mode = in_array( $mode, array( 'sync', 'since', 'mirror' ), true ) ? $mode : 'sync';
 
 				// Presets of media files (4.13 A).
-				$skip   = isset( $_POST['uploads_skip'] ) && is_array( $_POST['uploads_skip'] ) ? array_values( array_map( 'sanitize_key', wp_unslash( $_POST['uploads_skip'] ) ) ) : array();
-				$only   = isset( $_POST['uploads_only'] ) ? sanitize_key( wp_unslash( $_POST['uploads_only'] ) ) : '';
-				$custom = isset( $_POST['uploads_only_custom'] ) ? sanitize_text_field( wp_unslash( $_POST['uploads_only_custom'] ) ) : '';
-
-				if ( Presets::CUSTOM === $only && array() === Presets::extensions( $custom ) ) {
-					throw new \RuntimeException( __( 'Enter the extensions of the media files to transfer, e.g. jpg, png.', 'wm-warp' ) );
-				}
-
-				$presets = Presets::patterns( array_values( array_intersect( $skip, array_keys( Presets::SKIP ) ) ), $only, $custom );
-
-				if ( in_array( 'big', $skip, true ) ) {
-					$megabytes = isset( $_POST['uploads_big_mb'] ) ? absint( wp_unslash( $_POST['uploads_big_mb'] ) ) : 0;
-
-					if ( $megabytes < 1 ) {
-						throw new \RuntimeException( __( 'Enter the size in MB above which media files are left out.', 'wm-warp' ) );
-					}
-
-					$max_size = $megabytes * MB_IN_BYTES;
-				}
+				$media    = MediaPresets::from_post();
+				$presets  = Presets::patterns_of( $media );
+				$max_size = Presets::max_bytes( $media );
 
 				if ( 'since' === $mode ) {
 					$date  = isset( $_POST['uploads_since'] ) ? sanitize_text_field( wp_unslash( $_POST['uploads_since'] ) ) : '';

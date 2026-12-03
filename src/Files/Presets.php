@@ -47,6 +47,11 @@ final class Presets {
 	public const DEFAULT_MB = 50;
 
 	/**
+	 * Key of "Leave out files larger than" among the kinds to leave out.
+	 */
+	public const BIG = 'big';
+
+	/**
 	 * Patterns of the chosen presets. They go before the patterns of the user, so the user's exclusions
 	 * still apply inside the files a whitelist lets through.
 	 *
@@ -54,27 +59,80 @@ final class Presets {
 	 * @phpstan-param list<string> $skip
 	 * @param string   $only   Key of self::ONLY, self::CUSTOM or empty for all files.
 	 * @param string   $custom Extensions typed by the user, for self::CUSTOM.
+	 * @param string   $base   Folder of the media from the root of the patterns ("wp-content/uploads" in a
+	 *                         backup); empty when the patterns start in the media folder itself.
 	 * @return list<string>
 	 */
-	public static function patterns( array $skip, string $only, string $custom ): array {
+	public static function patterns( array $skip, string $only, string $custom, string $base = '' ): array {
 		$patterns = array();
 		$allowed  = self::CUSTOM === $only ? self::extensions( $custom ) : ( self::ONLY[ $only ] ?? array() );
+		$base     = trim( $base, '/' );
+		$all      = '' === $base ? '*' : $base . '/**';
+		$any      = '' === $base ? '*.' : $base . '/**/*.';
 
 		if ( array() !== $allowed ) {
 			// Everything out, folders back in, then the allowed extensions back in.
-			$patterns = array( '*', '!*/' );
+			$patterns = array( $all, '!' . $all . '/' );
 			foreach ( $allowed as $extension ) {
-				$patterns[] = '!*.' . $extension;
+				$patterns[] = '!' . $any . $extension;
 			}
 		}
 
 		foreach ( array_unique( $skip ) as $key ) {
 			foreach ( self::SKIP[ $key ] ?? array() as $extension ) {
-				$patterns[] = '*.' . $extension;
+				$patterns[] = $any . $extension;
 			}
 		}
 
 		return $patterns;
+	}
+
+	/**
+	 * Choice of the form with known keys and values only.
+	 *
+	 * @param array<mixed> $choice Choice: skip (kinds and "big"), only, custom, mb.
+	 * @return array{skip: list<string>, only: string, custom: string, mb: int}
+	 */
+	public static function normalize( array $choice ): array {
+		$skip = array_values( array_intersect( array_merge( array_keys( self::SKIP ), array( self::BIG ) ), array_map( 'strval', (array) ( $choice['skip'] ?? array() ) ) ) );
+		$only = (string) ( $choice['only'] ?? '' );
+		$only = self::CUSTOM === $only || isset( self::ONLY[ $only ] ) ? $only : '';
+
+		return array(
+			'skip'   => $skip,
+			'only'   => $only,
+			'custom' => self::CUSTOM === $only ? implode( ', ', self::extensions( (string) ( $choice['custom'] ?? '' ) ) ) : '',
+			'mb'     => in_array( self::BIG, $skip, true ) ? max( 1, (int) ( $choice['mb'] ?? self::DEFAULT_MB ) ) : 0,
+		);
+	}
+
+	/**
+	 * Whether a choice limits the files at all.
+	 *
+	 * @param array{skip: list<string>, only: string, custom: string, mb: int} $choice Normalized choice.
+	 */
+	public static function active( array $choice ): bool {
+		return array() !== $choice['skip'] || '' !== $choice['only'];
+	}
+
+	/**
+	 * Patterns of a normalized choice.
+	 *
+	 * @param array{skip: list<string>, only: string, custom: string, mb: int} $choice Normalized choice.
+	 * @param string                                                           $base   See patterns().
+	 * @return list<string>
+	 */
+	public static function patterns_of( array $choice, string $base = '' ): array {
+		return self::patterns( array_values( array_diff( $choice['skip'], array( self::BIG ) ) ), $choice['only'], $choice['custom'], $base );
+	}
+
+	/**
+	 * Largest size of a file in bytes of a normalized choice, 0 = no limit.
+	 *
+	 * @param array{skip: list<string>, only: string, custom: string, mb: int} $choice Normalized choice.
+	 */
+	public static function max_bytes( array $choice ): int {
+		return $choice['mb'] * 1048576;
 	}
 
 	/**

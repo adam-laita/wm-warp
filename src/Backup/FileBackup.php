@@ -15,6 +15,7 @@ use WM\Warp\Files\Fs;
 use WM\Warp\Files\Groups;
 use WM\Warp\Files\Items;
 use WM\Warp\Files\Paths;
+use WM\Warp\Files\Presets;
 use WM\Warp\Files\Reader;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Package\Packages;
@@ -195,10 +196,12 @@ final class FileBackup {
 	 * @param string               $note     Note of the user.
 	 * @param string               $by       Who started it (user login, "WP-CLI").
 	 * @param array<string, mixed> $source Description of this site (Environment::describe).
+	 * @param array                $media  Presets of media files (Presets::normalize), applied when media are backed up.
+	 * @phpstan-param array{skip: list<string>, only: string, custom: string, mb: int}|array{} $media
 	 * @return array{done: bool, percent: int, text: string}
 	 * @throws \RuntimeException When the backup cannot start.
 	 */
-	public static function start( string $preset, array $chosen, array $excludes, string $note, string $by, array $source ): array {
+	public static function start( string $preset, array $chosen, array $excludes, string $note, string $by, array $source, array $media = array() ): array {
 		if ( self::running() || DatabaseBackup::running() ) {
 			throw new \RuntimeException( __( 'Another backup is running on this site. Wait until it ends or cancel it.', 'wm-warp' ) );
 		}
@@ -228,6 +231,15 @@ final class FileBackup {
 		$id    = Backups::new_id();
 		$dir   = Backups::dir();
 		$roots = self::roots();
+
+		// Presets of media (9.2): patterns from the folder of the media, before the user's; the size when listing.
+		$media   = array() === $media || $complete ? array() : Presets::normalize( $media );
+		$uploads = self::zip_name( (string) $roots['uploads'], $roots );
+		if ( array() === $media || ! Presets::active( $media ) || ! in_array( self::PART_UPLOADS, $parts, true ) || null === $uploads || '' === $uploads ) {
+			$media = array();
+		} else {
+			$excludes = array_merge( Presets::patterns_of( $media, $uploads ), $excludes );
+		}
 		$tops  = self::tops( $roots );
 		$extra = self::outer_config( $parts );
 		$state = array(
@@ -236,6 +248,8 @@ final class FileBackup {
 			'preset'   => $preset,
 			'parts'    => $parts,
 			'excludes' => $excludes,
+			'media'    => $media,
+			'big'      => 0,
 			'roots'    => $roots,
 			'stack'    => array_reverse( $tops ),
 			'extra'    => $extra,
@@ -411,6 +425,7 @@ final class FileBackup {
 		$parts    = array_values( array_map( 'strval', (array) $state['parts'] ) );
 		$excludes = new Excludes( array_values( array_map( 'strval', (array) $state['excludes'] ) ) );
 		$stack    = array_values( array_map( 'strval', (array) $state['stack'] ) );
+		$max      = is_array( $state['media'] ?? null ) && array() !== $state['media'] ? Presets::max_bytes( Presets::normalize( $state['media'] ) ) : 0;
 		$lines    = '';
 
 		// wp-config.php one folder above WordPress (allowed by WordPress), when the configuration is chosen.
@@ -458,6 +473,11 @@ final class FileBackup {
 				$stat = Fs::stat( $path );
 
 				if ( null === $stat ) {
+					continue;
+				}
+
+				if ( self::PART_UPLOADS === $part && $max > 0 && $stat[0] > $max ) {
+					$state['big'] = (int) ( $state['big'] ?? 0 ) + 1;
 					continue;
 				}
 
@@ -727,6 +747,11 @@ final class FileBackup {
 			'note'     => (string) $state['note'],
 		);
 
+		if ( is_array( $state['media'] ?? null ) && array() !== $state['media'] ) {
+			$backup['media'] = $state['media'];
+			$backup['big']   = (int) ( $state['big'] ?? 0 );
+		}
+
 		if ( null !== $database ) {
 			$backup['database'] = array(
 				'entry'  => self::DATABASE_ENTRY,
@@ -774,6 +799,8 @@ final class FileBackup {
 			'files'    => max( 0, (int) $state['written'] - ( null !== $database ? 1 : 0 ) ),
 			'bytes'    => array_sum( array_column( $parts, 'bytes' ) ) - (int) ( $database['size'] ?? 0 ),
 			'skipped'  => count( (array) $state['skipped'] ),
+			'big'      => (int) ( $state['big'] ?? 0 ),
+			'media'    => is_array( $state['media'] ?? null ) && array() !== $state['media'],
 			'note'     => (string) $state['note'],
 			'by'       => (string) $state['by'],
 		);
@@ -878,6 +905,11 @@ final class FileBackup {
 		if ( array() !== (array) $backup['excludes'] ) {
 			$lines[] = '';
 			$lines[] = 'Left out (.gitignore format): `' . implode( '`, `', array_map( 'strval', (array) $backup['excludes'] ) ) . '`.';
+		}
+
+		if ( isset( $backup['media'] ) ) {
+			$lines[] = '';
+			$lines[] = 'Not all media are in this backup: it was made with presets of media files' . ( (int) ( $backup['big'] ?? 0 ) > 0 ? ' (' . (int) $backup['big'] . ' files over ' . (int) ( $backup['media']['mb'] ?? 0 ) . ' MB left out)' : '' ) . '. Restore it without deleting the other media of the site.';
 		}
 
 		if ( array() !== (array) $backup['links'] ) {

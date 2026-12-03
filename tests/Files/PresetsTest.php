@@ -71,6 +71,66 @@ final class PresetsTest extends TestCase {
 	}
 
 	/**
+	 * In a backup the patterns start in the WordPress folder: they limit only the media folder.
+	 */
+	public function test_patterns_from_a_base_folder(): void {
+		$choice   = Presets::normalize(
+			array(
+				'skip' => array( 'video', Presets::BIG ),
+				'only' => 'images',
+				'mb'   => 0,
+			)
+		);
+		$excludes = new Excludes( Presets::patterns_of( $choice, 'wp-content/uploads/' ) );
+
+		$this->assertSame( 1, $choice['mb'] );
+		$this->assertFalse( $excludes->matches( 'wp-content/uploads', true ) );
+		$this->assertFalse( $excludes->matches( 'wp-content/uploads/2024/05', true ) );
+		$this->assertFalse( $excludes->covers( 'wp-content/uploads/2024/05/photo.jpg' ) );
+		$this->assertTrue( $excludes->covers( 'wp-content/uploads/2024/05/manual.pdf' ) );
+		$this->assertTrue( $excludes->covers( 'wp-content/uploads/clip.mp4' ) );
+		$this->assertFalse( $excludes->covers( 'wp-content/plugins/plugin/readme.txt' ) );
+		$this->assertFalse( $excludes->covers( 'wp-config.php' ) );
+	}
+
+	/**
+	 * A choice is cleaned: unknown kinds dropped, the size only with "big", own extensions only with "custom".
+	 */
+	public function test_normalize(): void {
+		$choice = Presets::normalize(
+			array(
+				'skip'   => array( 'audio', 'evil' ),
+				'only'   => 'svg',
+				'custom' => 'exe',
+				'mb'     => 20,
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'skip'   => array( 'audio' ),
+				'only'   => 'svg',
+				'custom' => '',
+				'mb'     => 0,
+			),
+			$choice
+		);
+		$this->assertTrue( Presets::active( $choice ) );
+		$this->assertFalse( Presets::active( Presets::normalize( array( 'only' => 'nothing' ) ) ) );
+		$this->assertSame(
+			20 * 1048576,
+			Presets::max_bytes(
+				Presets::normalize(
+					array(
+						'skip' => array( Presets::BIG ),
+						'mb'   => 20,
+					)
+				)
+			)
+		);
+	}
+
+	/**
 	 * Files over the limit are left out of a manifest; no limit keeps all.
 	 */
 	public function test_within_size(): void {

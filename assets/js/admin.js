@@ -6,6 +6,17 @@
 ( function () {
 	'use strict';
 
+	// Presets of media files (4.13 A, 9.2): the field of own extensions only with "Only these extensions".
+	var presetsBox = function ( box ) {
+		var only = box.querySelector( '[data-wm-warp-only]' );
+		var custom = box.querySelector( '[data-wm-warp-only-custom]' );
+		var update = function () {
+			custom.hidden = 'custom' !== only.value;
+		};
+		only.addEventListener( 'change', update );
+		update();
+	};
+
 	// Copy button: data-wm-warp-copy="<id of the field>", data-wm-warp-copied="<label after copying>".
 	document.querySelectorAll( '[data-wm-warp-copy]' ).forEach( function ( button ) {
 		var label = button.textContent;
@@ -586,16 +597,7 @@
 		} );
 
 		// Presets of media files (4.13 A): the field of own extensions only with "Only these extensions".
-		form.querySelectorAll( '[data-wm-warp-presets]' ).forEach( function ( box ) {
-			var only = box.querySelector( '[data-wm-warp-only]' );
-			var custom = box.querySelector( '[data-wm-warp-only-custom]' );
-			var update = function () {
-				custom.hidden = 'custom' !== only.value;
-				custom.required = ! custom.hidden;
-			};
-			only.addEventListener( 'change', update );
-			update();
-		} );
+		form.querySelectorAll( '[data-wm-warp-presets]' ).forEach( presetsBox );
 
 		form.querySelectorAll( 'input[name="uploads_mode"]' ).forEach( function ( radio ) {
 			radio.addEventListener( 'change', function () {
@@ -1028,6 +1030,8 @@
 
 	// Backups (9): the backup runs in steps of a few seconds; restore and delete of backups on the server.
 	document.querySelectorAll( '[data-wm-warp-backups]' ).forEach( function ( root ) {
+		root.querySelectorAll( '[data-wm-warp-presets]' ).forEach( presetsBox );
+
 		var ajaxUrl = root.getAttribute( 'data-ajax' );
 		var running = false;
 
@@ -1169,13 +1173,34 @@
 				} );
 			} );
 
-			// Files: the description of the preset and the groups of the custom choice.
+			// Files: the description of the preset, the groups of the custom choice and the presets of media.
 			var preset = form.querySelector( '[data-wm-warp-backup-preset]' );
+			var media = form.querySelector( '[data-wm-warp-backup-media]' );
+			var mediaShown = function () {
+				if ( ! media ) {
+					return false;
+				}
+				if ( 'custom' === preset.value ) {
+					var uploads = form.querySelector( 'input[name="parts"][value="uploads"]' );
+					return !! uploads && uploads.checked;
+				}
+				return -1 !== media.getAttribute( 'data-presets' ).split( ' ' ).indexOf( preset.value );
+			};
+			var updateMedia = function () {
+				if ( media ) {
+					media.hidden = ! mediaShown();
+				}
+			};
 			if ( preset ) {
 				preset.addEventListener( 'change', function () {
 					form.querySelector( '[data-wm-warp-backup-preset-description]' ).textContent = preset.selectedOptions[ 0 ].getAttribute( 'data-description' );
 					form.querySelector( '[data-wm-warp-backup-parts]' ).hidden = 'custom' !== preset.value;
+					updateMedia();
 				} );
+				form.querySelectorAll( 'input[name="parts"]' ).forEach( function ( box ) {
+					box.addEventListener( 'change', updateMedia );
+				} );
+				updateMedia();
 			}
 
 			var collect = function () {
@@ -1195,6 +1220,14 @@
 						return box.value;
 					} );
 					data.excludes = form.querySelector( 'textarea[name="excludes"]' ).value;
+					if ( mediaShown() ) {
+						data.uploads_skip = Array.prototype.map.call( media.querySelectorAll( 'input[name="uploads_skip[]"]:checked' ), function ( box ) {
+							return box.value;
+						} );
+						data.uploads_big_mb = media.querySelector( 'input[name="uploads_big_mb"]' ).value;
+						data.uploads_only = media.querySelector( 'select[name="uploads_only"]' ).value;
+						data.uploads_only_custom = media.querySelector( 'input[name="uploads_only_custom"]' ).value;
+					}
 					return data;
 				}
 
