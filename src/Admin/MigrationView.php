@@ -121,6 +121,7 @@ final class MigrationView {
 				'https'      => str_starts_with( self::text( $target, 'home' ), 'https://' ),
 				'items'      => $items,
 				'host'       => $host,
+				'site'       => $connection,
 				'open_url'   => $pull ? '' : $connection->url,
 				'saved'      => $saved,
 				'autostart'  => null !== $saved && $run,
@@ -361,7 +362,14 @@ final class MigrationView {
 			?>
 			data-saved-fields="<?php echo esc_attr( (string) wp_json_encode( $saved['fields'] ) ); ?>"<?php endif; ?><?php echo ! empty( $page['autostart'] ) ? ' data-autostart' : ''; ?>>
 			<div class="wm-warp__migration-head">
-				<h2><?php echo esc_html( (string) $page['title'] ); ?></h2>
+				<h2>
+					<?php echo esc_html( (string) $page['title'] ); ?>
+					<?php
+					if ( ( $page['site'] ?? null ) instanceof Connection ) {
+						SitesView::render_environment( $page['site'] );
+					}
+					?>
+				</h2>
 				<?php if ( '' !== (string) $page['switch'] ) : ?>
 					<div class="wm-warp__switch" role="group" aria-label="<?php esc_attr_e( 'Direction', 'wm-warp' ); ?>">
 						<?php foreach ( array( Runner::PULL, Runner::PUSH ) as $option ) : ?>

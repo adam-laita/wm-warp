@@ -603,6 +603,49 @@
 	vertical-align: 0.1em;
 }
 
+/* Environment of a site (4.8) */
+
+.wm-warp__env {
+	display: inline-block;
+	margin-left: 0.5rem;
+	padding: 0.1rem 0.6rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.6;
+	vertical-align: 0.15em;
+}
+
+.wm-warp__env--production {
+	background: rgb(214, 54, 56);
+	color: rgb(255, 255, 255);
+}
+
+.wm-warp__env--staging {
+	background: rgb(252, 240, 214);
+	color: rgb(138, 82, 0);
+}
+
+.wm-warp__env--development {
+	background: rgb(229, 242, 235);
+	color: rgb(0, 106, 52);
+}
+
+.wm-warp__envs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+	margin-top: 0.5rem;
+}
+
+.wm-warp__envs .wm-warp__env {
+	margin-left: 0;
+}
+
+.wm-warp__site-actions .wm-warp__edit {
+	margin-left: 0.5rem;
+}
+
 /* Tables */
 
 .wm-warp__table {

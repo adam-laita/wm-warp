@@ -12,6 +12,7 @@ namespace WM\Warp\Admin;
 use WM\Warp\Api\ClientError;
 use WM\Warp\Migration\Target;
 use WM\Warp\Migration\Runner;
+use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\Connector;
 use WM\Warp\Sites\SavedSettings;
@@ -27,6 +28,7 @@ final class Actions {
 
 	public const CONNECT      = 'wm_warp_connect';
 	public const DISCONNECT   = 'wm_warp_disconnect';
+	public const EDIT_SITE    = 'wm_warp_edit_site';
 	public const REGENERATE   = 'wm_warp_regenerate_key';
 	public const REMOVE_PEER  = 'wm_warp_remove_peer';
 	public const DELETE_SAVED = 'wm_warp_delete_saved';
@@ -55,6 +57,7 @@ final class Actions {
 	public function register(): void {
 		add_action( 'admin_post_' . self::CONNECT, array( $this, 'connect' ) );
 		add_action( 'admin_post_' . self::DISCONNECT, array( $this, 'disconnect' ) );
+		add_action( 'admin_post_' . self::EDIT_SITE, array( $this, 'edit_site' ) );
 		add_action( 'admin_post_' . self::REGENERATE, array( $this, 'regenerate' ) );
 		add_action( 'admin_post_' . self::REMOVE_PEER, array( $this, 'remove_peer' ) );
 		add_action( 'admin_post_' . self::PENDING, array( $this, 'pending' ) );
@@ -170,6 +173,96 @@ final class Actions {
 	}
 
 	/**
+	 * Saves the changes of a connected site: own name, environment, server password, IP address, certificate check.
+	 *
+	 * A change of how Warp reaches the site is tried with a handshake first; when it fails, nothing is saved.
+	 */
+	public function edit_site(): void {
+		$this->guard( self::EDIT_SITE );
+
+		$connection = $this->outgoing->get( self::post( 'connection' ) );
+
+		if ( null === $connection ) {
+			Log::warning( 'edit_site', 'The site to edit is not connected.', array( 'connection' => self::post( 'connection' ) ) );
+			$this->flash->set( 'error', __( 'This site is no longer connected.', 'wm-warp' ) );
+			$this->redirect();
+		}
+
+		$form = array(
+			'name'          => self::post( 'name' ),
+			'environment'   => self::post( 'environment' ),
+			'auth_user'     => self::post( 'auth_user' ),
+			'auth_password' => self::post( 'auth_password', false ),
+			'ip'            => self::post( 'ip' ),
+			'verify_tls'    => '1' === self::post( 'verify_tls' ) ? '1' : '0',
+		);
+		$back = array(
+			'view'       => 'edit',
+			'connection' => $connection->id,
+		);
+
+		if ( '' !== $form['ip'] && false === filter_var( trim( $form['ip'], '[]' ), FILTER_VALIDATE_IP ) ) {
+			Log::warning(
+				'edit_site',
+				'The IP address is not valid.',
+				array(
+					'peer' => $connection->url,
+					'ip'   => $form['ip'],
+				)
+			);
+			$this->flash->set( 'error', __( 'The IP address is not valid.', 'wm-warp' ), 'ip', array_merge( $form, array( 'auth_password' => '' ) ) );
+			$this->redirect( $back );
+		}
+
+		$updated                = clone $connection;
+		$updated->label         = $form['name'] === $connection->name ? '' : mb_substr( $form['name'], 0, 100 );
+		$updated->environment   = isset( Connection::environments()[ $form['environment'] ] ) ? $form['environment'] : '';
+		$updated->auth_user     = $form['auth_user'];
+		$updated->auth_password = '' === $form['auth_user'] ? '' : ( '' === $form['auth_password'] ? $connection->auth_password : $form['auth_password'] );
+		$updated->ip            = $form['ip'];
+		$updated->verify_tls    = '1' === $form['verify_tls'];
+
+		$reach = $updated->auth_user !== $connection->auth_user || $updated->auth_password !== $connection->auth_password
+			|| $updated->ip !== $connection->ip || $updated->verify_tls !== $connection->verify_tls;
+
+		if ( $reach ) {
+			try {
+				( new Connector( $this->identity, $this->outgoing ) )->handshake( $updated );
+			} catch ( ClientError $error ) {
+				Log::error(
+					'edit_site',
+					$error->getMessage(),
+					array(
+						'peer'    => $connection->url,
+						'reason'  => $error->reason,
+						'field'   => $error->field,
+						'details' => $error->details + array(
+							'auth'       => '' !== $updated->auth_user,
+							'ip'         => '' !== $updated->ip,
+							'verify_tls' => $updated->verify_tls,
+						),
+					)
+				);
+				$this->flash->set(
+					'error',
+					/* translators: %s: error message. */
+					sprintf( __( 'The changes were not saved, Warp could not reach the site with them: %s', 'wm-warp' ), $error->getMessage() ),
+					$error->field,
+					array_merge( $form, array( 'auth_password' => '' ) ),
+					$error->reason
+				);
+				$this->redirect( $back );
+			}
+		}
+
+		$this->outgoing->save( $updated );
+
+		/* translators: %s: name of the site. */
+		$this->flash->set( 'success', sprintf( __( 'The changes of the site %s are saved.', 'wm-warp' ), $updated->display_name() ) );
+		$this->redirect();
+	}
+
+	/**
 	 * Disconnects a site.
 	 */
 	public function disconnect(): void {
@@ -183,10 +276,10 @@ final class Actions {
 
 			if ( $confirmed ) {
 				/* translators: %s: name of the site. */
-				$this->flash->set( 'success', sprintf( __( 'The site %s is disconnected.', 'wm-warp' ), $connection->name ) );
+				$this->flash->set( 'success', sprintf( __( 'The site %s is disconnected.', 'wm-warp' ), $connection->display_name() ) );
 			} else {
 				/* translators: %s: name of the site. */
-				$this->flash->set( 'warning', sprintf( __( 'The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well.', 'wm-warp' ), $connection->name ) );
+				$this->flash->set( 'warning', sprintf( __( 'The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well.', 'wm-warp' ), $connection->display_name() ) );
 			}
 		}
 

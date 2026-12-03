@@ -126,6 +126,9 @@ final class Connector {
 
 		$previous = $this->outgoing->find_by_site( $connection->site_id );
 		if ( null !== $previous ) {
+			// Connecting the same site again keeps its own name and environment.
+			$connection->label       = $previous->label;
+			$connection->environment = $previous->environment;
 			$this->outgoing->delete( $previous->id );
 		}
 

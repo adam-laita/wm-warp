@@ -45,6 +45,24 @@ msgstr "Migrace je potvrzená."
 msgid "The site %s is connected."
 msgstr "Web %s je připojený."
 
+#: src/Admin/Actions.php
+msgid "This site is no longer connected."
+msgstr "Tento web už není připojený."
+
+#: src/Admin/Actions.php src/Sites/Connector.php
+msgid "The IP address is not valid."
+msgstr "IP adresa není platná."
+
+#. translators: %s: error message.
+#: src/Admin/Actions.php
+msgid "The changes were not saved, Warp could not reach the site with them: %s"
+msgstr "Změny se neuložily, Warp se s nimi k webu nepřipojil: %s"
+
+#. translators: %s: name of the site.
+#: src/Admin/Actions.php
+msgid "The changes of the site %s are saved."
+msgstr "Změny webu %s jsou uložené."
+
 #. translators: %s: name of the site.
 #: src/Admin/Actions.php
 msgid "The site %s is disconnected."
@@ -1102,7 +1120,7 @@ msgstr "Přidat řádek"
 msgid "Save settings"
 msgstr "Uložit nastavení"
 
-#: src/Admin/MigrationView.php
+#: src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Save changes"
 msgstr "Uložit změny"
 
@@ -1709,6 +1727,10 @@ msgstr "%1$s · připojeno %2$s"
 msgid "%1$s %2$s ago · %3$s"
 msgstr "%1$s · %2$s zpět · %3$s"
 
+#: src/Admin/SitesView.php
+msgid "Edit"
+msgstr "Upravit"
+
 #. translators: %s: name of the site.
 #: src/Admin/SitesView.php
 msgid "Disconnect %s? To connect it again you will need its key."
@@ -1717,6 +1739,72 @@ msgstr "Odpojit %s? K novému připojení budete potřebovat jeho klíč."
 #: src/Admin/SitesView.php
 msgid "Disconnect"
 msgstr "Odpojit"
+
+#. translators: %s: domain of the site.
+#: src/Admin/SitesView.php
+msgid "Edit %s"
+msgstr "Upravit %s"
+
+#: src/Admin/SitesView.php
+msgid "Name"
+msgstr "Název"
+
+#. translators: %s: name of the other site.
+#: src/Admin/SitesView.php
+msgid "Your own name of the site in Warp. Leave empty to use the name of the site: %s."
+msgstr "Vlastní název webu ve Warpu. Když ho necháte prázdný, použije se název webu: %s."
+
+#: src/Admin/SitesView.php
+msgid "Environment"
+msgstr "Prostředí"
+
+#: src/Admin/SitesView.php
+msgid "A colored label in the list of sites and in the migration form, so you do not push to production by mistake."
+msgstr "Barevný štítek v seznamu webů a ve formuláři migrace, abyste omylem nepřepsali produkci."
+
+#: src/Admin/SitesView.php
+msgid "No label"
+msgstr "Bez štítku"
+
+#: src/Admin/SitesView.php
+msgid "Server password (optional)"
+msgstr "Heslo serveru (volitelné)"
+
+#: src/Admin/SitesView.php
+msgid "Only when the site is protected by a server password (HTTP authentication). An empty user name removes the password."
+msgstr "Jen když je web chráněný heslem serveru (HTTP autentizace). Prázdné uživatelské jméno heslo odebere."
+
+#: src/Admin/SitesView.php
+msgid "User name"
+msgstr "Uživatelské jméno"
+
+#: src/Admin/SitesView.php
+msgid "Password"
+msgstr "Heslo"
+
+#: src/Admin/SitesView.php
+msgid "unchanged"
+msgstr "beze změny"
+
+#: src/Admin/SitesView.php
+msgid "IP address of the other server"
+msgstr "IP adresa druhého serveru"
+
+#: src/Admin/SitesView.php
+msgid "Only when moving a site to another hosting with the same domain: Warp then connects to this server instead of the one the domain leads to. Leave empty otherwise."
+msgstr "Jen při stěhování webu na jiný hosting se stejnou doménou: Warp se pak připojí k tomuto serveru místo toho, kam vede doména. Jinak nechte prázdné."
+
+#: src/Admin/SitesView.php
+msgid "Check the HTTPS certificate"
+msgstr "Ověřovat certifikát HTTPS"
+
+#: src/Admin/SitesView.php
+msgid "Turn off only when you know why the certificate is invalid, e.g. a local site or a new hosting before the domain is moved. Warp data stay signed and encrypted."
+msgstr "Vypněte jen tehdy, když víte, proč certifikát neplatí, např. u lokálního webu nebo nového hostingu před přesunem domény. Data Warpu zůstávají podepsaná a šifrovaná."
+
+#: src/Admin/SitesView.php
+msgid "When you change how Warp reaches the site, it tries the connection first and saves only when it works."
+msgstr "Když změníte, jak se Warp k webu připojuje, nejdřív spojení vyzkouší a uloží ho, jen když funguje."
 
 #: src/Admin/SitesView.php
 msgid "Saved settings"
@@ -1734,10 +1822,6 @@ msgstr "naposledy %s zpět"
 #: src/Admin/SitesView.php
 msgid "Run"
 msgstr "Spustit"
-
-#: src/Admin/SitesView.php
-msgid "Edit"
-msgstr "Upravit"
 
 #. translators: %s: name of the saved settings.
 #: src/Admin/SitesView.php
@@ -1805,28 +1889,12 @@ msgid "On the other site: Tools → Warp → Settings → Copy."
 msgstr "Na druhém webu: Nástroje → Warp → Nastavení → Kopírovat."
 
 #: src/Admin/SitesView.php
-msgid "Server password (optional)"
-msgstr "Heslo serveru (volitelné)"
-
-#: src/Admin/SitesView.php
 msgid "Fill in only when the other site is protected by a server password (HTTP authentication), typically a development or staging site."
 msgstr "Vyplňte, jen když je druhý web chráněný heslem serveru (HTTP autorizace), typicky vývojový nebo testovací web."
 
 #: src/Admin/SitesView.php
-msgid "User name"
-msgstr "Uživatelské jméno"
-
-#: src/Admin/SitesView.php
-msgid "Password"
-msgstr "Heslo"
-
-#: src/Admin/SitesView.php
 msgid "Moving a site to another hosting with the same domain?"
 msgstr "Stěhujete web na jiný hosting se stejnou doménou?"
-
-#: src/Admin/SitesView.php
-msgid "IP address of the other server"
-msgstr "IP adresa druhého serveru"
 
 #: src/Admin/SitesView.php
 msgid "Warp then connects to this server instead of the one the domain leads to, like an entry in the hosts file on your computer. Leave empty otherwise."
@@ -2398,13 +2466,21 @@ msgstr "Příprava řádků k importu: %s"
 msgid "The SQL file cannot be read: %s"
 msgstr "Soubor SQL nejde přečíst: %s"
 
+#: src/Sites/Connection.php
+msgid "Production"
+msgstr "Produkce"
+
+#: src/Sites/Connection.php
+msgid "Staging"
+msgstr "Staging"
+
+#: src/Sites/Connection.php
+msgid "Development"
+msgstr "Vývoj"
+
 #: src/Sites/Connector.php
 msgid "This is not a valid Warp key. Copy the whole key from the Settings tab of the other site."
 msgstr "Tohle není platný klíč Warpu. Zkopírujte celý klíč ze záložky Nastavení druhého webu."
-
-#: src/Sites/Connector.php
-msgid "The IP address is not valid."
-msgstr "IP adresa není platná."
 
 #: src/Sites/SavedSettings.php
 msgid "Enter a name for the settings."

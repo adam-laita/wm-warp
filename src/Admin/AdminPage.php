@@ -189,7 +189,7 @@ final class AdminPage {
 
 			<div class="wm-warp__content">
 				<?php
-				$connection = 'migrate' === $view && isset( $_GET['connection'] ) ? $this->outgoing->get( sanitize_key( wp_unslash( $_GET['connection'] ) ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$connection = in_array( $view, array( 'migrate', 'edit' ), true ) && isset( $_GET['connection'] ) ? $this->outgoing->get( sanitize_key( wp_unslash( $_GET['connection'] ) ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$direction  = isset( $_GET['direction'] ) && Runner::PUSH === $_GET['direction'] ? Runner::PUSH : Runner::PULL; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 				$package = isset( $_GET['package'] ) ? sanitize_key( wp_unslash( $_GET['package'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -209,6 +209,8 @@ final class AdminPage {
 					( new MigrationView( $this->identity ) )->render_import( $package );
 				} elseif ( 'transfer' === $current ) {
 					( new TransferView() )->render();
+				} elseif ( null !== $connection && 'edit' === $view ) {
+					( new SitesView( $this->outgoing ) )->render_edit( $connection, $flash );
 				} elseif ( null !== $connection ) {
 					( new MigrationView( $this->identity ) )->render( $connection, $direction );
 				} elseif ( 'connect' === $view ) {

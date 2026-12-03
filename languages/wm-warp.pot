@@ -43,6 +43,24 @@ msgstr ""
 msgid "The site %s is connected."
 msgstr ""
 
+#: src/Admin/Actions.php
+msgid "This site is no longer connected."
+msgstr ""
+
+#: src/Admin/Actions.php src/Sites/Connector.php
+msgid "The IP address is not valid."
+msgstr ""
+
+#. translators: %s: error message.
+#: src/Admin/Actions.php
+msgid "The changes were not saved, Warp could not reach the site with them: %s"
+msgstr ""
+
+#. translators: %s: name of the site.
+#: src/Admin/Actions.php
+msgid "The changes of the site %s are saved."
+msgstr ""
+
 #. translators: %s: name of the site.
 #: src/Admin/Actions.php
 msgid "The site %s is disconnected."
@@ -1087,7 +1105,7 @@ msgstr ""
 msgid "Save settings"
 msgstr ""
 
-#: src/Admin/MigrationView.php
+#: src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Save changes"
 msgstr ""
 
@@ -1694,6 +1712,10 @@ msgstr ""
 msgid "%1$s %2$s ago · %3$s"
 msgstr ""
 
+#: src/Admin/SitesView.php
+msgid "Edit"
+msgstr ""
+
 #. translators: %s: name of the site.
 #: src/Admin/SitesView.php
 msgid "Disconnect %s? To connect it again you will need its key."
@@ -1701,6 +1723,72 @@ msgstr ""
 
 #: src/Admin/SitesView.php
 msgid "Disconnect"
+msgstr ""
+
+#. translators: %s: domain of the site.
+#: src/Admin/SitesView.php
+msgid "Edit %s"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Name"
+msgstr ""
+
+#. translators: %s: name of the other site.
+#: src/Admin/SitesView.php
+msgid "Your own name of the site in Warp. Leave empty to use the name of the site: %s."
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Environment"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "A colored label in the list of sites and in the migration form, so you do not push to production by mistake."
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "No label"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Server password (optional)"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Only when the site is protected by a server password (HTTP authentication). An empty user name removes the password."
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "User name"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Password"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "unchanged"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "IP address of the other server"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Only when moving a site to another hosting with the same domain: Warp then connects to this server instead of the one the domain leads to. Leave empty otherwise."
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Check the HTTPS certificate"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Turn off only when you know why the certificate is invalid, e.g. a local site or a new hosting before the domain is moved. Warp data stay signed and encrypted."
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "When you change how Warp reaches the site, it tries the connection first and saves only when it works."
 msgstr ""
 
 #: src/Admin/SitesView.php
@@ -1718,10 +1806,6 @@ msgstr ""
 
 #: src/Admin/SitesView.php
 msgid "Run"
-msgstr ""
-
-#: src/Admin/SitesView.php
-msgid "Edit"
 msgstr ""
 
 #. translators: %s: name of the saved settings.
@@ -1790,27 +1874,11 @@ msgid "On the other site: Tools → Warp → Settings → Copy."
 msgstr ""
 
 #: src/Admin/SitesView.php
-msgid "Server password (optional)"
-msgstr ""
-
-#: src/Admin/SitesView.php
 msgid "Fill in only when the other site is protected by a server password (HTTP authentication), typically a development or staging site."
 msgstr ""
 
 #: src/Admin/SitesView.php
-msgid "User name"
-msgstr ""
-
-#: src/Admin/SitesView.php
-msgid "Password"
-msgstr ""
-
-#: src/Admin/SitesView.php
 msgid "Moving a site to another hosting with the same domain?"
-msgstr ""
-
-#: src/Admin/SitesView.php
-msgid "IP address of the other server"
 msgstr ""
 
 #: src/Admin/SitesView.php
@@ -2381,12 +2449,20 @@ msgstr ""
 msgid "The SQL file cannot be read: %s"
 msgstr ""
 
-#: src/Sites/Connector.php
-msgid "This is not a valid Warp key. Copy the whole key from the Settings tab of the other site."
+#: src/Sites/Connection.php
+msgid "Production"
+msgstr ""
+
+#: src/Sites/Connection.php
+msgid "Staging"
+msgstr ""
+
+#: src/Sites/Connection.php
+msgid "Development"
 msgstr ""
 
 #: src/Sites/Connector.php
-msgid "The IP address is not valid."
+msgid "This is not a valid Warp key. Copy the whole key from the Settings tab of the other site."
 msgstr ""
 
 #: src/Sites/SavedSettings.php

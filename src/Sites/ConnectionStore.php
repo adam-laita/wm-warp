@@ -126,6 +126,8 @@ final class ConnectionStore {
 			'ip'            => $connection->ip,
 			'verify_tls'    => $connection->verify_tls,
 			'remote'        => $connection->remote,
+			'label'         => $connection->label,
+			'environment'   => $connection->environment,
 		);
 
 		update_option( $this->option, $raw, false );
@@ -203,7 +205,9 @@ final class ConnectionStore {
 			$password,
 			self::string( $record, 'ip' ),
 			! isset( $record['verify_tls'] ) || (bool) $record['verify_tls'],
-			isset( $record['remote'] ) && is_array( $record['remote'] ) ? $record['remote'] : array()
+			isset( $record['remote'] ) && is_array( $record['remote'] ) ? $record['remote'] : array(),
+			self::string( $record, 'label' ),
+			isset( Connection::environments()[ self::string( $record, 'environment' ) ] ) ? self::string( $record, 'environment' ) : ''
 		);
 	}
 
