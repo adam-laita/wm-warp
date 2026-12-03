@@ -25,9 +25,15 @@ final class DbOptions {
 	public const TRASH      = 'trash';
 
 	/**
+	 * Logs, statistics and caches (4.13 B): the finished actions of Action Scheduler are left out as rows,
+	 * the tables of the catalog are kept by the target (self::$keep).
+	 */
+	public const LOGS = Catalog::LOGS;
+
+	/**
 	 * Row filters in a fixed order.
 	 */
-	public const FILTERS = array( self::TRANSIENTS, self::SPAM, self::OEMBED, self::REVISIONS, self::TRASH );
+	public const FILTERS = array( self::TRANSIENTS, self::SPAM, self::OEMBED, self::REVISIONS, self::TRASH, self::LOGS );
 
 	/**
 	 * Filters checked in a new form.
@@ -42,12 +48,20 @@ final class DbOptions {
 	 * @param bool     $guid         Whether find & replace changes the GUID of posts.
 	 * @param bool     $keep_plugins Whether the target keeps its list of active plugins.
 	 * @param bool     $keep_users   Whether the target keeps its users (users and usermeta are not migrated).
+	 * @param bool     $keep_env     Whether the target keeps the settings of its environment (4.13 C).
+	 * @param bool     $protect      Whether the target keeps the data of visitors created on it (4.14).
+	 * @param string[] $keep         Source tables the target keeps: not migrated, created empty when the
+	 *                               target does not have them. Set when the tables are known.
+	 * @phpstan-param list<string> $keep
 	 */
 	public function __construct(
 		public readonly array $filters = self::DEFAULT_FILTERS,
 		public readonly bool $guid = true,
 		public readonly bool $keep_plugins = false,
-		public readonly bool $keep_users = false
+		public readonly bool $keep_users = false,
+		public readonly bool $keep_env = false,
+		public readonly bool $protect = false,
+		public readonly array $keep = array()
 	) {}
 
 	/**
@@ -57,12 +71,16 @@ final class DbOptions {
 	 */
 	public static function from_array( array $data ): self {
 		$filters = is_array( $data['filters'] ?? null ) ? $data['filters'] : array();
+		$keep    = is_array( $data['keep'] ?? null ) ? array_values( array_filter( $data['keep'], 'is_string' ) ) : array();
 
 		return new self(
 			self::clean( $filters ),
 			false !== ( $data['guid'] ?? true ),
 			true === ( $data['keep_plugins'] ?? false ),
-			true === ( $data['keep_users'] ?? false )
+			true === ( $data['keep_users'] ?? false ),
+			true === ( $data['keep_env'] ?? false ),
+			true === ( $data['protect'] ?? false ),
+			$keep
 		);
 	}
 
@@ -79,7 +97,7 @@ final class DbOptions {
 	/**
 	 * Data for the state of a run.
 	 *
-	 * @return array{filters: list<string>, guid: bool, keep_plugins: bool, keep_users: bool}
+	 * @return array{filters: list<string>, guid: bool, keep_plugins: bool, keep_users: bool, keep_env: bool, protect: bool, keep: list<string>}
 	 */
 	public function to_array(): array {
 		return array(
@@ -87,7 +105,34 @@ final class DbOptions {
 			'guid'         => $this->guid,
 			'keep_plugins' => $this->keep_plugins,
 			'keep_users'   => $this->keep_users,
+			'keep_env'     => $this->keep_env,
+			'protect'      => $this->protect,
+			'keep'         => $this->keep,
 		);
+	}
+
+	/**
+	 * The same options with the source tables the target keeps.
+	 *
+	 * @param string[] $keep Source table names.
+	 * @phpstan-param list<string> $keep
+	 */
+	public function with_keep( array $keep ): self {
+		return new self( $this->filters, $this->guid, $this->keep_plugins, $this->keep_users, $this->keep_env, $this->protect, $keep );
+	}
+
+	/**
+	 * The same options without row filters (they are applied on the source).
+	 */
+	public function without_filters(): self {
+		return new self( array(), $this->guid, $this->keep_plugins, $this->keep_users, $this->keep_env, $this->protect, $this->keep );
+	}
+
+	/**
+	 * Whether the target has to know the options of Warp 0.11 (an older Warp would ignore them silently).
+	 */
+	public function needs_target_support(): bool {
+		return $this->keep_env || $this->protect || array() !== $this->keep;
 	}
 
 	/**
@@ -104,6 +149,29 @@ final class DbOptions {
 		}
 
 		return array_values( array_diff( $names, array( $prefix . 'users', $prefix . 'usermeta' ) ) );
+	}
+
+	/**
+	 * Source tables of the catalog the target keeps with these options (logs, environment, data of visitors).
+	 *
+	 * @param string[] $names  Table names on the source.
+	 * @phpstan-param list<string> $names
+	 * @param string   $prefix Base table prefix of the source.
+	 * @return list<string>
+	 */
+	public function catalog_tables( array $names, string $prefix ): array {
+		$kinds = array();
+		if ( in_array( self::LOGS, $this->filters, true ) ) {
+			$kinds[] = Catalog::LOGS;
+		}
+		if ( $this->keep_env ) {
+			$kinds[] = Catalog::ENV;
+		}
+		if ( $this->protect ) {
+			$kinds[] = Catalog::PROTECT;
+		}
+
+		return array() === $kinds ? array() : Catalog::kept_tables( $names, $prefix, $kinds );
 	}
 
 	/**
@@ -176,6 +244,12 @@ final class DbOptions {
 				}
 				break;
 
+			case 'actionscheduler_actions':
+				if ( $has( self::LOGS ) ) {
+					$result[] = "`status` NOT IN ('" . implode( "', '", Catalog::DONE_ACTIONS ) . "')";
+				}
+				break;
+
 			case 'commentmeta':
 				$related = $resolve( $site . 'comments' );
 				if ( $has( self::SPAM ) && '' !== $related ) {
@@ -197,12 +271,13 @@ final class DbOptions {
 	 */
 	public static function delete_order( array $tables, string $prefix ): array {
 		$rank = array(
-			'postmeta'    => 0,
-			'commentmeta' => 0,
-			'options'     => 1,
-			'sitemeta'    => 1,
-			'posts'       => 2,
-			'comments'    => 2,
+			'postmeta'                => 0,
+			'commentmeta'             => 0,
+			'options'                 => 1,
+			'sitemeta'                => 1,
+			'actionscheduler_actions' => 1,
+			'posts'                   => 2,
+			'comments'                => 2,
 		);
 
 		$chosen = array_values( array_filter( $tables, static fn( string $table ): bool => isset( $rank[ self::kind( $table, $prefix )[0] ] ) ) );
@@ -242,7 +317,8 @@ final class DbOptions {
 	 *
 	 * @param string $table  Table name.
 	 * @param string $prefix Base table prefix.
-	 * @return array{0: string, 1: string} Kind (options, sitemeta, posts, postmeta, comments, commentmeta)
+	 * @return array{0: string, 1: string} Kind (options, sitemeta, posts, postmeta, comments, commentmeta,
+	 *                                     actionscheduler_actions)
 	 *                                     or empty, and the table prefix of the site.
 	 */
 	private static function kind( string $table, string $prefix ): array {
@@ -250,7 +326,7 @@ final class DbOptions {
 			return array( 'sitemeta', $prefix );
 		}
 
-		if ( 1 === preg_match( '/^' . preg_quote( $prefix, '/' ) . '((?:\d+_)?)(options|posts|postmeta|comments|commentmeta)$/', $table, $match ) ) {
+		if ( 1 === preg_match( '/^' . preg_quote( $prefix, '/' ) . '((?:\d+_)?)(options|posts|postmeta|comments|commentmeta|actionscheduler_actions)$/', $table, $match ) ) {
 			return array( $match[2], $prefix . $match[1] );
 		}
 

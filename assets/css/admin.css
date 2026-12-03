@@ -1123,6 +1123,12 @@
 	display: block;
 }
 
+.wm-warp__option .wm-warp__found {
+	margin-top: 0.15rem;
+	color: rgb(var(--wm-warp-purple-dark));
+	font-style: normal;
+}
+
 .wm-warp__tables select {
 	width: 100%;
 	max-width: 36rem;

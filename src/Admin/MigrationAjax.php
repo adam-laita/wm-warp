@@ -209,11 +209,14 @@ final class MigrationAjax {
 		$replaces   = isset( $_POST['replace'] ) && is_array( $_POST['replace'] ) ? array_values( wp_unslash( $_POST['replace'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Replacement is used as data, exactly as typed.
 		$cases      = isset( $_POST['case'] ) && is_array( $_POST['case'] ) ? array_map( 'absint', wp_unslash( $_POST['case'] ) ) : array();
 		$regexes    = isset( $_POST['regex'] ) && is_array( $_POST['regex'] ) ? array_map( 'absint', wp_unslash( $_POST['regex'] ) ) : array();
+		$skip       = isset( $_POST['skip'] ) && is_array( $_POST['skip'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['skip'] ) ) : array();
 		$options    = new DbOptions(
-			DbOptions::clean( isset( $_POST['skip'] ) && is_array( $_POST['skip'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['skip'] ) ) : array() ),
+			DbOptions::clean( ! empty( $_POST['skip_logs'] ) ? array_merge( $skip, array( DbOptions::LOGS ) ) : array_diff( $skip, array( DbOptions::LOGS ) ) ),
 			! empty( $_POST['guid'] ),
 			! empty( $_POST['keep_plugins'] ),
-			! empty( $_POST['keep_users'] )
+			! empty( $_POST['keep_users'] ),
+			! empty( $_POST['keep_env'] ),
+			! empty( $_POST['protect'] )
 		);
 		// phpcs:enable
 

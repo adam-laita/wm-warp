@@ -883,6 +883,34 @@ msgid "this site"
 msgstr "tento web"
 
 #: src/Admin/MigrationView.php
+msgid "The sites have no known logs or caches."
+msgstr "Na webech nejsou žádné známé logy ani cache."
+
+#. translators: %s: names of plugins.
+#: src/Admin/MigrationView.php
+msgid "Found: %s"
+msgstr "Nalezeno: %s"
+
+#. translators: 1: names of plugins, 2: size on the source.
+#: src/Admin/MigrationView.php
+msgid "Found: %1$s · %2$s on the source"
+msgstr "Nalezeno: %1$s · %2$s na zdroji"
+
+#: src/Admin/MigrationView.php
+msgid "The target has no known licences or settings of its environment."
+msgstr "Cíl nemá žádné známé licence ani nastavení prostředí."
+
+#. translators: %s: names of plugins.
+#. translators: %s: names of plugins and data.
+#: src/Admin/MigrationView.php
+msgid "On the target: %s"
+msgstr "Na cíli: %s"
+
+#: src/Admin/MigrationView.php
+msgid "The target has no known data of visitors."
+msgstr "Cíl nemá žádná známá data návštěvníků."
+
+#: src/Admin/MigrationView.php
 msgid "Export this site to a package"
 msgstr "Export tohoto webu do balíčku"
 
@@ -1265,6 +1293,42 @@ msgstr "Zachovat uživatele cíle"
 #: src/Admin/MigrationView.php
 msgid "Users and their settings are not migrated. Posts whose author is missing on the target are listed in the result."
 msgstr "Uživatelé a jejich nastavení se nepřenesou. Příspěvky, jejichž autor na cíli chybí, uvede výsledek."
+
+#: src/Admin/MigrationView.php
+msgid "Leave out logs, statistics and caches"
+msgstr "Vynechat logy, statistiky a cache"
+
+#: src/Admin/MigrationView.php
+msgid "Known tables of logs, statistics and caches are not migrated, the target keeps its own; finished background tasks are left out, pending ones are migrated. A missing table is created empty."
+msgstr "Známé tabulky logů, statistik a cache se nepřenesou, cíl si nechá svoje; hotové úlohy na pozadí se vynechají, čekající se přenesou. Chybějící tabulka se vytvoří prázdná."
+
+#: src/Admin/MigrationView.php
+msgid "logs kept on the target"
+msgstr "logy cíle zachované"
+
+#: src/Admin/MigrationView.php
+msgid "Keep the settings of the environment on the target"
+msgstr "Zachovat nastavení prostředí na cíli"
+
+#: src/Admin/MigrationView.php
+msgid "Licences, the connection to MainWP, SMTP, cache and firewall settings of known plugins stay as they are on the target. The connection to MainWP is kept always."
+msgstr "Licence, připojení k MainWP, SMTP, nastavení cache a firewallu známých pluginů zůstanou na cíli, jak jsou. Připojení k MainWP se zachová vždy."
+
+#: src/Admin/MigrationView.php
+msgid "environment of the target kept"
+msgstr "prostředí cíle zachované"
+
+#: src/Admin/MigrationView.php
+msgid "Protect data created on the target"
+msgstr "Chránit data vzniklá na cíli"
+
+#: src/Admin/MigrationView.php
+msgid "Form entries and comments of visitors are not replaced, the target keeps its own. Content changed on the target (posts, pages) is still replaced."
+msgstr "Odeslané formuláře a komentáře návštěvníků se nepřepíšou, cíl si nechá svoje. Obsah upravený na cíli (příspěvky, stránky) se přepíše i tak."
+
+#: src/Admin/MigrationView.php
+msgid "data of the target protected"
+msgstr "data cíle chráněná"
 
 #: src/Admin/MigrationView.php
 msgid "automatic"
@@ -2049,6 +2113,10 @@ msgstr "Hledání souborů: %1$s souborů, %2$s"
 #: src/Backup/FileBackup.php
 msgid "File %1$s of %2$s (%3$s of %4$s)"
 msgstr "Soubor %1$s z %2$s (%3$s z %4$s)"
+
+#: src/Database/Catalog.php
+msgid "Comments"
+msgstr "Komentáře"
 
 #. translators: %s: path of a plugin or theme.
 #: src/Migration/FileRun.php

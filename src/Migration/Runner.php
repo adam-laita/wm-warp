@@ -732,12 +732,17 @@ final class Runner {
 		$kept   = $options->tables( array_map( static fn( TableInfo $table ): string => $table->name, $tables ), (string) $state['source_prefix'] );
 		$tables = array_values( array_filter( $tables, static fn( TableInfo $table ): bool => in_array( $table->name, $kept, true ) ) );
 
-		if ( array() === $tables ) {
+		// Tables of the catalog the target keeps (4.13, 4.14): the target creates only the missing ones, empty.
+		$keep     = $options->catalog_tables( array_map( static fn( TableInfo $table ): string => $table->name, $tables ), (string) $state['source_prefix'] );
+		$transfer = array_values( array_filter( $tables, static fn( TableInfo $table ): bool => ! in_array( $table->name, $keep, true ) ) );
+
+		if ( array() === $transfer ) {
 			throw new \RuntimeException( __( 'No table is chosen for the migration.', 'wm-warp' ) );
 		}
 
 		// Rows of a package are filtered on this site before the swap; other sources never send them.
-		$target = new DbOptions( self::IMPORT === $state['direction'] ? $options->filters : array(), $options->guid, $options->keep_plugins, $options->keep_users );
+		$target = $options->with_keep( $keep );
+		$target = self::IMPORT === $state['direction'] ? $target : $target->without_filters();
 
 		if ( self::here( $state ) ) {
 			Importer::begin( (string) $state['id'], (string) $state['site'], (string) $state['source_prefix'], $tables, (string) ( $state['time_zone'] ?? '' ), $target );
@@ -754,12 +759,13 @@ final class Runner {
 				)
 			);
 
-			if ( self::PUSH === $state['direction'] && $options->keep_plugins && ! is_array( $begun['data']['options'] ?? null ) ) {
+			$understood = is_array( $begun['data']['options'] ?? null ) ? $begun['data']['options'] : null;
+			if ( ( $options->keep_plugins && null === $understood ) || ( $target->needs_target_support() && ! isset( $understood['keep_env'] ) ) ) {
 				throw new ClientError( 'outdated', self::outdated( $state ) );
 			}
 		}
 
-		$state['tables'] = array_map(
+		$state['tables']      = array_map(
 			static fn( TableInfo $table ): array => array(
 				'info'   => $table->to_array(),
 				'cursor' => array(),
@@ -767,9 +773,10 @@ final class Runner {
 				'bytes'  => 0,
 				'done'   => false,
 			),
-			$tables
+			$transfer
 		);
-		$state['phase']  = 'tables';
+		$state['kept_tables'] = $keep;
+		$state['phase']       = 'tables';
 
 		return $state;
 	}
@@ -820,7 +827,10 @@ final class Runner {
 			);
 			$offset   = 0;
 
-			if ( self::PULL === $state['direction'] && array() !== self::options( $state )->filters && ! is_array( $response['data']['filters'] ?? null ) ) {
+			// The source must apply every filter asked for; an older Warp leaves out unknown ones silently.
+			$asked = self::IMPORT === $state['direction'] ? array() : self::options( $state )->filters;
+			$done  = is_array( $response['data']['filters'] ?? null ) ? $response['data']['filters'] : null;
+			if ( self::PULL === $state['direction'] && array() !== $asked && ( null === $done || array() !== array_diff( $asked, $done ) ) ) {
 				throw new ClientError( 'outdated', self::outdated( $state ) );
 			}
 
@@ -1105,15 +1115,16 @@ final class Runner {
 				'run'     => (string) $state['id'],
 				'peer'    => (string) $state['host'],
 				'details' => array(
-					'database' => (bool) $state['database'],
-					'files'    => is_array( $state['files'] ) ? array_map( static fn( array $group ): string => $group['mode'], FileRun::groups( $state['files'] ) ) : array(),
-					'tables'   => count( (array) $state['tables'] ),
-					'rows'     => (int) $state['rows'],
-					'bytes'    => (int) $state['bytes'],
-					'kept'     => is_array( $state['kept'] ?? null ) ? $state['kept'] : array(),
-					'options'  => true === $state['database'] ? self::options( $state )->to_array() : array(),
-					'seconds'  => max( 0, (int) $state['finished'] - (int) $state['started'] ),
-					'timing'   => Timing::merge( $state['timing'] ?? array(), Timing::drain() ),
+					'database'    => (bool) $state['database'],
+					'files'       => is_array( $state['files'] ) ? array_map( static fn( array $group ): string => $group['mode'], FileRun::groups( $state['files'] ) ) : array(),
+					'tables'      => count( (array) $state['tables'] ),
+					'rows'        => (int) $state['rows'],
+					'bytes'       => (int) $state['bytes'],
+					'kept'        => is_array( $state['kept'] ?? null ) ? $state['kept'] : array(),
+					'kept_tables' => is_array( $state['kept_tables'] ?? null ) ? $state['kept_tables'] : array(),
+					'options'     => true === $state['database'] ? self::options( $state )->to_array() : array(),
+					'seconds'     => max( 0, (int) $state['finished'] - (int) $state['started'] ),
+					'timing'      => Timing::merge( $state['timing'] ?? array(), Timing::drain() ),
 				),
 			)
 		);

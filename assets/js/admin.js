@@ -520,8 +520,10 @@
 				}
 				var list = values( name );
 				if ( 'checkbox' === field.type || 'radio' === field.type ) {
-					// A radio group that was not saved (a new field) keeps its default.
-					if ( 'radio' !== field.type || saved[ name ] ) {
+					// A radio group that was not saved (a new field) keeps its default, and so do the smart
+					// options in settings saved before them.
+					var fresh = field.hasAttribute( 'data-wm-warp-smart' ) && ! saved.smart;
+					if ( ! fresh && ( 'radio' !== field.type || saved[ name ] ) ) {
 						field.checked = -1 !== list.indexOf( field.value );
 					}
 				} else if ( 'SELECT' === field.tagName && field.multiple ) {

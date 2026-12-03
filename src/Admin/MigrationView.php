@@ -13,6 +13,7 @@ use WM\Warp\Api\Client;
 use WM\Warp\Api\ClientError;
 use WM\Warp\Api\Endpoint;
 use WM\Warp\Api\Environment;
+use WM\Warp\Database\Catalog;
 use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\ReplaceRule;
 use WM\Warp\Database\Schema;
@@ -64,10 +65,13 @@ final class MigrationView {
 		}
 		$tables = array();
 		$items  = array();
+		$others = array();
 
 		try {
 			$tables = $pull ? $this->remote_tables( $connection ) : Schema::tables();
 			$items  = $this->items( $connection, $pull );
+			// Tables of the target of a push, for the summary of the smart options (4.13, 4.14).
+			$others = $pull ? Schema::tables() : $this->remote_tables( $connection );
 		} catch ( ClientError $exception ) {
 			$error = $exception->getMessage();
 			Log::exception(
@@ -114,8 +118,74 @@ final class MigrationView {
 				'open_url'   => $pull ? '' : $connection->url,
 				'saved'      => $saved,
 				'autostart'  => null !== $saved && $run,
+				'smart'      => self::smart( $tables, self::text( $source, 'prefix' ), $others, self::text( $target, 'prefix' ), self::active( $items['plugins_target'] ?? array() ) ),
 			)
 		);
+	}
+
+	/**
+	 * What the smart options would keep (4.13 B, C, 4.14), one short line for each.
+	 *
+	 * @param array[]  $source_tables Tables of the source.
+	 * @phpstan-param list<array{name: string, rows: int, bytes: int}> $source_tables
+	 * @param string   $source_prefix Table prefix of the source.
+	 * @param array[]  $target_tables Tables of the target.
+	 * @phpstan-param list<array{name: string, rows: int, bytes: int}> $target_tables
+	 * @param string   $target_prefix Table prefix of the target.
+	 * @param string[] $plugins       Active plugins of the target.
+	 * @phpstan-param list<string> $plugins
+	 * @return array{logs: string, env: string, protect: string}
+	 */
+	private static function smart( array $source_tables, string $source_prefix, array $target_tables, string $target_prefix, array $plugins ): array {
+		$source_names = array_map( static fn( array $table ): string => $table['name'], $source_tables );
+		$target_names = array_map( static fn( array $table ): string => $table['name'], $target_tables );
+
+		$logs  = array_values( array_unique( array_merge( Catalog::labels_by_tables( Catalog::LOGS, $source_names, $source_prefix ), Catalog::labels_by_tables( Catalog::LOGS, $target_names, $target_prefix ) ) ) );
+		$kept  = Catalog::kept_tables( $source_names, $source_prefix, array( Catalog::LOGS ) );
+		$bytes = 0;
+		foreach ( $source_tables as $table ) {
+			if ( in_array( $table['name'], $kept, true ) ) {
+				$bytes += $table['bytes'];
+			}
+		}
+
+		$env     = Catalog::labels_by_plugins( $plugins );
+		$protect = Catalog::labels_by_tables( Catalog::PROTECT, $target_names, $target_prefix );
+
+		return array(
+			'logs'    => match ( true ) {
+				array() === $logs => __( 'The sites have no known logs or caches.', 'wm-warp' ),
+				/* translators: %s: names of plugins. */
+				0 === $bytes      => sprintf( __( 'Found: %s', 'wm-warp' ), implode( ', ', $logs ) ),
+				/* translators: 1: names of plugins, 2: size on the source. */
+				default           => sprintf( __( 'Found: %1$s · %2$s on the source', 'wm-warp' ), implode( ', ', $logs ), size_format( $bytes, 1 ) ),
+			},
+			'env'     => array() === $env
+				? __( 'The target has no known licences or settings of its environment.', 'wm-warp' )
+				/* translators: %s: names of plugins. */
+				: sprintf( __( 'On the target: %s', 'wm-warp' ), implode( ', ', $env ) ),
+			'protect' => array() === $protect
+				? __( 'The target has no known data of visitors.', 'wm-warp' )
+				/* translators: %s: names of plugins and data. */
+				: sprintf( __( 'On the target: %s', 'wm-warp' ), implode( ', ', $protect ) ),
+		);
+	}
+
+	/**
+	 * Folders of the active plugins in a list of plugins (Items::plugins(), files/items).
+	 *
+	 * @param array<mixed> $plugins Plugins.
+	 * @return list<string>
+	 */
+	private static function active( array $plugins ): array {
+		$active = array();
+		foreach ( $plugins as $plugin ) {
+			if ( is_array( $plugin ) && true === ( $plugin['active'] ?? false ) && is_string( $plugin['item'] ?? null ) ) {
+				$active[] = $plugin['item'];
+			}
+		}
+
+		return $active;
 	}
 
 	/**
@@ -243,6 +313,7 @@ final class MigrationView {
 				'available'  => array_merge( array() === $tables ? array() : array( 'database' ), array_keys( $files ) ),
 				'host'       => AdminPage::host( self::text( $source, 'home' ) ),
 				'open_url'   => '',
+				'smart'      => self::smart( $tables, self::text( $source, 'prefix' ), Schema::tables(), self::text( $local, 'prefix' ), self::active( Items::plugins() ) ),
 			)
 		);
 	}
@@ -385,7 +456,7 @@ final class MigrationView {
 						</select>
 						<p class="description"><?php esc_html_e( 'Hold Ctrl (Cmd on a Mac) to select more tables.', 'wm-warp' ); ?></p>
 					</div>
-					<?php self::render_options( $kind, ! empty( $page['restore'] ) ); ?>
+					<?php self::render_options( $kind, ! empty( $page['restore'] ), is_array( $page['smart'] ?? null ) ? $page['smart'] : array() ); ?>
 					</div>
 				</fieldset>
 
@@ -534,10 +605,11 @@ final class MigrationView {
 	 *
 	 * A restore of a backup brings back exactly what was backed up, so it has no options.
 	 *
-	 * @param string $kind    Kind of the run.
-	 * @param bool   $restore Whether the import restores a backup.
+	 * @param string                $kind    Kind of the run.
+	 * @param bool                  $restore Whether the import restores a backup.
+	 * @param array<string, string> $smart   What the smart options would keep (self::smart()).
 	 */
-	private static function render_options( string $kind, bool $restore ): void {
+	private static function render_options( string $kind, bool $restore, array $smart = array() ): void {
 		if ( $restore ) {
 			?>
 			<input type="hidden" name="guid" value="1">
@@ -585,6 +657,26 @@ final class MigrationView {
 						<span><?php esc_html_e( 'Keep the users of the target', 'wm-warp' ); ?>
 						<span class="description"><?php esc_html_e( 'Users and their settings are not migrated. Posts whose author is missing on the target are listed in the result.', 'wm-warp' ); ?></span></span>
 					</label>
+					<?php
+					// Smart options (4.13 B, C, 4.14). The marker tells saved settings from before them: those keep the defaults.
+					$smart_options = array(
+						array( 'skip_logs', false, __( 'Leave out logs, statistics and caches', 'wm-warp' ), __( 'Known tables of logs, statistics and caches are not migrated, the target keeps its own; finished background tasks are left out, pending ones are migrated. A missing table is created empty.', 'wm-warp' ), __( 'logs kept on the target', 'wm-warp' ), $smart['logs'] ?? '' ),
+						array( 'keep_env', true, __( 'Keep the settings of the environment on the target', 'wm-warp' ), __( 'Licences, the connection to MainWP, SMTP, cache and firewall settings of known plugins stay as they are on the target. The connection to MainWP is kept always.', 'wm-warp' ), __( 'environment of the target kept', 'wm-warp' ), $smart['env'] ?? '' ),
+						array( 'protect', Runner::PUSH === $kind, __( 'Protect data created on the target', 'wm-warp' ), __( 'Form entries and comments of visitors are not replaced, the target keeps its own. Content changed on the target (posts, pages) is still replaced.', 'wm-warp' ), __( 'data of the target protected', 'wm-warp' ), $smart['protect'] ?? '' ),
+					);
+					?>
+					<input type="hidden" name="smart" value="1">
+					<?php foreach ( $smart_options as [ $name, $checked, $label, $help, $short, $found ] ) : ?>
+						<label class="wm-warp__option">
+							<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1"<?php checked( $checked ); ?> data-wm-warp-smart data-wm-warp-on="<?php echo esc_attr( $short ); ?>">
+							<span><?php echo esc_html( $label ); ?>
+							<span class="description"><?php echo esc_html( $help ); ?></span>
+							<?php if ( '' !== $found ) : ?>
+								<span class="description wm-warp__found"><?php echo esc_html( $found ); ?></span>
+							<?php endif; ?>
+							</span>
+						</label>
+					<?php endforeach; ?>
 				<?php endif; ?>
 			</div>
 		</details>

@@ -60,9 +60,19 @@ final class Importer {
 
 		self::drop_leftovers();
 
+		// Tables the target keeps (4.13, 4.14): left alone when they exist, otherwise created empty.
+		$keep     = ( $options ?? new DbOptions( array() ) )->keep;
+		$existing = array() === $keep ? array() : array_map( static fn( array $table ): string => $table['name'], Schema::tables() );
+
 		$entries = array();
 		foreach ( $tables as $table ) {
-			$live      = TableNames::retarget( $table->name, $source_prefix, $wpdb->base_prefix );
+			$live  = TableNames::retarget( $table->name, $source_prefix, $wpdb->base_prefix );
+			$empty = in_array( $table->name, $keep, true );
+
+			if ( $empty && in_array( $live, $existing, true ) ) {
+				continue;
+			}
+
 			$temp      = TableNames::temp( $live );
 			$rewritten = CreateRewriter::rewrite( $table->create, $temp, Db::is_mariadb(), array( Db::class, 'has_collation' ), $source_prefix, $wpdb->base_prefix );
 
@@ -79,6 +89,7 @@ final class Importer {
 				'collations'   => $rewritten['collations'],
 				'inserted'     => 0,
 				'existed'      => false,
+				'empty'        => $empty,
 			);
 		}
 
@@ -164,9 +175,11 @@ final class Importer {
 		foreach ( $state['tables'] as $entry ) {
 			$count = (int) Db::value( 'SELECT COUNT(*) FROM ' . Db::ident( (string) $entry['temp'] ) );
 
-			if ( ! isset( $expected[ $entry['source'] ] ) || $expected[ $entry['source'] ] !== $count ) {
+			$read = $expected[ $entry['source'] ] ?? ( true === ( $entry['empty'] ?? false ) ? 0 : null );
+
+			if ( $read !== $count ) {
 				throw new \UnexpectedValueException(
-					sprintf( 'Table %1$s: %2$d rows were read on the source, %3$d arrived.', $entry['source'], $expected[ $entry['source'] ] ?? 0, $count )
+					sprintf( 'Table %1$s: %2$d rows were read on the source, %3$d arrived.', $entry['source'], $read ?? 0, $count )
 				);
 			}
 
@@ -184,8 +197,12 @@ final class Importer {
 			$state['tables'][ $index ]['existed'] = in_array( $entry['live'], $existing, true );
 
 			if ( $wpdb->base_prefix . 'options' === $entry['live'] ) {
-				self::keep_options( (string) $entry['temp'], (string) $entry['live'], $state['tables'][ $index ]['existed'], $options->keep_plugins );
+				self::keep_options( (string) $entry['temp'], (string) $entry['live'], $state['tables'][ $index ]['existed'], $options->keep_plugins, $options->keep_env );
 			}
+		}
+
+		if ( $options->protect ) {
+			self::recount_comments( $state );
 		}
 
 		Db::query( 'SET SESSION foreign_key_checks = 0' );
@@ -498,13 +515,22 @@ final class Importer {
 	 * @param string $live         Current options table.
 	 * @param bool   $existed      Whether the current table exists.
 	 * @param bool   $keep_plugins Whether this site keeps its list of active plugins.
+	 * @param bool   $keep_env     Whether this site keeps the settings of its environment (licences,
+	 *                             connections, SMTP, cache; Catalog). The connection to MainWP is kept always.
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	private static function keep_options( string $temp, string $live, bool $existed, bool $keep_plugins = false ): void {
+	private static function keep_options( string $temp, string $live, bool $existed, bool $keep_plugins = false, bool $keep_env = false ): void {
 		$like = "`option_name` LIKE 'wm\\\\_warp\\\\_%'";
 
 		if ( $keep_plugins && $existed ) {
 			$like = "( {$like} OR `option_name` = 'active_plugins' )";
+		}
+
+		// Settings of the environment of this site. The ones of the source go even when this site has none:
+		// a pulled copy must not stay connected to MainWP of the source.
+		$env = Catalog::options_condition( $keep_env );
+		if ( '' !== $env ) {
+			$like = "( {$like} OR {$env} )";
 		}
 
 		Db::query( 'DELETE FROM ' . Db::ident( $temp ) . " WHERE {$like} OR `option_name` = 'rewrite_rules'" );
@@ -531,6 +557,34 @@ final class Importer {
 			Db::query( 'INSERT INTO ' . Db::ident( $temp ) . " (`option_name`, `option_value`, `autoload`) VALUES ('active_plugins', " . Db::quote( $value ) . ", 'yes')" );
 		} else {
 			Db::query( 'UPDATE ' . Db::ident( $temp ) . ' SET `option_value` = ' . Db::quote( $value ) . " WHERE `option_name` = 'active_plugins'" );
+		}
+	}
+
+	/**
+	 * Counts of approved comments of the replaced posts, from the comments this site kept (4.14).
+	 *
+	 * @param array<string, mixed> $state State.
+	 * @throws DatabaseError When the database reports an error.
+	 */
+	private static function recount_comments( array $state ): void {
+		global $wpdb;
+
+		$lives = array_map( static fn( array $entry ): string => (string) $entry['live'], $state['tables'] );
+
+		foreach ( $state['tables'] as $entry ) {
+			if ( 1 !== preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '((?:\d+_)?)posts$/', (string) $entry['live'], $match ) ) {
+				continue;
+			}
+
+			$comments = $wpdb->base_prefix . $match[1] . 'comments';
+			if ( in_array( $comments, $lives, true ) || null === Db::value( 'SHOW TABLES LIKE ' . Db::quote( $comments ) ) ) {
+				continue;
+			}
+
+			Db::query(
+				'UPDATE ' . Db::ident( (string) $entry['temp'] ) . ' p SET p.`comment_count` = (SELECT COUNT(*) FROM ' . Db::ident( $comments )
+				. " c WHERE c.`comment_post_ID` = p.`ID` AND c.`comment_approved` = '1')"
+			);
 		}
 	}
 

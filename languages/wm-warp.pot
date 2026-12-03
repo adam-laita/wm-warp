@@ -868,6 +868,34 @@ msgid "this site"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "The sites have no known logs or caches."
+msgstr ""
+
+#. translators: %s: names of plugins.
+#: src/Admin/MigrationView.php
+msgid "Found: %s"
+msgstr ""
+
+#. translators: 1: names of plugins, 2: size on the source.
+#: src/Admin/MigrationView.php
+msgid "Found: %1$s · %2$s on the source"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The target has no known licences or settings of its environment."
+msgstr ""
+
+#. translators: %s: names of plugins.
+#. translators: %s: names of plugins and data.
+#: src/Admin/MigrationView.php
+msgid "On the target: %s"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The target has no known data of visitors."
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "Export this site to a package"
 msgstr ""
 
@@ -1249,6 +1277,42 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "Users and their settings are not migrated. Posts whose author is missing on the target are listed in the result."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Leave out logs, statistics and caches"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Known tables of logs, statistics and caches are not migrated, the target keeps its own; finished background tasks are left out, pending ones are migrated. A missing table is created empty."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "logs kept on the target"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Keep the settings of the environment on the target"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Licences, the connection to MainWP, SMTP, cache and firewall settings of known plugins stay as they are on the target. The connection to MainWP is kept always."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "environment of the target kept"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Protect data created on the target"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Form entries and comments of visitors are not replaced, the target keeps its own. Content changed on the target (posts, pages) is still replaced."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "data of the target protected"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -2031,6 +2095,10 @@ msgstr ""
 #. translators: 1: files written, 2: number of files, 3: size written, 4: size of all files.
 #: src/Backup/FileBackup.php
 msgid "File %1$s of %2$s (%3$s of %4$s)"
+msgstr ""
+
+#: src/Database/Catalog.php
+msgid "Comments"
 msgstr ""
 
 #. translators: %s: path of a plugin or theme.
