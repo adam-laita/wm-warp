@@ -55,6 +55,11 @@ msgstr "Web %s je odpojený."
 msgid "The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well."
 msgstr "Web %s je tady odpojený, ale nepodařilo se s ním spojit. Odeberte tento web i na druhém webu v záložce Nastavení."
 
+#. translators: %s: name of the saved settings.
+#: src/Admin/Actions.php
+msgid "Settings “%s” deleted."
+msgstr "Nastavení „%s“ je smazané."
+
 #: src/Admin/Actions.php
 msgid "A new key was generated. The old key no longer works; connected sites keep working."
 msgstr "Byl vygenerován nový klíč. Starý klíč už neplatí, připojené weby fungují dál."
@@ -130,7 +135,7 @@ msgstr "Potvrdit"
 msgid "Undo"
 msgstr "Vrátit zpět"
 
-#: src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
+#: src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php src/Admin/SavedAjax.php
 msgid "Your session has expired. Reload the page."
 msgstr "Platnost přihlášení vypršela. Načtěte stránku znovu."
 
@@ -174,7 +179,7 @@ msgstr "Záloha stále běží. Odchodem ze stránky se zastaví."
 msgid "The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened."
 msgstr "Server požadavek ukončil chybou (HTTP %s). Načtěte stránku znovu: co se stalo, ukáže historie záloh níže."
 
-#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Database"
 msgstr "Databáze"
 
@@ -240,7 +245,7 @@ msgstr "Bez jádra"
 msgid "wp-content and the configuration, without the files of WordPress itself (as a migration)."
 msgstr "wp-content a konfigurace, bez souborů samotného WordPressu (stejně jako migrace)."
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Media"
 msgstr "Média"
 
@@ -248,7 +253,7 @@ msgstr "Média"
 msgid "The uploads folder."
 msgstr "Složka uploads."
 
-#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Plugins"
 msgstr "Pluginy"
 
@@ -256,7 +261,7 @@ msgstr "Pluginy"
 msgid "Plugins and must-use plugins."
 msgstr "Pluginy a must-use pluginy."
 
-#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Themes"
 msgstr "Šablony"
 
@@ -402,11 +407,11 @@ msgstr "Na tomto serveru nejsou žádné zálohy."
 msgid "Backup"
 msgstr "Záloha"
 
-#: src/Admin/BackupsView.php src/Admin/TransferView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php src/Admin/TransferView.php
 msgid "Contents"
 msgstr "Obsah"
 
-#: src/Admin/BackupsView.php src/Admin/TransferView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php src/Admin/TransferView.php
 msgid "Size"
 msgstr "Velikost"
 
@@ -438,7 +443,7 @@ msgstr "Obnovit tuto zálohu? Nejdřív vyberete média, pluginy nebo šablony; 
 msgid "Delete the backup from the server? This cannot be undone."
 msgstr "Smazat zálohu ze serveru? Nejde to vrátit."
 
-#: src/Admin/BackupsView.php src/Admin/TransferView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php src/Admin/TransferView.php
 msgid "Delete"
 msgstr "Smazat"
 
@@ -470,11 +475,11 @@ msgstr "Selhala"
 msgid "Cancelled"
 msgstr "Zrušena"
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "History"
 msgstr "Historie"
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Date"
 msgstr "Datum"
 
@@ -482,11 +487,11 @@ msgstr "Datum"
 msgid "Type"
 msgstr "Typ"
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Result"
 msgstr "Výsledek"
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Started by"
 msgstr "Spustil(a)"
 
@@ -579,7 +584,7 @@ msgstr[2] "%d souborů nešlo přečíst"
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
 msgstr "Spojení mezi prohlížečem a tímto webem se během migrace přerušilo. Stránka zjistila stav a pokračovala."
 
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/SavedAjax.php
 msgid "The site is no longer connected."
 msgstr "Web už není připojený."
 
@@ -759,12 +764,13 @@ msgid "The target does not know the collation %1$s, %2$s is used instead."
 msgstr "Cílový web nezná řazení (collation) %1$s, použilo se %2$s."
 
 #. translators: %d: seconds.
-#: src/Admin/MigrationAjax.php
+#. translators: %d: number of seconds.
+#: src/Admin/MigrationAjax.php src/Admin/SitesView.php
 msgid "%d s"
 msgstr "%d s"
 
 #. translators: 1: minutes, 2: seconds.
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/SitesView.php
 msgid "%1$d min %2$d s"
 msgstr "%1$d min %2$d s"
 
@@ -899,6 +905,15 @@ msgstr "Cíl, bude nahrazen"
 msgid "Back to sites"
 msgstr "Zpět na weby"
 
+#. translators: %s: name of the saved settings.
+#: src/Admin/MigrationView.php
+msgid "Saved settings “%s”: change what you need and save the changes, or start right away."
+msgstr "Uložené nastavení „%s“: upravte, co potřebujete, a uložte změny, nebo rovnou spusťte."
+
+#: src/Admin/MigrationView.php
+msgid "Saved settings “%s”"
+msgstr "Uložené nastavení „%s“"
+
 #. translators: %d: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables in the package (%d)"
@@ -963,6 +978,26 @@ msgstr "Odebrat"
 #: src/Admin/MigrationView.php
 msgid "Add a row"
 msgstr "Přidat řádek"
+
+#: src/Admin/MigrationView.php
+msgid "Save settings"
+msgstr "Uložit nastavení"
+
+#: src/Admin/MigrationView.php
+msgid "Save changes"
+msgstr "Uložit změny"
+
+#: src/Admin/MigrationView.php
+msgid "Name of the settings"
+msgstr "Název nastavení"
+
+#: src/Admin/MigrationView.php
+msgid "Name, e.g. Database from production"
+msgstr "Název, např. Databáze z produkce"
+
+#: src/Admin/MigrationView.php
+msgid "Save"
+msgstr "Uložit"
 
 #: src/Admin/MigrationView.php
 msgid "done"
@@ -1359,6 +1394,11 @@ msgstr "Soubor není archiv .gz."
 msgid "The package is being used by a running export or import."
 msgstr "Balíček používá právě běžící export nebo import."
 
+#. translators: %s: name of the saved settings.
+#: src/Admin/SavedAjax.php
+msgid "Settings “%s” saved."
+msgstr "Nastavení „%s“ je uložené."
+
 #: src/Admin/SettingsView.php
 msgid "Key of this site"
 msgstr "Klíč tohoto webu"
@@ -1391,7 +1431,7 @@ msgstr "Weby připojené k tomuto webu"
 msgid "No other site is connected to this site."
 msgstr "K tomuto webu není připojený žádný jiný web."
 
-#: src/Admin/SettingsView.php
+#: src/Admin/SettingsView.php src/Admin/SitesView.php
 msgid "Site"
 msgstr "Web"
 
@@ -1461,6 +1501,11 @@ msgstr "Druhý web má jinou verzi Warpu."
 msgid "%1$s · connected %2$s"
 msgstr "%1$s · připojeno %2$s"
 
+#. translators: 1: action (Pull, Push), 2: how long ago, e.g. "2 hours", 3: result.
+#: src/Admin/SitesView.php
+msgid "%1$s %2$s ago · %3$s"
+msgstr "%1$s · %2$s zpět · %3$s"
+
 #. translators: %s: name of the site.
 #: src/Admin/SitesView.php
 msgid "Disconnect %s? To connect it again you will need its key."
@@ -1469,6 +1514,84 @@ msgstr "Odpojit %s? K novému připojení budete potřebovat jeho klíč."
 #: src/Admin/SitesView.php
 msgid "Disconnect"
 msgstr "Odpojit"
+
+#: src/Admin/SitesView.php
+msgid "Saved settings"
+msgstr "Uložená nastavení"
+
+#: src/Admin/SitesView.php
+msgid "not run yet"
+msgstr "zatím nespuštěno"
+
+#. translators: %s: how long ago, e.g. "2 hours".
+#: src/Admin/SitesView.php
+msgid "last run %s ago"
+msgstr "naposledy %s zpět"
+
+#: src/Admin/SitesView.php
+msgid "Run"
+msgstr "Spustit"
+
+#: src/Admin/SitesView.php
+msgid "Edit"
+msgstr "Upravit"
+
+#. translators: %s: name of the saved settings.
+#: src/Admin/SitesView.php
+msgid "Delete the settings “%s”?"
+msgstr "Smazat nastavení „%s“?"
+
+#: src/Admin/SitesView.php
+msgid "All sites"
+msgstr "Všechny weby"
+
+#: src/Admin/SitesView.php
+msgid "Filter"
+msgstr "Filtrovat"
+
+#: src/Admin/SitesView.php
+msgid "No migration yet."
+msgstr "Zatím žádná migrace."
+
+#: src/Admin/SitesView.php
+msgid "Action"
+msgstr "Akce"
+
+#: src/Admin/SitesView.php
+msgid "Duration"
+msgstr "Doba"
+
+#: src/Admin/SitesView.php src/Admin/TransferView.php
+msgid "Export"
+msgstr "Export"
+
+#: src/Admin/SitesView.php src/Admin/TransferView.php
+msgid "Import"
+msgstr "Import"
+
+#: src/Admin/SitesView.php
+msgid "waiting for confirmation"
+msgstr "čeká na potvrzení"
+
+#: src/Admin/SitesView.php
+msgid "confirmed"
+msgstr "potvrzeno"
+
+#: src/Admin/SitesView.php
+msgid "undone"
+msgstr "vráceno zpět"
+
+#: src/Admin/SitesView.php
+msgid "cancelled"
+msgstr "zrušeno"
+
+#: src/Admin/SitesView.php
+msgid "failed"
+msgstr "selhalo"
+
+#: src/Admin/SitesView.php
+msgid "running"
+msgstr "probíhá"
 
 #: src/Admin/SitesView.php
 msgid "Key of the other site"
@@ -1535,10 +1658,6 @@ msgid "Manual transfer with a package, when the connection between the sites doe
 msgstr "Ruční přenos balíčkem, když spojení mezi weby nejde: exportujte tento web do balíčku ZIP a na druhém webu ho importujte."
 
 #: src/Admin/TransferView.php
-msgid "Export"
-msgstr "Export"
-
-#: src/Admin/TransferView.php
 msgid "The database and chosen files of this site in one ZIP package to download. WordPress core files are not included."
 msgstr "Databáze a vybrané soubory tohoto webu v jednom balíčku ZIP ke stažení. Soubory jádra WordPressu v něm nejsou."
 
@@ -1549,10 +1668,6 @@ msgstr "Exportovat tento web"
 #: src/Admin/TransferView.php
 msgid "The package is still uploading. Leaving the page stops it."
 msgstr "Balíček se ještě nahrává. Odchodem ze stránky se nahrávání zastaví."
-
-#: src/Admin/TransferView.php
-msgid "Import"
-msgstr "Import"
 
 #: src/Admin/TransferView.php
 msgid "Before anything changes, you choose what to import and check the find & replace."
@@ -2083,6 +2198,18 @@ msgstr "Tohle není platný klíč Warpu. Zkopírujte celý klíč ze záložky 
 #: src/Sites/Connector.php
 msgid "The IP address is not valid."
 msgstr "IP adresa není platná."
+
+#: src/Sites/SavedSettings.php
+msgid "Enter a name for the settings."
+msgstr "Zadejte název nastavení."
+
+#: src/Sites/SavedSettings.php
+msgid "There are too many saved settings. Delete some first."
+msgstr "Uložených nastavení je příliš mnoho. Nejdřív některá smažte."
+
+#: src/Sites/SavedSettings.php
+msgid "These saved settings no longer exist."
+msgstr "Toto uložené nastavení už neexistuje."
 
 #: src/Support/BuilderCache.php
 msgid "The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data)."

@@ -15,6 +15,7 @@ use WM\Warp\Admin\BackupActions;
 use WM\Warp\Admin\ConnectProbe;
 use WM\Warp\Admin\Flash;
 use WM\Warp\Admin\MigrationAjax;
+use WM\Warp\Admin\SavedAjax;
 use WM\Warp\Admin\PackageActions;
 use WM\Warp\Admin\SiteStatus;
 use WM\Warp\Api\RestController;
@@ -72,6 +73,7 @@ final class Plugin {
 			( new AdminPage( $identity, $outgoing, $incoming, $flash ) )->register();
 			( new Actions( $identity, $outgoing, $incoming, $flash ) )->register();
 			( new MigrationAjax( $identity, $outgoing ) )->register();
+			( new SavedAjax( $outgoing ) )->register();
 			( new PackageActions() )->register();
 			( new BackupActions( $identity ) )->register();
 			( new ConnectProbe() )->register();

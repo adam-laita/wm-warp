@@ -146,12 +146,17 @@ final class Runner {
 	 * @param string $login Login of the user who started the migration; logged in again after Undo.
 	 * @param string $token Random mark of the page that started the migration: when the answer to Start
 	 *                      is lost on the way, the page finds out from the status that its migration runs.
+	 * @param string $saved Saved settings the migration was started from (history); null = keep.
 	 * @return string Key for the browser; only its hash is stored.
 	 * @throws \RuntimeException When there is no migration.
 	 */
-	public function issue_key( string $login, string $token = '' ): string {
+	public function issue_key( string $login, string $token = '', ?string $saved = null ): string {
 		$state = self::require_current();
 		$key   = bin2hex( random_bytes( 32 ) );
+
+		if ( null !== $saved ) {
+			$state['saved'] = $saved;
+		}
 
 		$state['key_hash'] = hash( 'sha256', $key );
 		$state['user']     = $login;
@@ -189,6 +194,7 @@ final class Runner {
 		if ( null !== $state && self::DONE === $state['status'] && (int) $state['finished'] < $limit ) {
 			$state['status'] = self::CONFIRMED;
 			Storage::write_json( self::STATE_DIR, self::STATE_NAME, $state );
+			History::put( $state );
 		}
 	}
 
@@ -431,6 +437,8 @@ final class Runner {
 			'finished' => 0,
 			'error'    => null,
 			'summary'  => null,
+			'user'     => wp_get_current_user()->user_login,
+			'saved'    => '',
 		);
 
 		if ( null !== $previous && self::DONE === $previous['status'] ) {
@@ -599,6 +607,7 @@ final class Runner {
 		if ( self::DONE === $state['status'] ) {
 			$state = $this->settle_target( $state, 'confirm' );
 			$this->save( $state );
+			History::put( $state );
 		}
 
 		return $state;
@@ -617,6 +626,7 @@ final class Runner {
 		if ( self::DONE === $state['status'] ) {
 			$state = $this->settle_target( $state, 'rollback' );
 			$this->save( $state );
+			History::put( $state );
 		}
 
 		return $state;
@@ -1086,6 +1096,8 @@ final class Runner {
 	 * @param array<string, mixed> $state State.
 	 */
 	private static function log_result( array $state ): void {
+		History::put( $state );
+
 		Log::result(
 			(string) $state['direction'],
 			(string) $state['status'],

@@ -23,6 +23,7 @@ use WM\Warp\Migration\Runner;
 use WM\Warp\Package\PackageReader;
 use WM\Warp\Package\Packages;
 use WM\Warp\Sites\Connection;
+use WM\Warp\Sites\SavedSettings;
 use WM\Warp\Sites\SiteIdentity;
 use WM\Warp\Support\Log;
 
@@ -54,6 +55,13 @@ final class MigrationView {
 		$target = $pull ? $local : $remote;
 		$host   = $connection->host();
 		$error  = '';
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Which saved settings fill the form; a run still needs the nonce of the form.
+		$saved = SavedSettings::get( isset( $_GET['saved'] ) ? sanitize_key( wp_unslash( $_GET['saved'] ) ) : '' );
+		$run   = isset( $_GET['run'] ) && '1' === $_GET['run'];
+		// phpcs:enable
+		if ( null !== $saved && ( $saved['connection'] !== $connection->id || $saved['direction'] !== $direction ) ) {
+			$saved = null;
+		}
 		$tables = array();
 		$items  = array();
 
@@ -104,6 +112,8 @@ final class MigrationView {
 				'items'      => $items,
 				'host'       => $host,
 				'open_url'   => $pull ? '' : $connection->url,
+				'saved'      => $saved,
+				'autostart'  => null !== $saved && $run,
 			)
 		);
 	}
@@ -253,6 +263,8 @@ final class MigrationView {
 		$rules     = (array) $page['rules'];
 		$host      = (string) $page['host'];
 		$icon      = $here ? 'dashicons-download' : 'dashicons-upload';
+		$saved     = is_array( $page['saved'] ?? null ) ? $page['saved'] : null;
+		$savable   = in_array( $kind, array( Runner::PULL, Runner::PUSH ), true );
 		$submit    = match ( $kind ) {
 			Runner::EXPORT => __( 'Create the package', 'wm-warp' ),
 			Runner::IMPORT => __( 'Import into this site', 'wm-warp' ),
@@ -265,7 +277,11 @@ final class MigrationView {
 		};
 		?>
 		<p class="wm-warp__back"><a href="<?php echo esc_url( (string) $page['back'] ); ?>"><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span> <?php echo esc_html( (string) $page['back_label'] ); ?></a></p>
-		<div class="wm-warp__migration" data-wm-warp-migration data-kind="<?php echo esc_attr( $kind ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( MigrationAjax::ACTION ) ); ?>" data-package-nonce="<?php echo esc_attr( $export ? wp_create_nonce( PackageActions::AJAX ) : '' ); ?>" data-leave="<?php echo esc_attr( $export ? __( 'The export is still running. Leaving the page stops it.', 'wm-warp' ) : __( 'The migration is still running. Leaving the page stops it.', 'wm-warp' ) ); ?>" data-network-start="<?php echo esc_attr( $export ? __( 'The connection to this site was interrupted and the export did not start. Check your internet connection and try again.', 'wm-warp' ) : __( 'The connection to this site was interrupted and the migration did not start. Check your internet connection and try again.', 'wm-warp' ) ); ?>" data-network-lost="<?php esc_attr_e( 'The connection to this site was interrupted and could not be restored. The work on the server may have gone on: reload the page to see the state.', 'wm-warp' ); ?>" data-network-command="<?php esc_attr_e( 'The connection to this site was interrupted. Reload the page and try again.', 'wm-warp' ); ?>">
+		<div class="wm-warp__migration" data-wm-warp-migration data-kind="<?php echo esc_attr( $kind ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( MigrationAjax::ACTION ) ); ?>" data-package-nonce="<?php echo esc_attr( $export ? wp_create_nonce( PackageActions::AJAX ) : '' ); ?>" data-leave="<?php echo esc_attr( $export ? __( 'The export is still running. Leaving the page stops it.', 'wm-warp' ) : __( 'The migration is still running. Leaving the page stops it.', 'wm-warp' ) ); ?>" data-network-start="<?php echo esc_attr( $export ? __( 'The connection to this site was interrupted and the export did not start. Check your internet connection and try again.', 'wm-warp' ) : __( 'The connection to this site was interrupted and the migration did not start. Check your internet connection and try again.', 'wm-warp' ) ); ?>" data-network-lost="<?php esc_attr_e( 'The connection to this site was interrupted and could not be restored. The work on the server may have gone on: reload the page to see the state.', 'wm-warp' ); ?>" data-network-command="<?php esc_attr_e( 'The connection to this site was interrupted. Reload the page and try again.', 'wm-warp' ); ?>"
+		<?php
+		if ( null !== $saved ) :
+			?>
+			data-saved-fields="<?php echo esc_attr( (string) wp_json_encode( $saved['fields'] ) ); ?>"<?php endif; ?><?php echo ! empty( $page['autostart'] ) ? ' data-autostart' : ''; ?>>
 			<div class="wm-warp__migration-head">
 				<h2><?php echo esc_html( (string) $page['title'] ); ?></h2>
 				<?php if ( '' !== (string) $page['switch'] ) : ?>
@@ -307,6 +323,21 @@ final class MigrationView {
 			endif;
 			?>
 
+			<?php if ( null !== $saved ) : ?>
+				<p class="wm-warp__saved-note">
+					<span class="dashicons dashicons-saved" aria-hidden="true"></span>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: name of the saved settings. */
+							empty( $page['autostart'] ) ? __( 'Saved settings “%s”: change what you need and save the changes, or start right away.', 'wm-warp' ) : __( 'Saved settings “%s”', 'wm-warp' ),
+							$saved['name']
+						)
+					);
+					?>
+				</p>
+			<?php endif; ?>
+
 			<?php if ( '' !== (string) ( $page['notice'] ?? '' ) ) : ?>
 				<div class="notice notice-warning inline"><p><?php echo esc_html( (string) $page['notice'] ); ?></p></div>
 			<?php endif; ?>
@@ -315,6 +346,9 @@ final class MigrationView {
 				<?php foreach ( (array) $page['hidden'] as $name => $value ) : ?>
 					<input type="hidden" name="<?php echo esc_attr( (string) $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>">
 				<?php endforeach; ?>
+				<?php if ( null !== $saved ) : ?>
+					<input type="hidden" name="saved" value="<?php echo esc_attr( $saved['id'] ); ?>">
+				<?php endif; ?>
 
 				<?php if ( in_array( 'database', $available, true ) ) : ?>
 				<fieldset class="wm-warp__section" data-wm-warp-group>
@@ -415,6 +449,17 @@ final class MigrationView {
 				<div class="wm-warp__submitbar">
 					<button type="submit" class="button button-primary button-hero" disabled data-wm-warp-ready><span class="dashicons <?php echo esc_attr( $export ? 'dashicons-archive' : $icon ); ?>" aria-hidden="true"></span> <?php echo esc_html( $submit ); ?></button>
 					<a class="button button-large" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php esc_html_e( 'Cancel', 'wm-warp' ); ?></a>
+					<?php if ( $savable ) : ?>
+						<div class="wm-warp__save" data-wm-warp-save data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-action="<?php echo esc_attr( SavedAjax::ACTION ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( SavedAjax::ACTION ) ); ?>" data-id="<?php echo esc_attr( null === $saved ? '' : $saved['id'] ); ?>">
+							<button type="button" class="button button-large" data-wm-warp-save-open aria-expanded="false"><span class="dashicons dashicons-saved" aria-hidden="true"></span> <?php echo esc_html( null === $saved ? __( 'Save settings', 'wm-warp' ) : __( 'Save changes', 'wm-warp' ) ); ?></button>
+							<span class="wm-warp__save-form" data-wm-warp-save-form hidden>
+								<label for="wm-warp-save-name" class="screen-reader-text"><?php esc_html_e( 'Name of the settings', 'wm-warp' ); ?></label>
+								<input type="text" id="wm-warp-save-name" data-wm-warp-save-name maxlength="100" value="<?php echo esc_attr( null === $saved ? '' : $saved['name'] ); ?>" placeholder="<?php esc_attr_e( 'Name, e.g. Database from production', 'wm-warp' ); ?>">
+								<button type="button" class="button button-large" data-wm-warp-save-submit><?php esc_html_e( 'Save', 'wm-warp' ); ?></button>
+							</span>
+							<span class="wm-warp__save-status" data-wm-warp-save-status role="status"></span>
+						</div>
+					<?php endif; ?>
 				</div>
 			</form>
 

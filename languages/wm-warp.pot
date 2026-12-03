@@ -53,6 +53,11 @@ msgstr ""
 msgid "The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well."
 msgstr ""
 
+#. translators: %s: name of the saved settings.
+#: src/Admin/Actions.php
+msgid "Settings “%s” deleted."
+msgstr ""
+
 #: src/Admin/Actions.php
 msgid "A new key was generated. The old key no longer works; connected sites keep working."
 msgstr ""
@@ -128,7 +133,7 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php
+#: src/Admin/BackupActions.php src/Admin/MigrationAjax.php src/Admin/PackageActions.php src/Admin/SavedAjax.php
 msgid "Your session has expired. Reload the page."
 msgstr ""
 
@@ -172,7 +177,7 @@ msgstr ""
 msgid "The server stopped the request with an error (HTTP %s). Reload the page: the history of backups below shows what happened."
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Database"
 msgstr ""
 
@@ -238,7 +243,7 @@ msgstr ""
 msgid "wp-content and the configuration, without the files of WordPress itself (as a migration)."
 msgstr ""
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Media"
 msgstr ""
 
@@ -246,7 +251,7 @@ msgstr ""
 msgid "The uploads folder."
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Plugins"
 msgstr ""
 
@@ -254,7 +259,7 @@ msgstr ""
 msgid "Plugins and must-use plugins."
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php
+#: src/Admin/BackupsView.php src/Admin/MigrationAjax.php src/Admin/MigrationView.php src/Admin/SitesView.php
 msgid "Themes"
 msgstr ""
 
@@ -400,11 +405,11 @@ msgstr ""
 msgid "Backup"
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/TransferView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php src/Admin/TransferView.php
 msgid "Contents"
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/TransferView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php src/Admin/TransferView.php
 msgid "Size"
 msgstr ""
 
@@ -436,7 +441,7 @@ msgstr ""
 msgid "Delete the backup from the server? This cannot be undone."
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/TransferView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php src/Admin/TransferView.php
 msgid "Delete"
 msgstr ""
 
@@ -468,11 +473,11 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "History"
 msgstr ""
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Date"
 msgstr ""
 
@@ -480,11 +485,11 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Result"
 msgstr ""
 
-#: src/Admin/BackupsView.php
+#: src/Admin/BackupsView.php src/Admin/SitesView.php
 msgid "Started by"
 msgstr ""
 
@@ -573,7 +578,7 @@ msgstr[1] ""
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
 msgstr ""
 
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/SavedAjax.php
 msgid "The site is no longer connected."
 msgstr ""
 
@@ -745,12 +750,13 @@ msgid "The target does not know the collation %1$s, %2$s is used instead."
 msgstr ""
 
 #. translators: %d: seconds.
-#: src/Admin/MigrationAjax.php
+#. translators: %d: number of seconds.
+#: src/Admin/MigrationAjax.php src/Admin/SitesView.php
 msgid "%d s"
 msgstr ""
 
 #. translators: 1: minutes, 2: seconds.
-#: src/Admin/MigrationAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/SitesView.php
 msgid "%1$d min %2$d s"
 msgstr ""
 
@@ -885,6 +891,15 @@ msgstr ""
 msgid "Back to sites"
 msgstr ""
 
+#. translators: %s: name of the saved settings.
+#: src/Admin/MigrationView.php
+msgid "Saved settings “%s”: change what you need and save the changes, or start right away."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Saved settings “%s”"
+msgstr ""
+
 #. translators: %d: number of tables.
 #: src/Admin/MigrationView.php
 msgid "All tables in the package (%d)"
@@ -948,6 +963,26 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "Add a row"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Save settings"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Save changes"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Name of the settings"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Name, e.g. Database from production"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Save"
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -1345,6 +1380,11 @@ msgstr ""
 msgid "The package is being used by a running export or import."
 msgstr ""
 
+#. translators: %s: name of the saved settings.
+#: src/Admin/SavedAjax.php
+msgid "Settings “%s” saved."
+msgstr ""
+
 #: src/Admin/SettingsView.php
 msgid "Key of this site"
 msgstr ""
@@ -1377,7 +1417,7 @@ msgstr ""
 msgid "No other site is connected to this site."
 msgstr ""
 
-#: src/Admin/SettingsView.php
+#: src/Admin/SettingsView.php src/Admin/SitesView.php
 msgid "Site"
 msgstr ""
 
@@ -1447,6 +1487,11 @@ msgstr ""
 msgid "%1$s · connected %2$s"
 msgstr ""
 
+#. translators: 1: action (Pull, Push), 2: how long ago, e.g. "2 hours", 3: result.
+#: src/Admin/SitesView.php
+msgid "%1$s %2$s ago · %3$s"
+msgstr ""
+
 #. translators: %s: name of the site.
 #: src/Admin/SitesView.php
 msgid "Disconnect %s? To connect it again you will need its key."
@@ -1454,6 +1499,84 @@ msgstr ""
 
 #: src/Admin/SitesView.php
 msgid "Disconnect"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Saved settings"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "not run yet"
+msgstr ""
+
+#. translators: %s: how long ago, e.g. "2 hours".
+#: src/Admin/SitesView.php
+msgid "last run %s ago"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Run"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Edit"
+msgstr ""
+
+#. translators: %s: name of the saved settings.
+#: src/Admin/SitesView.php
+msgid "Delete the settings “%s”?"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "All sites"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Filter"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "No migration yet."
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Action"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "Duration"
+msgstr ""
+
+#: src/Admin/SitesView.php src/Admin/TransferView.php
+msgid "Export"
+msgstr ""
+
+#: src/Admin/SitesView.php src/Admin/TransferView.php
+msgid "Import"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "waiting for confirmation"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "confirmed"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "undone"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "cancelled"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "failed"
+msgstr ""
+
+#: src/Admin/SitesView.php
+msgid "running"
 msgstr ""
 
 #: src/Admin/SitesView.php
@@ -1521,10 +1644,6 @@ msgid "Manual transfer with a package, when the connection between the sites doe
 msgstr ""
 
 #: src/Admin/TransferView.php
-msgid "Export"
-msgstr ""
-
-#: src/Admin/TransferView.php
 msgid "The database and chosen files of this site in one ZIP package to download. WordPress core files are not included."
 msgstr ""
 
@@ -1534,10 +1653,6 @@ msgstr ""
 
 #: src/Admin/TransferView.php
 msgid "The package is still uploading. Leaving the page stops it."
-msgstr ""
-
-#: src/Admin/TransferView.php
-msgid "Import"
 msgstr ""
 
 #: src/Admin/TransferView.php
@@ -2066,6 +2181,18 @@ msgstr ""
 
 #: src/Sites/Connector.php
 msgid "The IP address is not valid."
+msgstr ""
+
+#: src/Sites/SavedSettings.php
+msgid "Enter a name for the settings."
+msgstr ""
+
+#: src/Sites/SavedSettings.php
+msgid "There are too many saved settings. Delete some first."
+msgstr ""
+
+#: src/Sites/SavedSettings.php
+msgid "These saved settings no longer exist."
 msgstr ""
 
 #: src/Support/BuilderCache.php

@@ -14,6 +14,7 @@ use WM\Warp\Migration\Target;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\Connector;
+use WM\Warp\Sites\SavedSettings;
 use WM\Warp\Sites\SiteIdentity;
 use WM\Warp\Support\Log;
 
@@ -28,6 +29,7 @@ final class Actions {
 	public const DISCONNECT   = 'wm_warp_disconnect';
 	public const REGENERATE   = 'wm_warp_regenerate_key';
 	public const REMOVE_PEER  = 'wm_warp_remove_peer';
+	public const DELETE_SAVED = 'wm_warp_delete_saved';
 	public const PENDING      = 'wm_warp_pending';
 	public const LOGIN_NOTICE = 'wm_warp_notice';
 
@@ -55,6 +57,7 @@ final class Actions {
 		add_action( 'admin_post_' . self::REGENERATE, array( $this, 'regenerate' ) );
 		add_action( 'admin_post_' . self::REMOVE_PEER, array( $this, 'remove_peer' ) );
 		add_action( 'admin_post_' . self::PENDING, array( $this, 'pending' ) );
+		add_action( 'admin_post_' . self::DELETE_SAVED, array( $this, 'delete_saved' ) );
 	}
 
 	/**
@@ -174,6 +177,7 @@ final class Actions {
 
 		if ( null !== $connection ) {
 			$confirmed = ( new Connector( $this->identity, $this->outgoing ) )->disconnect( $connection );
+			SavedSettings::delete_site( $connection->id );
 
 			if ( $confirmed ) {
 				/* translators: %s: name of the site. */
@@ -182,6 +186,23 @@ final class Actions {
 				/* translators: %s: name of the site. */
 				$this->flash->set( 'warning', sprintf( __( 'The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well.', 'wm-warp' ), $connection->name ) );
 			}
+		}
+
+		$this->redirect();
+	}
+
+	/**
+	 * Deletes saved settings of a migration.
+	 */
+	public function delete_saved(): void {
+		$this->guard( self::DELETE_SAVED );
+
+		$saved = SavedSettings::get( self::post( 'saved' ) );
+
+		if ( null !== $saved ) {
+			SavedSettings::delete( $saved['id'] );
+			/* translators: %s: name of the saved settings. */
+			$this->flash->set( 'success', sprintf( __( 'Settings “%s” deleted.', 'wm-warp' ), $saved['name'] ) );
 		}
 
 		$this->redirect();

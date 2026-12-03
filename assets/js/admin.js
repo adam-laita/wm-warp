@@ -46,6 +46,13 @@
 		} );
 	} );
 
+	// A filter that applies itself when changed (history of migrations).
+	document.querySelectorAll( 'select[data-wm-warp-autosubmit]' ).forEach( function ( select ) {
+		select.addEventListener( 'change', function () {
+			select.form.submit();
+		} );
+	} );
+
 	// Confirmation before submitting a form: data-wm-warp-confirm="<question>".
 	document.querySelectorAll( 'form[data-wm-warp-confirm]' ).forEach( function ( form ) {
 		form.addEventListener( 'submit', function ( event ) {
@@ -410,6 +417,77 @@
 			} );
 		}
 
+		// Fields of the form as the server gets them; flags of custom rows as the indexes of the rows that have them.
+		var collect = function () {
+			var data = new FormData( form );
+			form.querySelectorAll( 'input[name="find[]"]' ).forEach( function ( input, index ) {
+				var row = input.closest( 'tr' );
+				[ 'case', 'regex' ].forEach( function ( flag ) {
+					if ( row.querySelector( '[data-wm-warp-flag="' + flag + '"]' ).checked ) {
+						data.append( flag + '[]', String( index ) );
+					}
+				} );
+			} );
+			return data;
+		};
+
+		// Saved settings (4.8) fill the form before its sections are set up: what is not saved is off.
+		var savedFields = root.getAttribute( 'data-saved-fields' );
+		if ( savedFields ) {
+			var fields = [];
+			try {
+				fields = JSON.parse( savedFields );
+			} catch ( e ) {
+				fields = [];
+			}
+			var values = function ( name ) {
+				return fields.filter( function ( pair ) {
+					return pair[ 0 ] === name;
+				} ).map( function ( pair ) {
+					return pair[ 1 ];
+				} );
+			};
+			var saved = {};
+			fields.forEach( function ( pair ) {
+				saved[ pair[ 0 ] ] = true;
+			} );
+
+			form.querySelectorAll( 'input[name], select[name]' ).forEach( function ( field ) {
+				var name = field.name;
+				if ( 'hidden' === field.type || /^(find|replace)\[\]$/.test( name ) ) {
+					return;
+				}
+				var list = values( name );
+				if ( 'checkbox' === field.type || 'radio' === field.type ) {
+					// A radio group that was not saved (a new field) keeps its default.
+					if ( 'radio' !== field.type || saved[ name ] ) {
+						field.checked = -1 !== list.indexOf( field.value );
+					}
+				} else if ( 'SELECT' === field.tagName && field.multiple ) {
+					Array.prototype.forEach.call( field.options, function ( option ) {
+						option.selected = -1 !== list.indexOf( option.value );
+					} );
+				} else if ( list.length ) {
+					field.value = list[ 0 ];
+				}
+			} );
+
+			if ( rules && template ) {
+				var cases = values( 'case[]' );
+				var regexes = values( 'regex[]' );
+				var replaces = values( 'replace[]' );
+				values( 'find[]' ).forEach( function ( find, index ) {
+					rules.appendChild( template.content.cloneNode( true ) );
+					var row = rules.lastElementChild;
+					row.querySelector( 'input[name="find[]"]' ).value = find;
+					row.querySelector( 'input[name="replace[]"]' ).value = replaces[ index ] || '';
+					row.querySelector( '[data-wm-warp-flag="case"]' ).checked = -1 !== cases.indexOf( String( index ) );
+					row.querySelector( '[data-wm-warp-flag="regex"]' ).checked = -1 !== regexes.indexOf( String( index ) );
+				} );
+			}
+
+		}
+
 		// Sections with a checkbox in the legend: Database, Media, Themes, Plugins.
 		form.querySelectorAll( '[data-wm-warp-group-toggle]' ).forEach( function ( toggle ) {
 			var update = function () {
@@ -543,16 +621,7 @@
 				button.classList.add( 'is-busy' );
 			} );
 
-			var data = new FormData( form );
-			// Flags of custom rows are sent as the indexes of the rows that have them.
-			form.querySelectorAll( 'input[name="find[]"]' ).forEach( function ( input, index ) {
-				var row = input.closest( 'tr' );
-				[ 'case', 'regex' ].forEach( function ( flag ) {
-					if ( row.querySelector( '[data-wm-warp-flag="' + flag + '"]' ).checked ) {
-						data.append( flag + '[]', String( index ) );
-					}
-				} );
-			} );
+			var data = collect();
 
 			token = randomToken();
 			data.append( 'token', token );
@@ -565,6 +634,86 @@
 				}
 			} );
 		} );
+
+		// Save the settings of the form under a name; the same settings again replace the saved ones.
+		var save = root.querySelector( '[data-wm-warp-save]' );
+		if ( save ) {
+			var saveForm = save.querySelector( '[data-wm-warp-save-form]' );
+			var saveName = save.querySelector( '[data-wm-warp-save-name]' );
+			var saveStatus = save.querySelector( '[data-wm-warp-save-status]' );
+			var saveOpen = save.querySelector( '[data-wm-warp-save-open]' );
+			var saveSubmit = save.querySelector( '[data-wm-warp-save-submit]' );
+
+			saveOpen.addEventListener( 'click', function () {
+				saveForm.hidden = false;
+				saveOpen.hidden = true;
+				saveOpen.setAttribute( 'aria-expanded', 'true' );
+				saveName.focus();
+			} );
+
+			var sendSave = function () {
+				var pairs = [];
+				collect().forEach( function ( value, name ) {
+					if ( 'string' === typeof value ) {
+						pairs.push( [ name, value ] );
+					}
+				} );
+				var body = new FormData();
+				body.append( 'action', save.getAttribute( 'data-action' ) );
+				body.append( 'nonce', save.getAttribute( 'data-nonce' ) );
+				body.append( 'id', save.getAttribute( 'data-id' ) );
+				body.append( 'connection', form.querySelector( 'input[name="connection"]' ).value );
+				body.append( 'direction', form.querySelector( 'input[name="direction"]' ).value );
+				body.append( 'name', saveName.value );
+				body.append( 'fields', JSON.stringify( pairs ) );
+				saveSubmit.disabled = true;
+				saveStatus.classList.remove( 'is-error' );
+				saveStatus.textContent = '';
+
+				window.fetch( save.getAttribute( 'data-ajax' ), { method: 'POST', credentials: 'same-origin', body: body } ).then( function ( response ) {
+					return response.json();
+				} ).then( function ( answer ) {
+					if ( ! answer || ! answer.success ) {
+						throw new Error( answer && answer.data && answer.data.message ? answer.data.message : 'Error' );
+					}
+					save.setAttribute( 'data-id', answer.data.id );
+					form.querySelectorAll( 'input[name="saved"]' ).forEach( function ( input ) {
+						input.remove();
+					} );
+					var hidden = document.createElement( 'input' );
+					hidden.type = 'hidden';
+					hidden.name = 'saved';
+					hidden.value = answer.data.id;
+					form.appendChild( hidden );
+					saveStatus.textContent = answer.data.message;
+				} ).catch( function ( error ) {
+					saveStatus.classList.add( 'is-error' );
+					saveStatus.textContent = error.message;
+				} ).then( function () {
+					saveSubmit.disabled = false;
+				} );
+			};
+
+			saveSubmit.addEventListener( 'click', sendSave );
+			saveName.addEventListener( 'keydown', function ( event ) {
+				if ( 'Enter' === event.key ) {
+					event.preventDefault();
+					sendSave();
+				}
+			} );
+		}
+
+		// Filled from saved settings: the parts that follow a choice (tables, date) show it.
+		if ( savedFields ) {
+			form.querySelectorAll( 'input[type="radio"]:checked' ).forEach( function ( radio ) {
+				radio.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			} );
+		}
+
+		// Run of saved settings with one click from the list of sites.
+		if ( root.hasAttribute( 'data-autostart' ) ) {
+			form.requestSubmit();
+		}
 
 		part( 'cancel' ).addEventListener( 'click', function () {
 			cancelling = true;

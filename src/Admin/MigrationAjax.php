@@ -17,6 +17,7 @@ use WM\Warp\Files\Excludes;
 use WM\Warp\Files\Groups;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Sites\ConnectionStore;
+use WM\Warp\Sites\SavedSettings;
 use WM\Warp\Sites\SiteIdentity;
 use WM\Warp\Support\Log;
 use WM\Warp\Support\Memory;
@@ -89,7 +90,9 @@ final class MigrationAjax {
 
 			if ( 'start' === $command ) {
 				$token  = isset( $_POST['token'] ) ? substr( sanitize_key( wp_unslash( $_POST['token'] ) ), 0, 64 ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
-				$issued = $runner->issue_key( $login, $token );
+				$saved  = isset( $_POST['saved'] ) ? sanitize_key( wp_unslash( $_POST['saved'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+				$known  = null !== SavedSettings::get( $saved );
+				$issued = $runner->issue_key( $login, $token, $known ? $saved : '' );
 			}
 
 			// The answer to Start got lost: the page that started the run gets a new key for Confirm and Undo.
