@@ -12,6 +12,7 @@ namespace WM\Warp\Migration;
 use WM\Warp\Files\Diff;
 use WM\Warp\Files\Groups;
 use WM\Warp\Files\Paths;
+use WM\Warp\Files\Presets;
 use WM\Warp\Files\Reader;
 use WM\Warp\Files\Stager;
 use WM\Warp\Support\Bytes;
@@ -91,7 +92,7 @@ final class FileRun {
 	/**
 	 * Initial file state of a run.
 	 *
-	 * @param list<array<string, mixed>> $jobs Jobs: group, mode, items, mirror, since, excludes, allow_php.
+	 * @param list<array<string, mixed>> $jobs Jobs: group, mode, items, mirror, since, excludes, allow_php, max_size.
 	 * @return array<string, mixed>
 	 */
 	public static function initial( array $jobs ): array {
@@ -322,12 +323,24 @@ final class FileRun {
 		$insensitive = in_array( $this->os, array( 'Windows', 'Darwin' ), true );
 
 		foreach ( (array) $files['jobs'] as $index => $job ) {
-			$items  = Stager::MODE_ITEMS === $job['mode'];
-			$skip   = array_values( array_unique( (array) $job['skip'] ) );
-			$source = self::load( 'src-' . $index );
-			$target = self::load( 'dst-' . $index );
-			$diff   = Diff::compare( $source, $target, $items || (bool) $job['mirror'], $items ? 0 : (int) $job['since'], $insensitive, 'Windows' === $this->os );
-			$dirty  = array();
+			$items = Stager::MODE_ITEMS === $job['mode'];
+			$skip  = array_values( array_unique( (array) $job['skip'] ) );
+			$max   = (int) ( $job['max_size'] ?? 0 );
+			$all   = self::load( 'src-' . $index );
+			// Files over the size limit are left out on both sides, so "Replace all" keeps them on the target too.
+			$source = Presets::within( $all, $max );
+			$target = Presets::within( self::load( 'dst-' . $index ), $max );
+
+			if ( count( $all ) > count( $source ) ) {
+				$files['warnings'][] = sprintf(
+					/* translators: 1: number of files, 2: size limit, e.g. "50 MB". */
+					_n( '%1$d media file larger than %2$s was left out.', '%1$d media files larger than %2$s were left out.', count( $all ) - count( $source ), 'wm-warp' ),
+					count( $all ) - count( $source ),
+					size_format( $max )
+				);
+			}
+			$diff  = Diff::compare( $source, $target, $items || (bool) $job['mirror'], $items ? 0 : (int) $job['since'], $insensitive, 'Windows' === $this->os );
+			$dirty = array();
 
 			foreach ( $diff['skipped'] as [ $path, $reason ] ) {
 				$files['warnings'][] = 'windows' === $reason

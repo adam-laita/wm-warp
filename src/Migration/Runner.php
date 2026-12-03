@@ -210,8 +210,8 @@ final class Runner {
 	 * @param bool           $protocol   Whether to apply the protocol rule.
 	 * @param ReplaceRule[]  $custom     Custom find & replace rules.
 	 * @phpstan-param list<ReplaceRule> $custom
-	 * @param array          $files      File groups from the form: group, mode, selected, since, excludes, allow_php.
-	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @param array          $files      File groups from the form: group, mode, selected, since, excludes, allow_php, max_size.
+	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size?: int}> $files
 	 * @param DbOptions|null $options   More options of the database (4.3); null = defaults.
 	 * @return array<string, mixed> State.
 	 * @throws \RuntimeException When another migration is running or nothing is chosen.
@@ -275,7 +275,7 @@ final class Runner {
 	 * @param ReplaceRule[]  $custom   Custom find & replace rules (the address and path are replaced at import).
 	 * @phpstan-param list<ReplaceRule> $custom
 	 * @param array          $files    File groups from the form.
-	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size?: int}> $files
 	 * @param DbOptions|null $options More options of the database; an export uses only the row filters.
 	 * @return array<string, mixed> State.
 	 * @throws \RuntimeException When another migration is running or nothing is chosen.
@@ -341,7 +341,7 @@ final class Runner {
 	 * @param ReplaceRule[]  $custom   Custom find & replace rules.
 	 * @phpstan-param list<ReplaceRule> $custom
 	 * @param array          $files    File groups from the form.
-	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size?: int}> $files
 	 * @param DbOptions|null $options More options of the database; null = defaults.
 	 * @return array<string, mixed> State.
 	 * @throws \RuntimeException When another migration is running, nothing is chosen or the package is not usable.
@@ -1435,7 +1435,7 @@ final class Runner {
 	 * @param \Closure $source_items Plugins and themes of the source: fn(): array.
 	 * @phpstan-param \Closure(): array<mixed> $source_items
 	 * @param array    $files File groups from the form.
-	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size?: int}> $files
 	 * @return list<array<string, mixed>>
 	 * @throws \RuntimeException When a selection is empty.
 	 */
@@ -1452,6 +1452,7 @@ final class Runner {
 				'since'     => 0,
 				'excludes'  => $spec['excludes'],
 				'allow_php' => Groups::UPLOADS === $spec['group'] && $spec['allow_php'],
+				'max_size'  => Groups::UPLOADS === $spec['group'] ? max( 0, $spec['max_size'] ?? 0 ) : 0,
 			);
 
 			if ( Groups::UPLOADS === $spec['group'] ) {

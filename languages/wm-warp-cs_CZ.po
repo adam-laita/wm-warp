@@ -707,6 +707,14 @@ msgid "The regular expression %s is not valid. Write it with delimiters, e.g. /o
 msgstr "Regulární výraz %s není platný. Zapište ho s oddělovači, např. /stare-(\\d+)/."
 
 #: src/Admin/MigrationAjax.php
+msgid "Enter the extensions of the media files to transfer, e.g. jpg, png."
+msgstr "Zadejte přípony souborů médií, které se mají přenést, např. jpg, png."
+
+#: src/Admin/MigrationAjax.php
+msgid "Enter the size in MB above which media files are left out."
+msgstr "Zadejte velikost v MB, nad kterou se soubory médií vynechají."
+
+#: src/Admin/MigrationAjax.php
 msgid "Enter the date from which media files are transferred."
 msgstr "Zadejte datum, od kterého se mají média přenést."
 
@@ -1514,6 +1522,71 @@ msgid "All plugins except the selected ones"
 msgstr "Všechny pluginy kromě vybraných"
 
 #: src/Admin/MigrationView.php
+msgid "Videos"
+msgstr "Videa"
+
+#: src/Admin/MigrationView.php
+msgid "Audio"
+msgstr "Audio"
+
+#: src/Admin/MigrationView.php
+msgid "Archives and backups"
+msgstr "Archivy a zálohy"
+
+#: src/Admin/MigrationView.php
+msgid "All kinds of files"
+msgstr "Všechny druhy souborů"
+
+#: src/Admin/MigrationView.php
+msgid "Only images"
+msgstr "Jen obrázky"
+
+#: src/Admin/MigrationView.php
+msgid "Only SVG"
+msgstr "Jen SVG"
+
+#: src/Admin/MigrationView.php
+msgid "Only fonts"
+msgstr "Jen fonty"
+
+#: src/Admin/MigrationView.php
+msgid "Only documents"
+msgstr "Jen dokumenty"
+
+#: src/Admin/MigrationView.php
+msgid "Only these extensions…"
+msgstr "Jen tyto přípony…"
+
+#: src/Admin/MigrationView.php
+msgid "Leave out"
+msgstr "Vynechat"
+
+#. translators: %s: field with the size in MB.
+#: src/Admin/MigrationView.php
+msgid "Files larger than %s MB"
+msgstr "Soubory větší než %s MB"
+
+#: src/Admin/MigrationView.php
+msgid "Size in MB"
+msgstr "Velikost v MB"
+
+#: src/Admin/MigrationView.php
+msgid "Transfer"
+msgstr "Přenést"
+
+#: src/Admin/MigrationView.php
+msgid "e.g. jpg, png, webp"
+msgstr "např. jpg, png, webp"
+
+#: src/Admin/MigrationView.php
+msgid "Extensions to transfer"
+msgstr "Přípony k přenesení"
+
+#: src/Admin/MigrationView.php
+msgid "Files left out stay on the target as they are, even with Replace all."
+msgstr "Vynechané soubory zůstanou na cíli, jak jsou, i při volbě Nahradit vše."
+
+#: src/Admin/MigrationView.php
 msgid "The source has nothing to transfer here."
 msgstr "Zdroj tu nemá nic k přenosu."
 
@@ -2257,6 +2330,14 @@ msgstr "Nevyměněno, na cíli je to odkaz nebo složka: %s"
 #: src/Migration/FileRun.php
 msgid "Skipped, it is a link on the source: %s"
 msgstr "Přeskočeno, na zdroji je to odkaz: %s"
+
+#. translators: 1: number of files, 2: size limit, e.g. "50 MB".
+#: src/Migration/FileRun.php
+msgid "%1$d media file larger than %2$s was left out."
+msgid_plural "%1$d media files larger than %2$s were left out."
+msgstr[0] "Vynechán %1$d soubor médií větší než %2$s."
+msgstr[1] "Vynechány %1$d soubory médií větší než %2$s."
+msgstr[2] "Vynecháno %1$d souborů médií větších než %2$s."
 
 #. translators: %s: path of a file.
 #: src/Migration/FileRun.php

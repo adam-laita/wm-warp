@@ -603,6 +603,42 @@
 	vertical-align: 0.1em;
 }
 
+/* Presets of media files (4.13 A) */
+
+.wm-warp__presets {
+	margin: 1rem 0 0.75rem;
+	padding: 0.75rem 1rem;
+	border: 1px solid rgb(var(--wm-warp-line));
+	border-radius: 0.5rem;
+}
+
+.wm-warp__presets-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+	align-items: center;
+	margin: 0 0 0.6rem;
+	padding: 0;
+	border: 0;
+}
+
+.wm-warp__presets-row legend,
+.wm-warp__presets-row > label:first-child {
+	float: left;
+	min-width: 6rem;
+	margin: 0;
+	padding: 0;
+	font-weight: 600;
+}
+
+.wm-warp__presets-big .small-text {
+	width: 4.5rem;
+}
+
+.wm-warp__presets .description {
+	margin: 0;
+}
+
 /* Environment of a site (4.8) */
 
 .wm-warp__env {

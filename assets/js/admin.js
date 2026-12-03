@@ -585,6 +585,18 @@
 			update();
 		} );
 
+		// Presets of media files (4.13 A): the field of own extensions only with "Only these extensions".
+		form.querySelectorAll( '[data-wm-warp-presets]' ).forEach( function ( box ) {
+			var only = box.querySelector( '[data-wm-warp-only]' );
+			var custom = box.querySelector( '[data-wm-warp-only-custom]' );
+			var update = function () {
+				custom.hidden = 'custom' !== only.value;
+				custom.required = ! custom.hidden;
+			};
+			only.addEventListener( 'change', update );
+			update();
+		} );
+
 		form.querySelectorAll( 'input[name="uploads_mode"]' ).forEach( function ( radio ) {
 			radio.addEventListener( 'change', function () {
 				part( 'since' ).hidden = 'since' !== form.querySelector( 'input[name="uploads_mode"]:checked' ).value;

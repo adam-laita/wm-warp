@@ -15,6 +15,7 @@ use WM\Warp\Database\ReplaceRule;
 use WM\Warp\Database\Schema;
 use WM\Warp\Files\Excludes;
 use WM\Warp\Files\Groups;
+use WM\Warp\Files\Presets;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\SavedSettings;
@@ -268,8 +269,8 @@ final class MigrationAjax {
 	/**
 	 * File groups chosen in the form.
 	 *
-	 * @return list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}>
-	 * @throws \RuntimeException When the date is missing.
+	 * @return list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size: int}>
+	 * @throws \RuntimeException When the date, the extensions or the size is missing.
 	 */
 	private static function files(): array {
 		// Nonce checked in handle().
@@ -286,9 +287,32 @@ final class MigrationAjax {
 			$excludes = isset( $_POST[ $group . '_excludes' ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $group . '_excludes' ] ) ) : '';
 			$markdown = isset( $_POST[ $group . '_markdown' ] ) ? sanitize_key( wp_unslash( $_POST[ $group . '_markdown' ] ) ) : '';
 			$since    = 0;
+			$presets  = array();
+			$max_size = 0;
 
 			if ( Groups::UPLOADS === $group ) {
 				$mode = in_array( $mode, array( 'sync', 'since', 'mirror' ), true ) ? $mode : 'sync';
+
+				// Presets of media files (4.13 A).
+				$skip   = isset( $_POST['uploads_skip'] ) && is_array( $_POST['uploads_skip'] ) ? array_values( array_map( 'sanitize_key', wp_unslash( $_POST['uploads_skip'] ) ) ) : array();
+				$only   = isset( $_POST['uploads_only'] ) ? sanitize_key( wp_unslash( $_POST['uploads_only'] ) ) : '';
+				$custom = isset( $_POST['uploads_only_custom'] ) ? sanitize_text_field( wp_unslash( $_POST['uploads_only_custom'] ) ) : '';
+
+				if ( Presets::CUSTOM === $only && array() === Presets::extensions( $custom ) ) {
+					throw new \RuntimeException( __( 'Enter the extensions of the media files to transfer, e.g. jpg, png.', 'wm-warp' ) );
+				}
+
+				$presets = Presets::patterns( array_values( array_intersect( $skip, array_keys( Presets::SKIP ) ) ), $only, $custom );
+
+				if ( in_array( 'big', $skip, true ) ) {
+					$megabytes = isset( $_POST['uploads_big_mb'] ) ? absint( wp_unslash( $_POST['uploads_big_mb'] ) ) : 0;
+
+					if ( $megabytes < 1 ) {
+						throw new \RuntimeException( __( 'Enter the size in MB above which media files are left out.', 'wm-warp' ) );
+					}
+
+					$max_size = $megabytes * MB_IN_BYTES;
+				}
 
 				if ( 'since' === $mode ) {
 					$date  = isset( $_POST['uploads_since'] ) ? sanitize_text_field( wp_unslash( $_POST['uploads_since'] ) ) : '';
@@ -308,8 +332,9 @@ final class MigrationAjax {
 				'mode'      => $mode,
 				'selected'  => $selected,
 				'since'     => $since,
-				'excludes'  => array_merge( Groups::markdown_excludes( $markdown ), Excludes::lines( $excludes ) ),
+				'excludes'  => array_merge( $presets, Groups::markdown_excludes( $markdown ), Excludes::lines( $excludes ) ),
 				'allow_php' => Groups::UPLOADS === $group && ! empty( $_POST['uploads_php'] ),
+				'max_size'  => $max_size,
 			);
 		}
 		// phpcs:enable
