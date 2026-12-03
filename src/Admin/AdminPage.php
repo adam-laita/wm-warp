@@ -126,6 +126,7 @@ final class AdminPage {
 				'transfer' => __( 'Export / Import', 'wm-warp' ),
 				'backups'  => __( 'Backups', 'wm-warp' ),
 				'settings' => __( 'Settings', 'wm-warp' ),
+				'debug'    => __( 'Debug', 'wm-warp' ),
 			)
 		);
 	}
@@ -198,6 +199,8 @@ final class AdminPage {
 					( new MigrationView( $this->identity ) )->render_import( $package );
 				} elseif ( 'backups' === $current ) {
 					( new BackupsView() )->render();
+				} elseif ( 'debug' === $current ) {
+					( new DebugView( $this->identity ) )->render();
 				} elseif ( 'settings' === $current ) {
 					( new SettingsView( $this->identity, $this->incoming ) )->render();
 				} elseif ( 'transfer' === $current && 'export' === $view ) {

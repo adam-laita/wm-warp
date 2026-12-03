@@ -60,6 +60,14 @@ msgstr "Web %s je tady odpojený, ale nepodařilo se s ním spojit. Odeberte ten
 msgid "Settings “%s” deleted."
 msgstr "Nastavení „%s“ je smazané."
 
+#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/BackupActions.php src/Admin/PackageActions.php
+msgid "You do not have permission to access this page."
+msgstr "K této stránce nemáte přístup."
+
+#: src/Admin/Actions.php
+msgid "The log is empty or cannot be read."
+msgstr "Log je prázdný nebo ho nejde přečíst."
+
 #: src/Admin/Actions.php
 msgid "A new key was generated. The old key no longer works; connected sites keep working."
 msgstr "Byl vygenerován nový klíč. Starý klíč už neplatí, připojené weby fungují dál."
@@ -68,10 +76,6 @@ msgstr "Byl vygenerován nový klíč. Starý klíč už neplatí, připojené w
 #: src/Admin/Actions.php
 msgid "The site %s can no longer connect to this site."
 msgstr "Web %s se už k tomuto webu nemůže připojit."
-
-#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/BackupActions.php src/Admin/PackageActions.php
-msgid "You do not have permission to access this page."
-msgstr "K této stránce nemáte přístup."
 
 #: src/Admin/AdminPage.php
 msgid "Warp"
@@ -92,6 +96,10 @@ msgstr "Zálohy"
 #: src/Admin/AdminPage.php
 msgid "Settings"
 msgstr "Nastavení"
+
+#: src/Admin/AdminPage.php
+msgid "Debug"
+msgstr "Debug"
 
 #: src/Admin/AdminPage.php
 msgid "Pull and push the database and files between your WordPress sites."
@@ -487,7 +495,7 @@ msgstr "Datum"
 msgid "Type"
 msgstr "Typ"
 
-#: src/Admin/BackupsView.php src/Admin/SitesView.php
+#: src/Admin/BackupsView.php src/Admin/DebugView.php src/Admin/SitesView.php
 msgid "Result"
 msgstr "Výsledek"
 
@@ -579,6 +587,89 @@ msgid_plural "%d files could not be read"
 msgstr[0] "%d soubor nešel přečíst"
 msgstr[1] "%d soubory nešly přečíst"
 msgstr[2] "%d souborů nešlo přečíst"
+
+#: src/Admin/DebugView.php src/Admin/SettingsView.php
+msgid "Copied"
+msgstr "Zkopírováno"
+
+#: src/Admin/DebugView.php
+msgid "Copying failed; select the text in the details and copy it by hand."
+msgstr "Kopírování selhalo; označte text v podrobnostech a zkopírujte ho ručně."
+
+#: src/Admin/DebugView.php
+msgid "Log"
+msgstr "Log"
+
+#: src/Admin/DebugView.php
+msgid "Errors and warnings"
+msgstr "Chyby a varování"
+
+#: src/Admin/DebugView.php
+msgid "Everything, with results of runs"
+msgstr "Vše, i s výsledky běhů"
+
+#: src/Admin/DebugView.php
+msgid "Download the log"
+msgstr "Stáhnout log"
+
+#: src/Admin/DebugView.php
+msgid "Errors of all functions of Warp with what happened, where and in which environment, on this site and, for a migration, on the other site too. Copy an entry for an agent (AI) and paste it into the conversation; passwords, keys and transferred data are never in the log."
+msgstr "Chyby všech funkcí Warpu: co se stalo, kde a v jakém prostředí, na tomto webu a u migrace i na druhém webu. Záznam zkopírujte pro agenta (AI) a vložte ho do konverzace; hesla, klíče ani přenášená data v logu nikdy nejsou."
+
+#: src/Admin/DebugView.php
+msgid "Detailed logging of every request is on (WM_WARP_DEBUG in wp-config.php). Turn it off when the problem is solved."
+msgstr "Podrobné logování každého požadavku je zapnuté (WM_WARP_DEBUG ve wp-config.php). Po vyřešení problému ho vypněte."
+
+#: src/Admin/DebugView.php
+msgid "Detailed logging of every request is off; an agent turns it on with the constant WM_WARP_DEBUG in wp-config.php."
+msgstr "Podrobné logování každého požadavku je vypnuté; agent ho zapne konstantou WM_WARP_DEBUG ve wp-config.php."
+
+#: src/Admin/DebugView.php
+msgid "The log is empty."
+msgstr "Log je prázdný."
+
+#: src/Admin/DebugView.php
+msgid "No errors or warnings."
+msgstr "Žádné chyby ani varování."
+
+#. translators: %s: phase of the run, e.g. "tables".
+#: src/Admin/DebugView.php
+msgid "phase %s"
+msgstr "fáze %s"
+
+#. translators: %d: how many times the same error happened.
+#: src/Admin/DebugView.php
+msgid "%d×"
+msgstr "%d×"
+
+#: src/Admin/DebugView.php
+msgid "Copy for agent"
+msgstr "Kopírovat pro agenta"
+
+#: src/Admin/DebugView.php
+msgid "Details"
+msgstr "Podrobnosti"
+
+#. translators: %d: number of entries.
+#: src/Admin/DebugView.php
+msgid "%d more entry of the same run is copied with it."
+msgid_plural "%d more entries of the same run are copied with it."
+msgstr[0] "Zkopíruje se s ním ještě %d záznam stejného běhu."
+msgstr[1] "Zkopírují se s ním ještě %d záznamy stejného běhu."
+msgstr[2] "Zkopíruje se s ním ještě %d záznamů stejného běhu."
+
+#. translators: %s: date and time of the last repeat.
+#: src/Admin/DebugView.php
+msgid "(last %s)"
+msgstr "(naposledy %s)"
+
+#: src/Admin/DebugView.php
+msgid "Error"
+msgstr "Chyba"
+
+#: src/Admin/DebugView.php
+msgid "Warning"
+msgstr "Varování"
 
 #: src/Admin/MigrationAjax.php
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
@@ -1406,10 +1497,6 @@ msgstr "Klíč tohoto webu"
 #: src/Admin/SettingsView.php
 msgid "Paste it on the other site in Connect a new site. The key is used only to make a connection; keep it private, anyone with the key can connect to this site."
 msgstr "Vložte ho na druhém webu do Připojit nový web. Klíč slouží jen k navázání spojení. Nikomu ho nedávejte, kdo ho má, může se k tomuto webu připojit."
-
-#: src/Admin/SettingsView.php
-msgid "Copied"
-msgstr "Zkopírováno"
 
 #: src/Admin/SettingsView.php
 msgid "Copy"

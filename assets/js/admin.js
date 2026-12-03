@@ -46,6 +46,67 @@
 		} );
 	} );
 
+	// Debug: one log entry as text for an agent (AI) — the environment of this site, the entry and the
+	// other entries of the same run.
+	document.querySelectorAll( '[data-wm-warp-debug]' ).forEach( function ( debug ) {
+		var head = debug.querySelector( '[data-wm-warp-debug-head]' );
+
+		var fallback = function ( text ) {
+			var area = document.createElement( 'textarea' );
+			area.value = text;
+			area.setAttribute( 'readonly', '' );
+			area.style.position = 'fixed';
+			area.style.opacity = '0';
+			document.body.appendChild( area );
+			area.select();
+			var done = false;
+			try {
+				done = document.execCommand( 'copy' );
+			} catch ( e ) {
+				done = false;
+			}
+			area.remove();
+			return done ? Promise.resolve() : Promise.reject( new Error( 'copy' ) );
+		};
+
+		debug.querySelectorAll( '[data-wm-warp-copy]' ).forEach( function ( button ) {
+			var label = button.innerHTML;
+			button.addEventListener( 'click', function () {
+				var entry = button.closest( 'li' );
+				var related = entry.querySelector( '[data-wm-warp-related]' );
+				var parts = [];
+				if ( head ) {
+					parts.push( head.textContent );
+				}
+				parts.push( 'Entry:', entry.querySelector( '[data-wm-warp-entry]' ).textContent );
+				if ( related ) {
+					parts.push( 'Other entries of the same run:', related.textContent );
+				}
+				var text = parts.join( String.fromCharCode( 10, 10 ) ) + String.fromCharCode( 10 );
+				// The clipboard of the browser may wait for a permission that never comes: after 2 s the old way.
+				var copy = navigator.clipboard && window.isSecureContext ? Promise.race( [
+					navigator.clipboard.writeText( text ),
+					new Promise( function ( resolve, reject ) {
+						window.setTimeout( reject, 2000 );
+					} ),
+				] ).catch( function () {
+					return fallback( text );
+				} ) : fallback( text );
+
+				copy.then( function () {
+					button.textContent = debug.getAttribute( 'data-copied' );
+				} ).catch( function () {
+					button.textContent = debug.getAttribute( 'data-copy-failed' );
+					entry.querySelector( 'details' ).open = true;
+				} ).then( function () {
+					window.setTimeout( function () {
+						button.innerHTML = label;
+					}, 2500 );
+				} );
+			} );
+		} );
+	} );
+
 	// A filter that applies itself when changed (history of migrations).
 	document.querySelectorAll( 'select[data-wm-warp-autosubmit]' ).forEach( function ( select ) {
 		select.addEventListener( 'change', function () {

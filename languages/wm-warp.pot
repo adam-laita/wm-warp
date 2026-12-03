@@ -58,6 +58,14 @@ msgstr ""
 msgid "Settings “%s” deleted."
 msgstr ""
 
+#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/BackupActions.php src/Admin/PackageActions.php
+msgid "You do not have permission to access this page."
+msgstr ""
+
+#: src/Admin/Actions.php
+msgid "The log is empty or cannot be read."
+msgstr ""
+
 #: src/Admin/Actions.php
 msgid "A new key was generated. The old key no longer works; connected sites keep working."
 msgstr ""
@@ -65,10 +73,6 @@ msgstr ""
 #. translators: %s: name of the site.
 #: src/Admin/Actions.php
 msgid "The site %s can no longer connect to this site."
-msgstr ""
-
-#: src/Admin/Actions.php src/Admin/AdminPage.php src/Admin/BackupActions.php src/Admin/PackageActions.php
-msgid "You do not have permission to access this page."
 msgstr ""
 
 #: src/Admin/AdminPage.php
@@ -89,6 +93,10 @@ msgstr ""
 
 #: src/Admin/AdminPage.php
 msgid "Settings"
+msgstr ""
+
+#: src/Admin/AdminPage.php
+msgid "Debug"
 msgstr ""
 
 #: src/Admin/AdminPage.php
@@ -485,7 +493,7 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: src/Admin/BackupsView.php src/Admin/SitesView.php
+#: src/Admin/BackupsView.php src/Admin/DebugView.php src/Admin/SitesView.php
 msgid "Result"
 msgstr ""
 
@@ -573,6 +581,88 @@ msgid "%d file could not be read"
 msgid_plural "%d files could not be read"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/Admin/DebugView.php src/Admin/SettingsView.php
+msgid "Copied"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Copying failed; select the text in the details and copy it by hand."
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Log"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Errors and warnings"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Everything, with results of runs"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Download the log"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Errors of all functions of Warp with what happened, where and in which environment, on this site and, for a migration, on the other site too. Copy an entry for an agent (AI) and paste it into the conversation; passwords, keys and transferred data are never in the log."
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Detailed logging of every request is on (WM_WARP_DEBUG in wp-config.php). Turn it off when the problem is solved."
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Detailed logging of every request is off; an agent turns it on with the constant WM_WARP_DEBUG in wp-config.php."
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "The log is empty."
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "No errors or warnings."
+msgstr ""
+
+#. translators: %s: phase of the run, e.g. "tables".
+#: src/Admin/DebugView.php
+msgid "phase %s"
+msgstr ""
+
+#. translators: %d: how many times the same error happened.
+#: src/Admin/DebugView.php
+msgid "%d×"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Copy for agent"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Details"
+msgstr ""
+
+#. translators: %d: number of entries.
+#: src/Admin/DebugView.php
+msgid "%d more entry of the same run is copied with it."
+msgid_plural "%d more entries of the same run are copied with it."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: date and time of the last repeat.
+#: src/Admin/DebugView.php
+msgid "(last %s)"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Error"
+msgstr ""
+
+#: src/Admin/DebugView.php
+msgid "Warning"
+msgstr ""
 
 #: src/Admin/MigrationAjax.php
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
@@ -1391,10 +1481,6 @@ msgstr ""
 
 #: src/Admin/SettingsView.php
 msgid "Paste it on the other site in Connect a new site. The key is used only to make a connection; keep it private, anyone with the key can connect to this site."
-msgstr ""
-
-#: src/Admin/SettingsView.php
-msgid "Copied"
 msgstr ""
 
 #: src/Admin/SettingsView.php

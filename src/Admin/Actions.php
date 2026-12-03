@@ -30,6 +30,7 @@ final class Actions {
 	public const REGENERATE   = 'wm_warp_regenerate_key';
 	public const REMOVE_PEER  = 'wm_warp_remove_peer';
 	public const DELETE_SAVED = 'wm_warp_delete_saved';
+	public const DOWNLOAD_LOG = 'wm_warp_download_log';
 	public const PENDING      = 'wm_warp_pending';
 	public const LOGIN_NOTICE = 'wm_warp_notice';
 
@@ -58,6 +59,7 @@ final class Actions {
 		add_action( 'admin_post_' . self::REMOVE_PEER, array( $this, 'remove_peer' ) );
 		add_action( 'admin_post_' . self::PENDING, array( $this, 'pending' ) );
 		add_action( 'admin_post_' . self::DELETE_SAVED, array( $this, 'delete_saved' ) );
+		add_action( 'admin_post_' . self::DOWNLOAD_LOG, array( $this, 'download_log' ) );
 	}
 
 	/**
@@ -206,6 +208,32 @@ final class Actions {
 		}
 
 		$this->redirect();
+	}
+
+	/**
+	 * Sends the log file of Warp for download (Debug tab).
+	 */
+	public function download_log(): void {
+		if ( ! current_user_can( AdminPage::CAPABILITY ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'wm-warp' ), 403 );
+		}
+
+		check_admin_referer( self::DOWNLOAD_LOG );
+
+		$file = Log::path();
+
+		if ( null === $file || ! is_readable( $file ) ) {
+			Log::error( 'debug', 'The log file cannot be read.', array( 'command' => 'download' ) );
+			$this->flash->set( 'error', __( 'The log is empty or cannot be read.', 'wm-warp' ) );
+			$this->redirect( array( 'tab' => 'debug' ) );
+		}
+
+		nocache_headers();
+		header( 'Content-Type: application/x-ndjson; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="wm-warp-log-' . sanitize_file_name( AdminPage::host( home_url() ) ) . '-' . gmdate( 'Y-m-d' ) . '.jsonl"' );
+		header( 'X-Content-Type-Options: nosniff' );
+		readfile( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- Local log file, sent as it is.
+		exit;
 	}
 
 	/**

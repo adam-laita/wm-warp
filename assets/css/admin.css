@@ -1627,3 +1627,91 @@
 .wm-warp .wm-warp__history-title {
 	margin-top: 2rem;
 }
+
+/* Debug (4.12) */
+
+.wm-warp__debug-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.wm-warp__debug-tools .button.is-active {
+	border-color: rgb(var(--wm-warp-purple-dark));
+	background: rgb(var(--wm-warp-purple-lighter));
+	color: rgb(var(--wm-warp-purple-dark));
+}
+
+.wm-warp__debug-intro {
+	padding-bottom: 0;
+}
+
+.wm-warp__debug-intro .description {
+	max-width: 60rem;
+}
+
+.wm-warp__log {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wm-warp__log-entry {
+	margin: 0;
+	padding: 0.9rem 1.5rem;
+	border-top: 1px solid rgb(var(--wm-warp-line));
+	border-left: 3px solid transparent;
+}
+
+.wm-warp__log-entry--error {
+	border-left-color: rgb(var(--wm-warp-danger));
+}
+
+.wm-warp__log-entry--warning {
+	border-left-color: rgb(219, 166, 23);
+}
+
+.wm-warp__log-entry--result {
+	border-left-color: rgb(var(--wm-warp-success));
+}
+
+.wm-warp__log-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.9rem;
+	align-items: center;
+}
+
+.wm-warp__log-level {
+	font-weight: 600;
+}
+
+.wm-warp__log-entry--error .wm-warp__log-level {
+	color: rgb(var(--wm-warp-danger));
+}
+
+.wm-warp__log-copy {
+	margin-left: auto !important;
+}
+
+.wm-warp__log-copy .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+.wm-warp__log-message {
+	margin: 0.4rem 0;
+	overflow-wrap: anywhere;
+}
+
+.wm-warp__log pre {
+	max-height: 24rem;
+	overflow: auto;
+	padding: 0.75rem;
+	background: rgb(var(--wm-warp-purple-lighter));
+	font-size: 12px;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
