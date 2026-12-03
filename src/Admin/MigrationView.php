@@ -13,6 +13,7 @@ use WM\Warp\Api\Client;
 use WM\Warp\Api\ClientError;
 use WM\Warp\Api\Endpoint;
 use WM\Warp\Api\Environment;
+use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\ReplaceRule;
 use WM\Warp\Database\Schema;
 use WM\Warp\Files\Groups;
@@ -350,6 +351,7 @@ final class MigrationView {
 						</select>
 						<p class="description"><?php esc_html_e( 'Hold Ctrl (Cmd on a Mac) to select more tables.', 'wm-warp' ); ?></p>
 					</div>
+					<?php self::render_options( $kind, ! empty( $page['restore'] ) ); ?>
 					</div>
 				</fieldset>
 
@@ -479,6 +481,68 @@ final class MigrationView {
 				<p><a class="button" href="<?php echo esc_url( (string) $page['back'] ); ?>"><?php esc_html_e( 'Back', 'wm-warp' ); ?></a></p>
 			</div>
 		</div>
+		<?php
+	}
+
+	/**
+	 * More options of the database (4.3): collapsed, the summary says what is on.
+	 *
+	 * A restore of a backup brings back exactly what was backed up, so it has no options.
+	 *
+	 * @param string $kind    Kind of the run.
+	 * @param bool   $restore Whether the import restores a backup.
+	 */
+	private static function render_options( string $kind, bool $restore ): void {
+		if ( $restore ) {
+			?>
+			<input type="hidden" name="guid" value="1">
+			<?php
+			return;
+		}
+
+		$export  = Runner::EXPORT === $kind;
+		$filters = array(
+			DbOptions::TRANSIENTS => array( __( 'Leave out transients', 'wm-warp' ), __( 'Temporary data cached by plugins; the target creates them again.', 'wm-warp' ), __( 'no transients', 'wm-warp' ) ),
+			DbOptions::SPAM       => array( __( 'Leave out spam comments', 'wm-warp' ), __( 'Including their extra data.', 'wm-warp' ), __( 'no spam', 'wm-warp' ) ),
+			DbOptions::OEMBED     => array( __( 'Leave out oEmbed cache', 'wm-warp' ), __( 'Stored previews of embedded videos and posts; they are created again.', 'wm-warp' ), __( 'no oEmbed cache', 'wm-warp' ) ),
+			DbOptions::REVISIONS  => array( __( 'Leave out revisions', 'wm-warp' ), __( 'The history of changes of posts and pages, including their extra data.', 'wm-warp' ), __( 'no revisions', 'wm-warp' ) ),
+			DbOptions::TRASH      => array( __( 'Leave out trash and auto-drafts', 'wm-warp' ), __( 'Posts in the trash and drafts WordPress saved on its own.', 'wm-warp' ), __( 'no trash', 'wm-warp' ) ),
+		);
+		?>
+		<details class="wm-warp__more" data-wm-warp-more>
+			<summary>
+				<span class="wm-warp__more-title"><?php esc_html_e( 'More options', 'wm-warp' ); ?></span>
+				<span class="wm-warp__muted" data-wm-warp-more-summary data-none="<?php esc_attr_e( 'everything is migrated', 'wm-warp' ); ?>"></span>
+			</summary>
+			<div class="wm-warp__more-body">
+				<?php if ( ! $export ) : ?>
+					<label class="wm-warp__option">
+						<input type="checkbox" name="guid" value="1" checked data-wm-warp-off="<?php esc_attr_e( 'GUID unchanged', 'wm-warp' ); ?>">
+						<span><?php esc_html_e( 'Replace addresses in GUIDs', 'wm-warp' ); ?>
+						<span class="description"><?php esc_html_e( 'The permanent identifier of every post. Turn off only when feed readers of a live site must not see old posts as new.', 'wm-warp' ); ?></span></span>
+					</label>
+				<?php endif; ?>
+				<?php foreach ( $filters as $filter => [ $label, $help, $short ] ) : ?>
+					<label class="wm-warp__option">
+						<input type="checkbox" name="skip[]" value="<?php echo esc_attr( $filter ); ?>"<?php checked( in_array( $filter, DbOptions::DEFAULT_FILTERS, true ) ); ?> data-wm-warp-on="<?php echo esc_attr( $short ); ?>">
+						<span><?php echo esc_html( $label ); ?>
+						<span class="description"><?php echo esc_html( $help ); ?></span></span>
+					</label>
+				<?php endforeach; ?>
+				<?php if ( ! $export ) : ?>
+					<label class="wm-warp__option">
+						<input type="checkbox" name="keep_plugins" value="1" data-wm-warp-on="<?php esc_attr_e( 'active plugins of the target kept', 'wm-warp' ); ?>">
+						<span><?php esc_html_e( 'Keep the active plugins of the target', 'wm-warp' ); ?>
+						<span class="description"><?php esc_html_e( 'The plugins switched on on the target stay switched on, the others off.', 'wm-warp' ); ?></span></span>
+					</label>
+					<label class="wm-warp__option">
+						<input type="checkbox" name="keep_users" value="1" data-wm-warp-on="<?php esc_attr_e( 'users of the target kept', 'wm-warp' ); ?>">
+						<span><?php esc_html_e( 'Keep the users of the target', 'wm-warp' ); ?>
+						<span class="description"><?php esc_html_e( 'Users and their settings are not migrated. Posts whose author is missing on the target are listed in the result.', 'wm-warp' ); ?></span></span>
+					</label>
+				<?php endif; ?>
+			</div>
+		</details>
 		<?php
 	}
 

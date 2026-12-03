@@ -16,6 +16,7 @@ use WM\Warp\Api\Environment;
 use WM\Warp\Api\FileRoutes;
 use WM\Warp\Database\DatabaseError;
 use WM\Warp\Database\Db;
+use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\Exporter;
 use WM\Warp\Database\Importer;
 use WM\Warp\Database\ReplaceRule;
@@ -194,21 +195,22 @@ final class Runner {
 	/**
 	 * Starts a migration.
 	 *
-	 * @param Connection    $connection Other site.
-	 * @param string        $direction  self::PULL or self::PUSH.
-	 * @param bool          $database   Whether to migrate the database.
-	 * @param string        $mode       Table selection (Schema::MODE_*).
-	 * @param string[]      $selected   Chosen tables (names on the source).
+	 * @param Connection     $connection Other site.
+	 * @param string         $direction  self::PULL or self::PUSH.
+	 * @param bool           $database   Whether to migrate the database.
+	 * @param string         $mode       Table selection (Schema::MODE_*).
+	 * @param string[]       $selected   Chosen tables (names on the source).
 	 * @phpstan-param list<string> $selected
-	 * @param bool          $protocol   Whether to apply the protocol rule.
-	 * @param ReplaceRule[] $custom     Custom find & replace rules.
+	 * @param bool           $protocol   Whether to apply the protocol rule.
+	 * @param ReplaceRule[]  $custom     Custom find & replace rules.
 	 * @phpstan-param list<ReplaceRule> $custom
-	 * @param array         $files      File groups from the form: group, mode, selected, since, excludes, allow_php.
+	 * @param array          $files      File groups from the form: group, mode, selected, since, excludes, allow_php.
 	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @param DbOptions|null $options   More options of the database (4.3); null = defaults.
 	 * @return array<string, mixed> State.
 	 * @throws \RuntimeException When another migration is running or nothing is chosen.
 	 */
-	public function start( Connection $connection, string $direction, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files = array() ): array {
+	public function start( Connection $connection, string $direction, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files = array(), ?DbOptions $options = null ): array {
 		self::refuse_parallel();
 
 		( new Connector( $this->identity, $this->outgoing ) )->handshake( $connection );
@@ -251,6 +253,7 @@ final class Runner {
 				'source_prefix' => self::text( $source, 'prefix' ),
 				'target_prefix' => self::text( $target, 'prefix' ),
 				'time_zone'     => true === ( $remote['utc_time'] ?? null ) ? Db::UTC : '',
+				'options'       => ( $options ?? new DbOptions() )->to_array(),
 				'max_budget'    => self::max_budget( $direction, $local, $remote ),
 			)
 		);
@@ -259,18 +262,20 @@ final class Runner {
 	/**
 	 * Starts an export of this site into a package.
 	 *
-	 * @param bool          $database Whether to export the database.
-	 * @param string        $mode     Table selection (Schema::MODE_*).
-	 * @param string[]      $selected Chosen tables.
+	 * @param bool           $database Whether to export the database.
+	 * @param string         $mode     Table selection (Schema::MODE_*).
+	 * @param string[]       $selected Chosen tables.
 	 * @phpstan-param list<string> $selected
-	 * @param ReplaceRule[] $custom   Custom find & replace rules (the address and path are replaced at import).
+	 * @param ReplaceRule[]  $custom   Custom find & replace rules (the address and path are replaced at import).
 	 * @phpstan-param list<ReplaceRule> $custom
-	 * @param array         $files    File groups from the form.
+	 * @param array          $files    File groups from the form.
 	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @param DbOptions|null $options More options of the database; an export uses only the row filters.
 	 * @return array<string, mixed> State.
 	 * @throws \RuntimeException When another migration is running or nothing is chosen.
 	 */
-	public function start_export( bool $database, string $mode, array $selected, array $custom, array $files ): array {
+	public function start_export( bool $database, string $mode, array $selected, array $custom, array $files, ?DbOptions $options = null ): array {
+		$options = new DbOptions( ( $options ?? new DbOptions() )->filters );
 		self::refuse_parallel();
 
 		$local = Environment::describe( $this->identity->site_id() );
@@ -291,6 +296,7 @@ final class Runner {
 				'selected' => $selected,
 				'rules'    => $rules,
 				'files'    => $files,
+				'options'  => $options->to_array(),
 			)
 		);
 
@@ -311,6 +317,7 @@ final class Runner {
 				'source_prefix' => self::text( $local, 'prefix' ),
 				'target_prefix' => self::text( $local, 'prefix' ),
 				'time_zone'     => Db::UTC,
+				'options'       => $options->to_array(),
 				'max_budget'    => self::max_budget( self::EXPORT, $local ),
 			)
 		);
@@ -319,20 +326,21 @@ final class Runner {
 	/**
 	 * Starts an import of an uploaded package into this site.
 	 *
-	 * @param string        $package  Package ID.
-	 * @param bool          $database Whether to import the database.
-	 * @param string        $mode     Table selection (Schema::MODE_*).
-	 * @param string[]      $selected Chosen tables (names in the package).
+	 * @param string         $package  Package ID.
+	 * @param bool           $database Whether to import the database.
+	 * @param string         $mode     Table selection (Schema::MODE_*).
+	 * @param string[]       $selected Chosen tables (names in the package).
 	 * @phpstan-param list<string> $selected
-	 * @param bool          $protocol Whether to apply the protocol rule.
-	 * @param ReplaceRule[] $custom   Custom find & replace rules.
+	 * @param bool           $protocol Whether to apply the protocol rule.
+	 * @param ReplaceRule[]  $custom   Custom find & replace rules.
 	 * @phpstan-param list<ReplaceRule> $custom
-	 * @param array         $files    File groups from the form.
+	 * @param array          $files    File groups from the form.
 	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool}> $files
+	 * @param DbOptions|null $options More options of the database; null = defaults.
 	 * @return array<string, mixed> State.
 	 * @throws \RuntimeException When another migration is running, nothing is chosen or the package is not usable.
 	 */
-	public function start_import( string $package, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files ): array {
+	public function start_import( string $package, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files, ?DbOptions $options = null ): array {
 		self::refuse_parallel();
 
 		$id       = bin2hex( random_bytes( 16 ) );
@@ -370,6 +378,7 @@ final class Runner {
 				'source_prefix' => self::text( $source, 'prefix' ),
 				'time_zone'     => self::text( $source, 'time_zone' ),
 				'target_prefix' => self::text( $local, 'prefix' ),
+				'options'       => ( $options ?? new DbOptions() )->to_array(),
 				'max_budget'    => self::max_budget( self::IMPORT, $local ),
 			)
 		);
@@ -689,10 +698,12 @@ final class Runner {
 	 *
 	 * @param array<string, mixed> $state State.
 	 * @return array<string, mixed>
+	 * @throws ClientError When the other site runs a Warp that does not know the chosen options.
 	 * @throws \RuntimeException When no table is chosen.
 	 */
 	private function prepare_tables( array $state ): array {
 		$selected = array_values( array_filter( (array) $state['selected'], 'is_string' ) );
+		$options  = self::options( $state );
 
 		if ( self::here( $state ) ) {
 			$response = $this->peer(
@@ -708,14 +719,20 @@ final class Runner {
 			$tables = array_map( array( Schema::class, 'describe' ), Schema::choose( (string) $state['mode'], $selected, (string) $state['source_prefix'] ) );
 		}
 
+		$kept   = $options->tables( array_map( static fn( TableInfo $table ): string => $table->name, $tables ), (string) $state['source_prefix'] );
+		$tables = array_values( array_filter( $tables, static fn( TableInfo $table ): bool => in_array( $table->name, $kept, true ) ) );
+
 		if ( array() === $tables ) {
 			throw new \RuntimeException( __( 'No table is chosen for the migration.', 'wm-warp' ) );
 		}
 
+		// Rows of a package are filtered on this site before the swap; other sources never send them.
+		$target = new DbOptions( self::IMPORT === $state['direction'] ? $options->filters : array(), $options->guid, $options->keep_plugins, $options->keep_users );
+
 		if ( self::here( $state ) ) {
-			Importer::begin( (string) $state['id'], (string) $state['site'], (string) $state['source_prefix'], $tables, (string) ( $state['time_zone'] ?? '' ) );
+			Importer::begin( (string) $state['id'], (string) $state['site'], (string) $state['source_prefix'], $tables, (string) ( $state['time_zone'] ?? '' ), $target );
 		} else {
-			$this->peer(
+			$begun = $this->peer(
 				$state,
 				'db/begin',
 				array(
@@ -723,8 +740,13 @@ final class Runner {
 					'source_prefix' => $state['source_prefix'],
 					'time_zone'     => (string) ( $state['time_zone'] ?? '' ),
 					'tables'        => array_map( static fn( TableInfo $table ): array => $table->to_array(), $tables ),
+					'options'       => $target->to_array(),
 				)
 			);
+
+			if ( self::PUSH === $state['direction'] && $options->keep_plugins && ! is_array( $begun['data']['options'] ?? null ) ) {
+				throw new ClientError( 'outdated', self::outdated( $state ) );
+			}
 		}
 
 		$state['tables'] = array_map(
@@ -783,9 +805,14 @@ final class Runner {
 					),
 					'budget'    => $budget,
 					'time_zone' => (string) ( $state['time_zone'] ?? '' ),
+					'filters'   => self::IMPORT === $state['direction'] ? array() : self::options( $state )->filters,
 				)
 			);
 			$offset   = 0;
+
+			if ( self::PULL === $state['direction'] && array() !== self::options( $state )->filters && ! is_array( $response['data']['filters'] ?? null ) ) {
+				throw new ClientError( 'outdated', self::outdated( $state ) );
+			}
 
 			foreach ( array_values( (array) ( $response['data']['parts'] ?? array() ) ) as $position => $part ) {
 				$part    = is_array( $part ) ? $part : array();
@@ -821,7 +848,8 @@ final class Runner {
 				),
 				$budget,
 				3.0,
-				(string) ( $state['time_zone'] ?? '' )
+				(string) ( $state['time_zone'] ?? '' ),
+				self::options( $state )->filters
 			);
 
 			foreach ( $batch as $position => $chunk ) {
@@ -1071,6 +1099,7 @@ final class Runner {
 					'rows'     => (int) $state['rows'],
 					'bytes'    => (int) $state['bytes'],
 					'kept'     => is_array( $state['kept'] ?? null ) ? $state['kept'] : array(),
+					'options'  => true === $state['database'] ? self::options( $state )->to_array() : array(),
 					'seconds'  => max( 0, (int) $state['finished'] - (int) $state['started'] ),
 					'timing'   => Timing::merge( $state['timing'] ?? array(), Timing::drain() ),
 				),
@@ -1464,6 +1493,26 @@ final class Runner {
 	}
 
 	/**
+	 * More options of the database of the run.
+	 *
+	 * @param array<string, mixed> $state State.
+	 */
+	public static function options( array $state ): DbOptions {
+		// Runs started before the options existed keep their former behavior: nothing left out.
+		return is_array( $state['options'] ?? null ) ? DbOptions::from_array( self::string_keys( $state['options'] ) ) : new DbOptions( array() );
+	}
+
+	/**
+	 * Message when the other site runs a Warp that does not know the chosen options.
+	 *
+	 * @param array<string, mixed> $state State.
+	 */
+	private static function outdated( array $state ): string {
+		/* translators: %s: domain of the other site. */
+		return sprintf( __( 'Warp on %s is too old for the chosen options of the database. Update Warp there, or turn the options off under More options.', 'wm-warp' ), (string) $state['host'] );
+	}
+
+	/**
 	 * Find & replace of the migration.
 	 *
 	 * @param array<string, mixed> $state State.
@@ -1488,7 +1537,7 @@ final class Runner {
 	private function transformer( array $state, TableInfo $table ): RowTransformer {
 		$this->step_replacer ??= $this->replacer( $state );
 
-		return new RowTransformer( $this->step_replacer, $table, (string) $state['source_prefix'], (string) $state['target_prefix'] );
+		return new RowTransformer( $this->step_replacer, $table, (string) $state['source_prefix'], (string) $state['target_prefix'], self::options( $state )->guid );
 	}
 
 	/**

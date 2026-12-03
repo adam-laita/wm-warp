@@ -426,6 +426,24 @@
 			update();
 		} );
 
+		// More options of the database: the collapsed summary lists what differs from migrating everything.
+		form.querySelectorAll( '[data-wm-warp-more]' ).forEach( function ( more ) {
+			var summary = more.querySelector( '[data-wm-warp-more-summary]' );
+			var update = function () {
+				var parts = [];
+				more.querySelectorAll( 'input[type="checkbox"]' ).forEach( function ( box ) {
+					if ( box.checked && box.hasAttribute( 'data-wm-warp-on' ) ) {
+						parts.push( box.getAttribute( 'data-wm-warp-on' ) );
+					} else if ( ! box.checked && box.hasAttribute( 'data-wm-warp-off' ) ) {
+						parts.push( box.getAttribute( 'data-wm-warp-off' ) );
+					}
+				} );
+				summary.textContent = parts.length ? parts.join( ', ' ) : summary.getAttribute( 'data-none' );
+			};
+			more.addEventListener( 'change', update );
+			update();
+		} );
+
 		form.querySelectorAll( 'input[name="uploads_mode"]' ).forEach( function ( radio ) {
 			radio.addEventListener( 'change', function () {
 				part( 'since' ).hidden = 'since' !== form.querySelector( 'input[name="uploads_mode"]:checked' ).value;

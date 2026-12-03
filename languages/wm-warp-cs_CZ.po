@@ -677,6 +677,14 @@ msgstr[0] "Najít a nahradit vynecháno u %1$s hodnoty v %2$s: výsledek by se n
 msgstr[1] "Najít a nahradit vynecháno u %1$s hodnot v %2$s: výsledek by se nevešel do sloupce, hodnoty zůstávají původní."
 msgstr[2] "Najít a nahradit vynecháno u %1$s hodnot v %2$s: výsledek by se nevešel do sloupce, hodnoty zůstávají původní."
 
+#. translators: %s: number of posts.
+#: src/Admin/MigrationAjax.php
+msgid "%s post has an author who is not among the kept users of the target. WordPress shows it without an author; assign another one in the post if needed."
+msgid_plural "%s posts have an author who is not among the kept users of the target. WordPress shows them without an author; assign another one in the posts if needed."
+msgstr[0] "%s příspěvek má autora, který mezi zachovanými uživateli cíle není. WordPress ho ukáže bez autora; v případě potřeby přiřaďte jiného."
+msgstr[1] "%s příspěvky mají autora, který mezi zachovanými uživateli cíle není. WordPress je ukáže bez autora; v případě potřeby přiřaďte jiného."
+msgstr[2] "%s příspěvků má autora, který mezi zachovanými uživateli cíle není. WordPress je ukáže bez autora; v případě potřeby přiřaďte jiného."
+
 #. translators: 1: size of the package, 2: duration.
 #: src/Admin/MigrationAjax.php
 msgid "Package of %1$s created in %2$s."
@@ -1027,6 +1035,110 @@ msgstr "Migrace selhala. Cílový web se nezměnil."
 #: src/Admin/MigrationView.php
 msgid "Technical details"
 msgstr "Technické podrobnosti"
+
+#: src/Admin/MigrationView.php
+msgid "Leave out transients"
+msgstr "Vynechat transienty"
+
+#: src/Admin/MigrationView.php
+msgid "Temporary data cached by plugins; the target creates them again."
+msgstr "Dočasná data, která si ukládají pluginy; cíl si je vytvoří znovu."
+
+#: src/Admin/MigrationView.php
+msgid "no transients"
+msgstr "bez transientů"
+
+#: src/Admin/MigrationView.php
+msgid "Leave out spam comments"
+msgstr "Vynechat spamové komentáře"
+
+#: src/Admin/MigrationView.php
+msgid "Including their extra data."
+msgstr "Včetně jejich doplňkových údajů."
+
+#: src/Admin/MigrationView.php
+msgid "no spam"
+msgstr "bez spamu"
+
+#: src/Admin/MigrationView.php
+msgid "Leave out oEmbed cache"
+msgstr "Vynechat oEmbed cache"
+
+#: src/Admin/MigrationView.php
+msgid "Stored previews of embedded videos and posts; they are created again."
+msgstr "Uložené náhledy vložených videí a příspěvků; vytvoří se znovu."
+
+#: src/Admin/MigrationView.php
+msgid "no oEmbed cache"
+msgstr "bez oEmbed cache"
+
+#: src/Admin/MigrationView.php
+msgid "Leave out revisions"
+msgstr "Vynechat revize"
+
+#: src/Admin/MigrationView.php
+msgid "The history of changes of posts and pages, including their extra data."
+msgstr "Historie úprav příspěvků a stránek, včetně jejich doplňkových údajů."
+
+#: src/Admin/MigrationView.php
+msgid "no revisions"
+msgstr "bez revizí"
+
+#: src/Admin/MigrationView.php
+msgid "Leave out trash and auto-drafts"
+msgstr "Vynechat koš a automatické koncepty"
+
+#: src/Admin/MigrationView.php
+msgid "Posts in the trash and drafts WordPress saved on its own."
+msgstr "Příspěvky v koši a koncepty, které WordPress uložil sám."
+
+#: src/Admin/MigrationView.php
+msgid "no trash"
+msgstr "bez koše"
+
+#: src/Admin/MigrationView.php
+msgid "More options"
+msgstr "Další možnosti"
+
+#: src/Admin/MigrationView.php
+msgid "everything is migrated"
+msgstr "přenese se vše"
+
+#: src/Admin/MigrationView.php
+msgid "GUID unchanged"
+msgstr "GUID beze změny"
+
+#: src/Admin/MigrationView.php
+msgid "Replace addresses in GUIDs"
+msgstr "Nahradit adresy v GUID"
+
+#: src/Admin/MigrationView.php
+msgid "The permanent identifier of every post. Turn off only when feed readers of a live site must not see old posts as new."
+msgstr "Trvalý identifikátor každého příspěvku. Vypněte jen tehdy, když čtečky RSS ostrého webu nesmí vidět staré příspěvky jako nové."
+
+#: src/Admin/MigrationView.php
+msgid "active plugins of the target kept"
+msgstr "aktivní pluginy cíle zachované"
+
+#: src/Admin/MigrationView.php
+msgid "Keep the active plugins of the target"
+msgstr "Ponechat aktivní pluginy cíle"
+
+#: src/Admin/MigrationView.php
+msgid "The plugins switched on on the target stay switched on, the others off."
+msgstr "Pluginy zapnuté na cíli zůstanou zapnuté, ostatní vypnuté."
+
+#: src/Admin/MigrationView.php
+msgid "users of the target kept"
+msgstr "uživatelé cíle zachovaní"
+
+#: src/Admin/MigrationView.php
+msgid "Keep the users of the target"
+msgstr "Zachovat uživatele cíle"
+
+#: src/Admin/MigrationView.php
+msgid "Users and their settings are not migrated. Posts whose author is missing on the target are listed in the result."
+msgstr "Uživatelé a jejich nastavení se nepřenesou. Příspěvky, jejichž autor na cíli chybí, uvede výsledek."
 
 #: src/Admin/MigrationView.php
 msgid "automatic"
@@ -1834,6 +1946,11 @@ msgstr "Není vybraný žádný plugin. Vyberte pluginy, nebo odškrtněte Plugi
 #: src/Migration/Runner.php
 msgid "No theme is chosen. Choose themes or uncheck Themes."
 msgstr "Není vybraná žádná šablona. Vyberte šablony, nebo odškrtněte Šablony."
+
+#. translators: %s: domain of the other site.
+#: src/Migration/Runner.php
+msgid "Warp on %s is too old for the chosen options of the database. Update Warp there, or turn the options off under More options."
+msgstr "Warp na %s je pro zvolené možnosti databáze příliš starý. Aktualizujte tam Warp, nebo možnosti vypněte v Dalších možnostech."
 
 #: src/Migration/Runner.php
 msgid "There is no migration on this site."

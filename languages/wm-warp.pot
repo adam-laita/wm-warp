@@ -670,6 +670,13 @@ msgid_plural "Find & replace skipped in %1$s values of %2$s: the result would no
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %s: number of posts.
+#: src/Admin/MigrationAjax.php
+msgid "%s post has an author who is not among the kept users of the target. WordPress shows it without an author; assign another one in the post if needed."
+msgid_plural "%s posts have an author who is not among the kept users of the target. WordPress shows them without an author; assign another one in the posts if needed."
+msgstr[0] ""
+msgstr[1] ""
+
 #. translators: 1: size of the package, 2: duration.
 #: src/Admin/MigrationAjax.php
 msgid "Package of %1$s created in %2$s."
@@ -1013,6 +1020,110 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "Technical details"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Leave out transients"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Temporary data cached by plugins; the target creates them again."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "no transients"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Leave out spam comments"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Including their extra data."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "no spam"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Leave out oEmbed cache"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Stored previews of embedded videos and posts; they are created again."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "no oEmbed cache"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Leave out revisions"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The history of changes of posts and pages, including their extra data."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "no revisions"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Leave out trash and auto-drafts"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Posts in the trash and drafts WordPress saved on its own."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "no trash"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "More options"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "everything is migrated"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "GUID unchanged"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Replace addresses in GUIDs"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The permanent identifier of every post. Turn off only when feed readers of a live site must not see old posts as new."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "active plugins of the target kept"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Keep the active plugins of the target"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "The plugins switched on on the target stay switched on, the others off."
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "users of the target kept"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Keep the users of the target"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Users and their settings are not migrated. Posts whose author is missing on the target are listed in the result."
 msgstr ""
 
 #: src/Admin/MigrationView.php
@@ -1818,6 +1929,11 @@ msgstr ""
 
 #: src/Migration/Runner.php
 msgid "No theme is chosen. Choose themes or uncheck Themes."
+msgstr ""
+
+#. translators: %s: domain of the other site.
+#: src/Migration/Runner.php
+msgid "Warp on %s is too old for the chosen options of the database. Update Warp there, or turn the options off under More options."
 msgstr ""
 
 #: src/Migration/Runner.php

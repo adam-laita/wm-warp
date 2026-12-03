@@ -39,16 +39,18 @@ final class Importer {
 	 *
 	 * A previous unfinished load is discarded; a previous migration waiting for confirmation is confirmed.
 	 *
-	 * @param string      $run_id        Run ID.
-	 * @param string      $source        Name of the source site, for the confirmation notice.
-	 * @param string      $source_prefix Table prefix of the source.
-	 * @param TableInfo[] $tables        Tables of the source.
+	 * @param string         $run_id        Run ID.
+	 * @param string         $source        Name of the source site, for the confirmation notice.
+	 * @param string         $source_prefix Table prefix of the source.
+	 * @param TableInfo[]    $tables        Tables of the source.
 	 * @phpstan-param list<TableInfo> $tables
-	 * @param string      $time_zone     Time zone in which the TIMESTAMP values come (an imported SQL file);
-	 *                                   empty = that of the session.
+	 * @param string         $time_zone     Time zone in which the TIMESTAMP values come (an imported SQL file);
+	 *                                      empty = that of the session.
+	 * @param DbOptions|null $options    Options of the migration: what the target keeps, and for an import
+	 *                                   the rows deleted before the swap (on the source they are never read).
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	public static function begin( string $run_id, string $source, string $source_prefix, array $tables, string $time_zone = '' ): void {
+	public static function begin( string $run_id, string $source, string $source_prefix, array $tables, string $time_zone = '', ?DbOptions $options = null ): void {
 		global $wpdb;
 
 		$previous = self::state();
@@ -87,6 +89,7 @@ final class Importer {
 				'source'        => $source,
 				'source_prefix' => $source_prefix,
 				'time_zone'     => $time_zone,
+				'options'       => ( $options ?? new DbOptions( array() ) )->to_array(),
 				'started'       => time(),
 				'finished'      => 0,
 				'tables'        => $entries,
@@ -147,7 +150,7 @@ final class Importer {
 	 *
 	 * @param string             $run_id   Run ID.
 	 * @param array<string, int> $expected Number of rows read on the source, by source table.
-	 * @return array{tables: int, rows: int, collations: array<string, string>}
+	 * @return array{tables: int, rows: int, collations: array<string, string>, missing_authors: int}
 	 * @throws DatabaseError When the database reports an error.
 	 * @throws \UnexpectedValueException When the run is unknown or a row count does not match.
 	 */
@@ -171,6 +174,9 @@ final class Importer {
 			$collations = array_merge( $collations, (array) $entry['collations'] );
 		}
 
+		$options = DbOptions::from_array( is_array( $state['options'] ?? null ) ? $state['options'] : array() );
+		self::delete_filtered( $state, $options->filters );
+
 		$lives    = array_values( array_map( static fn( array $entry ): string => (string) $entry['live'], $state['tables'] ) );
 		$existing = array_map( static fn( array $table ): string => $table['name'], Schema::tables() );
 
@@ -178,7 +184,7 @@ final class Importer {
 			$state['tables'][ $index ]['existed'] = in_array( $entry['live'], $existing, true );
 
 			if ( $wpdb->base_prefix . 'options' === $entry['live'] ) {
-				self::keep_options( (string) $entry['temp'], (string) $entry['live'], $state['tables'][ $index ]['existed'] );
+				self::keep_options( (string) $entry['temp'], (string) $entry['live'], $state['tables'][ $index ]['existed'], $options->keep_plugins );
 			}
 		}
 
@@ -241,9 +247,67 @@ final class Importer {
 		wp_cache_flush();
 
 		return array(
-			'tables'     => count( $state['tables'] ),
-			'rows'       => $rows,
-			'collations' => $collations,
+			'tables'          => count( $state['tables'] ),
+			'rows'            => $rows,
+			'collations'      => $collations,
+			'missing_authors' => self::missing_authors( $lives ),
+		);
+	}
+
+	/**
+	 * Deletes the rows left out by the options from the temporary tables of an import (a package is read
+	 * whole; pull, push and export leave them out already on the source).
+	 *
+	 * @param array<string, mixed> $state   State.
+	 * @param string[]             $filters Row filters.
+	 * @phpstan-param list<string> $filters
+	 * @throws DatabaseError When the database reports an error.
+	 */
+	private static function delete_filtered( array $state, array $filters ): void {
+		if ( array() === $filters ) {
+			return;
+		}
+
+		$prefix  = (string) $state['source_prefix'];
+		$temps   = array();
+		$sources = array();
+		foreach ( $state['tables'] as $entry ) {
+			$temps[ (string) $entry['source'] ] = (string) $entry['temp'];
+			$sources[]                          = (string) $entry['source'];
+		}
+
+		// Rows of a related table that is not imported are unknown: the condition that needs it is skipped.
+		$resolve = static fn( string $name ): string => $temps[ $name ] ?? '';
+
+		foreach ( DbOptions::delete_order( $sources, $prefix ) as $source ) {
+			$conditions = DbOptions::conditions( $source, $prefix, $filters, $resolve );
+
+			if ( array() !== $conditions ) {
+				Db::query( 'DELETE FROM ' . Db::ident( $temps[ $source ] ) . ' WHERE NOT (' . implode( ' AND ', $conditions ) . ')' );
+			}
+		}
+	}
+
+	/**
+	 * Number of posts whose author is not among the users, when the posts were replaced and the users kept.
+	 *
+	 * @param string[] $lives Replaced tables.
+	 * @phpstan-param list<string> $lives
+	 * @throws DatabaseError When the database reports an error.
+	 */
+	private static function missing_authors( array $lives ): int {
+		global $wpdb;
+
+		$posts = $wpdb->prefix . 'posts';
+		$users = $wpdb->base_prefix . 'users';
+
+		if ( ! in_array( $posts, $lives, true ) || in_array( $users, $lives, true ) ) {
+			return 0;
+		}
+
+		return (int) Db::value(
+			'SELECT COUNT(*) FROM ' . Db::ident( $posts ) . ' p LEFT JOIN ' . Db::ident( $users ) . ' u ON u.`ID` = p.`post_author`'
+			. " WHERE p.`post_author` <> 0 AND u.`ID` IS NULL AND p.`post_type` NOT IN ('revision', 'oembed_cache', 'customize_changeset')"
 		);
 	}
 
@@ -427,17 +491,23 @@ final class Importer {
 	}
 
 	/**
-	 * Keeps the identity and connections of this site and keeps Warp active.
+	 * Keeps the identity and connections of this site, keeps Warp active and, when asked, the active
+	 * plugins of this site. The rewrite rules go: WordPress builds them again for the plugins it runs.
 	 *
-	 * @param string $temp    Temporary options table.
-	 * @param string $live    Current options table.
-	 * @param bool   $existed Whether the current table exists.
+	 * @param string $temp         Temporary options table.
+	 * @param string $live         Current options table.
+	 * @param bool   $existed      Whether the current table exists.
+	 * @param bool   $keep_plugins Whether this site keeps its list of active plugins.
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	private static function keep_options( string $temp, string $live, bool $existed ): void {
+	private static function keep_options( string $temp, string $live, bool $existed, bool $keep_plugins = false ): void {
 		$like = "`option_name` LIKE 'wm\\\\_warp\\\\_%'";
 
-		Db::query( 'DELETE FROM ' . Db::ident( $temp ) . ' WHERE ' . $like );
+		if ( $keep_plugins && $existed ) {
+			$like = "( {$like} OR `option_name` = 'active_plugins' )";
+		}
+
+		Db::query( 'DELETE FROM ' . Db::ident( $temp ) . " WHERE {$like} OR `option_name` = 'rewrite_rules'" );
 
 		if ( $existed ) {
 			Db::query(

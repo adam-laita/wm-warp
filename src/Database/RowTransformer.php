@@ -68,14 +68,16 @@ final class RowTransformer {
 	 * @param TableInfo $table         Source table.
 	 * @param string    $source_prefix Table prefix of the source.
 	 * @param string    $target_prefix Table prefix of the target.
+	 * @param bool      $guid          Whether find & replace changes the GUID of posts.
 	 */
-	public function __construct( private Replacer $replacer, TableInfo $table, private string $source_prefix, private string $target_prefix ) {
+	public function __construct( private Replacer $replacer, TableInfo $table, private string $source_prefix, private string $target_prefix, bool $guid = true ) {
 		$columns     = $table->data_columns();
 		$this->names = array_map( static fn( array $column ): string => $column['name'], $columns );
 		$limits      = self::limits( $table->create );
+		$skip        = $guid || ! DbOptions::is_posts( $table->name, $source_prefix ) ? '' : 'guid';
 
 		foreach ( $columns as $index => $column ) {
-			if ( TableInfo::TEXT === $column['kind'] ) {
+			if ( TableInfo::TEXT === $column['kind'] && $skip !== $column['name'] ) {
 				$this->text[] = $index;
 
 				if ( isset( $limits[ $column['name'] ] ) ) {

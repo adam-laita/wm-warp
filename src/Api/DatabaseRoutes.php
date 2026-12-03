@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace WM\Warp\Api;
 
 use WM\Warp\Database\Db;
+use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\Exporter;
 use WM\Warp\Database\Importer;
 use WM\Warp\Database\RowCodec;
@@ -107,10 +108,11 @@ final class DatabaseRoutes {
 		}
 
 		$budget  = is_int( $data['budget'] ?? null ) ? max( 64 * 1024, min( 64 * 1024 * 1024, $data['budget'] ) ) : 1024 * 1024;
+		$filters = DbOptions::clean( is_array( $data['filters'] ?? null ) ? $data['filters'] : array() );
 		$meta    = array();
 		$payload = '';
 
-		foreach ( Exporter::batch( $parts, $budget, 3.0, self::zone( $data ) ) as $chunk ) {
+		foreach ( Exporter::batch( $parts, $budget, 3.0, self::zone( $data ), $filters ) as $chunk ) {
 			$encoded  = RowCodec::encode( $chunk['rows'] );
 			$payload .= $encoded;
 			$meta[]   = array(
@@ -125,7 +127,11 @@ final class DatabaseRoutes {
 		}
 
 		return array(
-			'data'    => array( 'parts' => $meta ),
+			// The filters applied: the requesting site checks them, an older Warp would ignore them silently.
+			'data'    => array(
+				'parts'   => $meta,
+				'filters' => $filters,
+			),
 			'payload' => $payload,
 		);
 	}
@@ -150,9 +156,17 @@ final class DatabaseRoutes {
 		$tables = array_map( array( TableInfo::class, 'from_array' ), is_array( $data['tables'] ?? null ) ? array_values( $data['tables'] ) : array() );
 
 		Target::settle( self::run_id( $data ) );
-		Importer::begin( self::run_id( $data ), $connection->host(), is_string( $data['source_prefix'] ?? null ) ? $data['source_prefix'] : '', $tables, self::zone( $data ) );
+		$options = DbOptions::from_array( is_array( $data['options'] ?? null ) ? self::string_keys( $data['options'] ) : array() );
 
-		return array( 'data' => array( 'started' => true ) );
+		Importer::begin( self::run_id( $data ), $connection->host(), is_string( $data['source_prefix'] ?? null ) ? $data['source_prefix'] : '', $tables, self::zone( $data ), $options );
+
+		// The options understood: the requesting site checks them, an older Warp would ignore them silently.
+		return array(
+			'data' => array(
+				'started' => true,
+				'options' => $options->to_array(),
+			),
+		);
 	}
 
 	/**

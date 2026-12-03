@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace WM\Warp\Admin;
 
 use WM\Warp\Api\ClientError;
+use WM\Warp\Database\DbOptions;
 use WM\Warp\Database\ReplaceRule;
 use WM\Warp\Database\Schema;
 use WM\Warp\Files\Excludes;
@@ -205,6 +206,12 @@ final class MigrationAjax {
 		$replaces   = isset( $_POST['replace'] ) && is_array( $_POST['replace'] ) ? array_values( wp_unslash( $_POST['replace'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Replacement is used as data, exactly as typed.
 		$cases      = isset( $_POST['case'] ) && is_array( $_POST['case'] ) ? array_map( 'absint', wp_unslash( $_POST['case'] ) ) : array();
 		$regexes    = isset( $_POST['regex'] ) && is_array( $_POST['regex'] ) ? array_map( 'absint', wp_unslash( $_POST['regex'] ) ) : array();
+		$options    = new DbOptions(
+			DbOptions::clean( isset( $_POST['skip'] ) && is_array( $_POST['skip'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['skip'] ) ) : array() ),
+			! empty( $_POST['guid'] ),
+			! empty( $_POST['keep_plugins'] ),
+			! empty( $_POST['keep_users'] )
+		);
 		// phpcs:enable
 
 		if ( null === $connection && ! in_array( $kind, array( Runner::EXPORT, Runner::IMPORT ), true ) ) {
@@ -238,18 +245,18 @@ final class MigrationAjax {
 		}
 
 		if ( Runner::EXPORT === $kind ) {
-			return $runner->start_export( $database, $mode, $selected, $custom, self::files() );
+			return $runner->start_export( $database, $mode, $selected, $custom, self::files(), $options );
 		}
 
 		if ( Runner::IMPORT === $kind ) {
-			return $runner->start_import( $package, $database, $mode, $selected, $protocol, $custom, self::files() );
+			return $runner->start_import( $package, $database, $mode, $selected, $protocol, $custom, self::files(), $options );
 		}
 
 		if ( null === $connection ) {
 			throw new \RuntimeException( __( 'The site is no longer connected.', 'wm-warp' ) );
 		}
 
-		return $runner->start( $connection, $direction, $database, $mode, $selected, $protocol, $custom, self::files() );
+		return $runner->start( $connection, $direction, $database, $mode, $selected, $protocol, $custom, self::files(), $options );
 	}
 
 	/**
@@ -529,6 +536,21 @@ final class MigrationAjax {
 				),
 				self::number( (int) $count ),
 				(string) $column
+			);
+		}
+
+		$missing = is_array( $state['summary'] ?? null ) ? (int) ( $state['summary']['missing_authors'] ?? 0 ) : 0;
+
+		if ( $missing > 0 ) {
+			$warnings[] = sprintf(
+				/* translators: %s: number of posts. */
+				_n(
+					'%s post has an author who is not among the kept users of the target. WordPress shows it without an author; assign another one in the post if needed.',
+					'%s posts have an author who is not among the kept users of the target. WordPress shows them without an author; assign another one in the posts if needed.',
+					$missing,
+					'wm-warp'
+				),
+				self::number( $missing )
 			);
 		}
 

@@ -34,16 +34,18 @@ final class Exporter {
 	 * @param float                                              $seconds Stop starting new tables after this time.
 	 * @param string                                             $zone    Time zone of the TIMESTAMP values read
 	 *                                                                    (Db::UTC when both sides agree); empty = that of the session.
+	 * @param string[]                                           $filters Rows left out (DbOptions::FILTERS).
+	 * @phpstan-param list<string> $filters
 	 * @return list<array{table: TableInfo, rows: list<list<string|null>>, cursor: array<string, mixed>, done: bool, bytes: int}>
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	public static function batch( array $parts, int $budget, float $seconds = 3.0, string $zone = '' ): array {
+	public static function batch( array $parts, int $budget, float $seconds = 3.0, string $zone = '', array $filters = array() ): array {
 		if ( '' !== $zone ) {
 			$before = (string) Db::value( 'SELECT @@SESSION.time_zone' );
 			Db::query( 'SET SESSION time_zone = ' . Db::quote( $zone ) );
 
 			try {
-				return self::batch( $parts, $budget, $seconds );
+				return self::batch( $parts, $budget, $seconds, '', $filters );
 			} finally {
 				Db::query( 'SET SESSION time_zone = ' . Db::quote( $before ) );
 			}
@@ -54,7 +56,7 @@ final class Exporter {
 		$used    = 0;
 
 		foreach ( array_slice( $parts, 0, self::MAX_PARTS ) as [ $table, $cursor ] ) {
-			$chunk    = self::chunk( $table, $cursor, max( 16 * 1024, $budget - $used ) );
+			$chunk    = self::chunk( $table, $cursor, max( 16 * 1024, $budget - $used ), $filters );
 			$used    += $chunk['bytes'];
 			$result[] = array( 'table' => $table ) + $chunk;
 
@@ -72,15 +74,17 @@ final class Exporter {
 	 * @param TableInfo            $table  Table.
 	 * @param array<string, mixed> $cursor Cursor from the previous chunk, empty for the first one.
 	 * @param int                  $budget Target size of the chunk in bytes.
+	 * @param string[]             $filters Rows left out (DbOptions::FILTERS).
+	 * @phpstan-param list<string> $filters
 	 * @return array{rows: list<list<string|null>>, cursor: array<string, mixed>, done: bool, bytes: int}
 	 * @throws DatabaseError When the database reports an error.
 	 */
-	public static function chunk( TableInfo $table, array $cursor, int $budget ): array {
+	public static function chunk( TableInfo $table, array $cursor, int $budget, array $filters = array() ): array {
 		$columns = $table->data_columns();
 		$names   = array_map( static fn( array $column ): string => $column['name'], $columns );
 		$limit   = isset( $cursor['n'] ) && is_int( $cursor['n'] ) ? $cursor['n'] : self::initial_rows( $table, $budget );
 		$limit   = max( 1, min( self::MAX_ROWS, $limit ) );
-		$where   = self::filter( $table->name );
+		$where   = self::filter( $table->name, $filters );
 		$keyed   = $table->has_usable_key();
 
 		$select = array_map(
@@ -188,18 +192,23 @@ final class Exporter {
 	}
 
 	/**
-	 * Rows that never leave the site: Warp's own options (identity and connections of this site).
+	 * Rows that never leave the site (Warp's own options: identity and connections of this site) and
+	 * rows left out by the options of the migration.
 	 *
-	 * @param string $table Table name.
+	 * @param string   $table   Table name.
+	 * @param string[] $filters Rows left out (DbOptions::FILTERS).
+	 * @phpstan-param list<string> $filters
 	 * @return list<string>
 	 */
-	private static function filter( string $table ): array {
+	private static function filter( string $table, array $filters ): array {
 		global $wpdb;
 
+		$where = DbOptions::conditions( $table, $wpdb->base_prefix, $filters );
+
 		if ( $wpdb->base_prefix . 'options' === $table ) {
-			return array( "`option_name` NOT LIKE 'wm\\\\_warp\\\\_%'" );
+			$where[] = "`option_name` NOT LIKE 'wm\\\\_warp\\\\_%'";
 		}
 
-		return array();
+		return $where;
 	}
 }
