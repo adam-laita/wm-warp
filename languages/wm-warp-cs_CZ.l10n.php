@@ -529,7 +529,7 @@ return array (
     'You do not have permission to access this page.' => 'K této stránce nemáte přístup.',
     'You find it in Cloudflare under DNS as the A record of the domain, or in the details from the hosting.' => 'Najdete ji v Cloudflare v části DNS jako záznam A domény, nebo v údajích od hostingu.',
     'You will need the key of the other site: Tools → Warp → Settings on that site.' => 'Budete potřebovat klíč druhého webu: na něm Nástroje → Warp → Nastavení.',
-    'Your own name of the site in Warp. Leave empty to use the name of the site: %s.' => 'Vlastní název webu ve Warpu. Když ho necháte prázdný, použije se název webu: %s.',
+    'Your own name of the site in Warp. Leave empty to use the name of the site “%s”.' => 'Vlastní název webu ve Warpu. Když ho necháte prázdný, použije se název webu „%s“.',
     'Your session has expired. Reload the page.' => 'Platnost přihlášení vypršela. Načtěte stránku znovu.',
     'Your user account does not exist in the pulled database, so you were logged out. Confirm and Undo on this page still work: Undo brings your account back and logs you in again. After Confirm, log in with an account of the pulled site.' => 'Váš uživatelský účet ve stažené databázi není, proto jste byli odhlášeni. Potvrdit i Vrátit zpět na této stránce fungují dál: Vrátit zpět obnoví váš účet a znovu vás přihlásí. Po potvrzení se přihlaste účtem staženého webu.',
     'ZIP package' => 'Balíček ZIP',

@@ -1736,7 +1736,7 @@ msgstr ""
 
 #. translators: %s: name of the other site.
 #: src/Admin/SitesView.php
-msgid "Your own name of the site in Warp. Leave empty to use the name of the site: %s."
+msgid "Your own name of the site in Warp. Leave empty to use the name of the site “%s”."
 msgstr ""
 
 #: src/Admin/SitesView.php

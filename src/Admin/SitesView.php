@@ -212,7 +212,7 @@ final class SitesView {
 					<p id="wm-warp-name-help" class="description">
 						<?php
 						/* translators: %s: name of the other site. */
-						echo esc_html( sprintf( __( 'Your own name of the site in Warp. Leave empty to use the name of the site: %s.', 'wm-warp' ), $connection->name ) );
+						echo esc_html( sprintf( __( 'Your own name of the site in Warp. Leave empty to use the name of the site “%s”.', 'wm-warp' ), $connection->name ) );
 						?>
 					</p>
 				</div>
