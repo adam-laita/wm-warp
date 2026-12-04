@@ -301,6 +301,9 @@ final class Command {
 	 * [--plugins-except=<plugins>]
 	 * : Migrate all plugins except these folders, separated by commas.
 	 *
+	 * [--exclude=<patterns>]
+	 * : More files to leave out in every chosen file group (format of .gitignore, paths from the folder of the group), separated by commas.
+	 *
 	 * [--confirm]
 	 * : Confirm the finished migration at once; it cannot be undone then.
 	 *
@@ -402,6 +405,9 @@ final class Command {
 	 * [--plugins-except=<plugins>]
 	 * : Migrate all plugins except these folders.
 	 *
+	 * [--exclude=<patterns>]
+	 * : More files to leave out in every chosen file group (format of .gitignore, paths from the folder of the group), separated by commas.
+	 *
 	 * [--confirm]
 	 * : Confirm the finished migration at once; it cannot be undone then.
 	 *
@@ -472,6 +478,9 @@ final class Command {
 	 * <name>
 	 * : Name or ID of the saved settings (wp warp saved).
 	 *
+	 * [--exclude=<patterns>]
+	 * : More files to leave out in every file group of the saved settings (format of .gitignore, paths from the folder of the group), separated by commas.
+	 *
 	 * [--confirm]
 	 * : Confirm the finished migration at once; it cannot be undone then.
 	 *
@@ -496,7 +505,12 @@ final class Command {
 		}
 
 		$direction = Runner::PUSH === $saved['direction'] ? Runner::PUSH : Runner::PULL;
-		$input     = MigrationForm::input_of( $saved['fields'] );
+
+		try {
+			$input = Options::excludes( MigrationForm::input_of( $saved['fields'] ), $assoc_args );
+		} catch ( \InvalidArgumentException $error ) {
+			WP_CLI::error( $error->getMessage() );
+		}
 
 		// Settings saved before the smart options keep their defaults, as in the form.
 		if ( ! isset( $input['smart'] ) ) {
@@ -796,6 +810,9 @@ final class Command {
 	 * [--plugins-except=<plugins>]
 	 * : Export all plugins except these folders.
 	 *
+	 * [--exclude=<patterns>]
+	 * : More files to leave out in every chosen file group (format of .gitignore, paths from the folder of the group), separated by commas.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     $ wp warp export
@@ -934,6 +951,9 @@ final class Command {
 	 *
 	 * [--plugins-except=<plugins>]
 	 * : Import all plugins except these folders.
+	 *
+	 * [--exclude=<patterns>]
+	 * : More files to leave out in every chosen file group (format of .gitignore, paths from the folder of the group), separated by commas.
 	 *
 	 * [--confirm]
 	 * : Confirm the finished import at once; it cannot be undone then.

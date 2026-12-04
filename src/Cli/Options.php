@@ -85,7 +85,43 @@ final class Options {
 			}
 		}
 
-		return array_merge( $input, self::media( $assoc_args ), self::items( Groups::THEMES, $assoc_args ), self::items( Groups::PLUGINS, $assoc_args ) );
+		return self::excludes( array_merge( $input, self::media( $assoc_args ), self::items( Groups::THEMES, $assoc_args ), self::items( Groups::PLUGINS, $assoc_args ) ), $assoc_args );
+	}
+
+	/**
+	 * Adds the patterns of --exclude to the exclusions of every chosen file group, after the
+	 * exclusions of the form or of the saved settings.
+	 *
+	 * @param array<string, string|list<string>> $input      Fields of the migration form.
+	 * @param array<string, string|bool>         $assoc_args Options.
+	 * @return array<string, string|list<string>>
+	 * @throws \InvalidArgumentException When no file group is chosen.
+	 */
+	public static function excludes( array $input, array $assoc_args ): array {
+		$patterns = self::list( self::text( $assoc_args, 'exclude' ) );
+
+		if ( array() === $patterns ) {
+			return $input;
+		}
+
+		$chosen = false;
+
+		foreach ( Groups::ALL as $group ) {
+			if ( '1' !== ( $input[ 'files_' . $group ] ?? '' ) ) {
+				continue;
+			}
+
+			$key           = $group . '_excludes';
+			$current       = is_string( $input[ $key ] ?? null ) ? trim( $input[ $key ] ) : '';
+			$input[ $key ] = trim( $current . "\n" . implode( "\n", $patterns ) );
+			$chosen        = true;
+		}
+
+		if ( ! $chosen ) {
+			throw new \InvalidArgumentException( __( 'The option --exclude needs files: add --media, --themes or --plugins.', 'wm-warp' ) );
+		}
+
+		return $input;
 	}
 
 	/**
