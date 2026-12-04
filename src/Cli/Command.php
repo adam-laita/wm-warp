@@ -13,19 +13,15 @@ use WM\Warp\Admin\MigrationAjax;
 use WM\Warp\Admin\MigrationForm;
 use WM\Warp\Admin\SitesView;
 use WM\Warp\Api\ClientError;
-use WM\Warp\Database\DbOptions;
-use WM\Warp\Database\Schema;
-use WM\Warp\Files\Groups;
-use WM\Warp\Files\Presets;
 use WM\Warp\Migration\History;
 use WM\Warp\Migration\Runner;
+use WM\Warp\Package\Packages;
 use WM\Warp\Sites\Connection;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\Connector;
 use WM\Warp\Sites\SavedSettings;
 use WM\Warp\Sites\SiteIdentity;
 use WM\Warp\Support\Log;
-use WM\Warp\Support\Memory;
 use WP_CLI;
 use WP_CLI\Utils;
 
@@ -51,16 +47,26 @@ final class Command {
 	 * @param SiteIdentity    $identity Identity of this site.
 	 * @param ConnectionStore $outgoing Sites this site connected to.
 	 */
-	public function __construct( private SiteIdentity $identity, private ConnectionStore $outgoing ) {}
+	public function __construct( private SiteIdentity $identity, private ConnectionStore $outgoing ) {
+		$this->runs = new Runs( $identity, $outgoing );
+	}
 
 	/**
-	 * Registers the command.
+	 * Runs of migrations, exports and imports.
+	 *
+	 * @var Runs
+	 */
+	private Runs $runs;
+
+	/**
+	 * Registers the commands: wp warp and wp warp backup.
 	 *
 	 * @param SiteIdentity    $identity Identity of this site.
 	 * @param ConnectionStore $outgoing Sites this site connected to.
 	 */
 	public static function register( SiteIdentity $identity, ConnectionStore $outgoing ): void {
 		WP_CLI::add_command( 'warp', new self( $identity, $outgoing ) );
+		WP_CLI::add_command( 'warp backup', new BackupCommand( $identity, new Runs( $identity, $outgoing ) ) );
 	}
 
 	/**
@@ -148,15 +154,15 @@ final class Command {
 			$key = (string) stream_get_contents( STDIN );
 		}
 
-		$auth_user = self::text_option( $assoc_args, 'auth-user' );
+		$auth_user = Options::text( $assoc_args, 'auth-user' );
 		$insecure  = true === Utils\get_flag_value( $assoc_args, 'allow-insecure', false );
 
 		try {
 			$connection = ( new Connector( $this->identity, $this->outgoing ) )->connect(
 				trim( $key ),
 				$auth_user,
-				self::text_option( $assoc_args, 'auth-password' ),
-				self::text_option( $assoc_args, 'ip' ),
+				Options::text( $assoc_args, 'auth-password' ),
+				Options::text( $assoc_args, 'ip' ),
 				$insecure
 			);
 		} catch ( ClientError $error ) {
@@ -548,9 +554,9 @@ final class Command {
 		if ( Runner::RUNNING === $state['status'] ) {
 			WP_CLI::log( sprintf( '%d %% · %s', (int) $progress['percent'], (string) $progress['phase'] ) );
 		}
-		$this->report( $progress );
+		Runs::report( $progress );
 
-		if ( self::waits( $state ) ) {
+		if ( Runs::waits( $state ) ) {
 			WP_CLI::log( __( 'The migration waits: check the target, then run wp warp confirm, or wp warp undo to get its previous data back.', 'wm-warp' ) );
 		}
 	}
@@ -569,7 +575,7 @@ final class Command {
 	public function confirm( array $args, array $assoc_args ): void {
 		$this->waiting();
 		WP_CLI::confirm( __( 'Confirm the migration? It cannot be undone then.', 'wm-warp' ), $assoc_args );
-		$this->settle( 'confirm' );
+		$this->runs->settle( 'confirm' );
 	}
 
 	/**
@@ -586,7 +592,7 @@ final class Command {
 	public function undo( array $args, array $assoc_args ): void {
 		$this->waiting();
 		WP_CLI::confirm( __( 'Undo the migration? The target gets its previous data back.', 'wm-warp' ), $assoc_args );
-		$this->settle( 'rollback' );
+		$this->runs->settle( 'rollback' );
 	}
 
 	/**
@@ -599,11 +605,7 @@ final class Command {
 			WP_CLI::error( __( 'No migration is running.', 'wm-warp' ) );
 		}
 
-		try {
-			( new Runner( $this->identity, $this->outgoing ) )->cancel();
-		} catch ( \Throwable $error ) {
-			self::fail( 'cancel', $error );
-		}
+		$this->runs->cancel();
 
 		WP_CLI::success( __( 'The migration is cancelled; the target keeps its data.', 'wm-warp' ) );
 	}
@@ -645,9 +647,9 @@ final class Command {
 	 */
 	public function log( array $args, array $assoc_args ): void {
 		$all     = true === Utils\get_flag_value( $assoc_args, 'all', false );
-		$last    = max( 0, (int) self::text_option( $assoc_args, 'last', '20' ) );
-		$format  = self::text_option( $assoc_args, 'format', 'table' );
-		$entries = Log::entries( self::text_option( $assoc_args, 'run' ) );
+		$last    = max( 0, (int) Options::text( $assoc_args, 'last', '20' ) );
+		$format  = Options::text( $assoc_args, 'format', 'table' );
+		$entries = Log::entries( Options::text( $assoc_args, 'run' ) );
 
 		if ( ! $all ) {
 			$entries = array_values( array_filter( $entries, static fn( array $entry ): bool => Log::RESULT !== ( $entry['level'] ?? '' ) ) );
@@ -734,6 +736,238 @@ final class Command {
 	}
 
 	/**
+	 * Exports this site into a ZIP package, as the Export tab.
+	 *
+	 * Without options it exports the database (tables with the prefix of WordPress, transients, spam and oEmbed cache left out). Files only when chosen. The address and path of this site are replaced during the import.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--file=<path>]
+	 * : Where to save the package. By default into the current folder, named by the domain and time.
+	 *
+	 * [--[no-]database]
+	 * : Export the database. On by default.
+	 *
+	 * [--tables=<tables>]
+	 * : prefix, all, or a comma-separated list of tables.
+	 * ---
+	 * default: prefix
+	 * ---
+	 *
+	 * [--find=<texts>]
+	 * : More texts to find during the import, separated by commas.
+	 *
+	 * [--replace=<texts>]
+	 * : Replacements of the texts in --find, in the same order.
+	 *
+	 * [--skip=<filters>]
+	 * : Rows to leave out: transients, spam, oembed, revisions, trash; or none.
+	 * ---
+	 * default: transients,spam,oembed
+	 * ---
+	 *
+	 * [--media[=<mode>]]
+	 * : Export media files: sync (all) or since (with --media-since).
+	 *
+	 * [--media-since=<date>]
+	 * : Only media files changed on or after the date (YYYY-MM-DD).
+	 *
+	 * [--media-skip=<kinds>]
+	 * : Media files to leave out: video, audio, archives.
+	 *
+	 * [--media-larger-than=<mb>]
+	 * : Leave out media files larger than this size in MB.
+	 *
+	 * [--media-only=<kind>]
+	 * : Only images, svg, fonts, documents, or a comma-separated list of extensions.
+	 *
+	 * [--media-php]
+	 * : Export PHP files among media files too.
+	 *
+	 * [--themes[=<themes>]]
+	 * : Export themes: active, all, or a comma-separated list of theme folders.
+	 *
+	 * [--themes-except=<themes>]
+	 * : Export all themes except these folders.
+	 *
+	 * [--plugins[=<plugins>]]
+	 * : Export plugins: all, active, or a comma-separated list of plugin folders.
+	 *
+	 * [--plugins-except=<plugins>]
+	 * : Export all plugins except these folders.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp warp export
+	 *     $ wp warp export --file=../site.zip --media --themes=all --plugins=all
+	 *
+	 * @param string[]                   $args       Positional arguments.
+	 * @param array<string, string|bool> $assoc_args Options.
+	 */
+	public function export( array $args, array $assoc_args ): void {
+		$file = Options::text( $assoc_args, 'file' );
+
+		if ( '' !== $file && file_exists( $file ) ) {
+			/* translators: %s: path of a file. */
+			WP_CLI::error( sprintf( __( 'The file %s exists already. Choose another one.', 'wm-warp' ), $file ) );
+		}
+
+		$form  = self::form( Runner::EXPORT, '', $assoc_args );
+		$state = $this->runs->run( Runner::EXPORT, static fn( Runner $runner ): array => $runner->start_export( $form->database, $form->mode, $form->selected, $form->custom, $form->files, $form->options ) );
+
+		if ( Runner::DONE !== $state['status'] ) {
+			return;
+		}
+
+		$package = (string) $state['package'];
+		$path    = Packages::path( $package );
+
+		try {
+			$target = '' !== $file ? $file : getcwd() . DIRECTORY_SEPARATOR . Packages::download_name( Packages::manifest( $package ) );
+		} catch ( \UnexpectedValueException $error ) {
+			Runs::fail( 'save', $error, Runner::EXPORT );
+		}
+
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- A rename to another disk fails; the copy follows.
+		$saved = @rename( $path, $target );
+
+		if ( ! $saved && copy( $path, $target ) ) {
+			wp_delete_file( $path );
+			$saved = true;
+		}
+
+		if ( ! $saved ) {
+			Log::error(
+				Runner::EXPORT,
+				'The package could not be saved.',
+				array(
+					'command' => 'save',
+					'cli'     => true,
+				)
+			);
+			/* translators: 1: path given by the user, 2: path of the package on the server. */
+			WP_CLI::error( sprintf( __( 'The package could not be saved to %1$s. It stays in %2$s.', 'wm-warp' ), $target, $path ) );
+		}
+
+		/* translators: 1: path of the package, 2: size. */
+		WP_CLI::success( sprintf( __( 'Package saved to %1$s (%2$s).', 'wm-warp' ), $target, size_format( (int) filesize( $target ), 1 ) ) );
+	}
+
+	/**
+	 * Imports a package (from wp warp export or the Export tab) or an SQL file into this site.
+	 *
+	 * Without options it imports the database like the form: tables with the prefix of the package, addresses and paths of the source replaced with those of this site, the settings of the environment kept. Files only when chosen.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <file>
+	 * : Path to a .zip package, or an .sql or .sql.gz file (e.g. from phpMyAdmin).
+	 *
+	 * [--[no-]database]
+	 * : Import the database. On by default.
+	 *
+	 * [--tables=<tables>]
+	 * : prefix, all, or a comma-separated list of tables of the package.
+	 * ---
+	 * default: prefix
+	 * ---
+	 *
+	 * [--find=<texts>]
+	 * : More texts to find, separated by commas (e.g. the old address of an SQL file).
+	 *
+	 * [--replace=<texts>]
+	 * : Replacements of the texts in --find, in the same order.
+	 *
+	 * [--[no-]protocol]
+	 * : Convert addresses to the protocol of this site. On by default when this site uses HTTPS.
+	 *
+	 * [--skip=<filters>]
+	 * : Rows to leave out: transients, spam, oembed, revisions, trash; or none.
+	 * ---
+	 * default: transients,spam,oembed
+	 * ---
+	 *
+	 * [--[no-]guid]
+	 * : Replace addresses in the GUID of posts. On by default.
+	 *
+	 * [--keep-plugins]
+	 * : Keep the active plugins of this site.
+	 *
+	 * [--keep-users]
+	 * : Keep the users of this site.
+	 *
+	 * [--skip-logs]
+	 * : Leave out known tables of logs, statistics and caches.
+	 *
+	 * [--[no-]keep-env]
+	 * : Keep the settings of the environment of this site. On by default.
+	 *
+	 * [--protect]
+	 * : Protect data created on this site (form entries, comments).
+	 *
+	 * [--media[=<mode>]]
+	 * : Import media files: sync, mirror or since.
+	 *
+	 * [--media-since=<date>]
+	 * : Only media files changed on or after the date (YYYY-MM-DD).
+	 *
+	 * [--media-skip=<kinds>]
+	 * : Media files to leave out: video, audio, archives.
+	 *
+	 * [--media-larger-than=<mb>]
+	 * : Leave out media files larger than this size in MB.
+	 *
+	 * [--media-only=<kind>]
+	 * : Only images, svg, fonts, documents, or a comma-separated list of extensions.
+	 *
+	 * [--media-php]
+	 * : Import PHP files among media files too.
+	 *
+	 * [--themes[=<themes>]]
+	 * : Import themes: active, all, or a comma-separated list of theme folders.
+	 *
+	 * [--themes-except=<themes>]
+	 * : Import all themes except these folders.
+	 *
+	 * [--plugins[=<plugins>]]
+	 * : Import plugins: all, active, or a comma-separated list of plugin folders.
+	 *
+	 * [--plugins-except=<plugins>]
+	 * : Import all plugins except these folders.
+	 *
+	 * [--confirm]
+	 * : Confirm the finished import at once; it cannot be undone then.
+	 *
+	 * [--yes]
+	 * : Do not ask before the data of this site are replaced.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp warp import site.zip --media --plugins=all
+	 *     $ wp warp import dump.sql.gz --find=//old-site.com --replace=//new-site.com
+	 *
+	 * @param string[]                   $args       Positional arguments.
+	 * @param array<string, string|bool> $assoc_args Options.
+	 */
+	public function import( array $args, array $assoc_args ): void {
+		$file = $args[0] ?? '';
+
+		if ( ! is_file( $file ) || ! is_readable( $file ) ) {
+			/* translators: %s: path of a file. */
+			WP_CLI::error( sprintf( __( 'The file %s does not exist or cannot be read.', 'wm-warp' ), $file ) );
+		}
+
+		$form = self::form( Runner::IMPORT, home_url(), $assoc_args );
+
+		/* translators: 1: domain of this site, 2: domain of the other site. */
+		WP_CLI::confirm( sprintf( __( 'Replace the chosen data of this site (%1$s) with the data of %2$s?', 'wm-warp' ), (string) wp_parse_url( home_url(), PHP_URL_HOST ), wp_basename( $file ) ), $assoc_args );
+
+		$package = Runs::package( $file );
+		$state   = $this->runs->run( Runner::IMPORT, static fn( Runner $runner ): array => $runner->start_import( $package, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options ), '', $package );
+		$this->runs->finish( $state, $assoc_args );
+	}
+
+	/**
 	 * Starts a pull or push from the options of the command.
 	 *
 	 * @param string                     $direction  Runner::PULL or Runner::PUSH.
@@ -744,7 +978,7 @@ final class Command {
 		$connection = $this->site( $args[0] ?? '' );
 
 		try {
-			$input = self::input( $direction, $connection, $assoc_args );
+			$input = Options::input( $direction, Runner::PULL === $direction ? home_url() : $connection->url, $assoc_args );
 		} catch ( \InvalidArgumentException $error ) {
 			WP_CLI::error( $error->getMessage() );
 		}
@@ -753,165 +987,7 @@ final class Command {
 	}
 
 	/**
-	 * Fields of the migration form from the options of the command, with the defaults of the form.
-	 *
-	 * @param string                     $direction  Runner::PULL or Runner::PUSH.
-	 * @param Connection                 $connection Other site.
-	 * @param array<string, string|bool> $assoc_args Options.
-	 * @return array<string, string|list<string>>
-	 * @throws \InvalidArgumentException When an option is invalid.
-	 */
-	public static function input( string $direction, Connection $connection, array $assoc_args ): array {
-		$flag  = static fn( string $name, bool $default_value ): bool => true === Utils\get_flag_value( $assoc_args, $name, $default_value );
-		$input = array( 'smart' => '1' );
-
-		// Database.
-		if ( $flag( 'database', true ) ) {
-			$input['database'] = '1';
-		}
-
-		$tables = self::text_option( $assoc_args, 'tables', Schema::MODE_PREFIX );
-		if ( in_array( $tables, array( Schema::MODE_PREFIX, Schema::MODE_ALL ), true ) ) {
-			$input['mode'] = $tables;
-		} else {
-			$input['mode']   = Schema::MODE_SELECTED;
-			$input['tables'] = self::list_option( $tables );
-		}
-
-		// Find & replace.
-		$finds    = self::list_option( self::text_option( $assoc_args, 'find' ) );
-		$replaces = self::list_option( self::text_option( $assoc_args, 'replace' ), false );
-		if ( count( $finds ) !== count( $replaces ) && array() !== $finds ) {
-			throw new \InvalidArgumentException( __( 'Give as many texts in --replace as in --find.', 'wm-warp' ) );
-		}
-		if ( array() !== $finds ) {
-			$input['find']    = $finds;
-			$input['replace'] = array_slice( $replaces, 0, count( $finds ) );
-		}
-
-		$target = Runner::PULL === $direction ? home_url() : $connection->url;
-		if ( $flag( 'protocol', str_starts_with( $target, 'https://' ) ) ) {
-			$input['protocol'] = '1';
-		}
-
-		// More options.
-		$skip = self::text_option( $assoc_args, 'skip', implode( ',', DbOptions::DEFAULT_FILTERS ) );
-		$skip = 'none' === $skip ? array() : self::list_option( $skip );
-		if ( array() !== array_diff( $skip, DbOptions::FILTERS ) ) {
-			/* translators: %s: list of values. */
-			throw new \InvalidArgumentException( sprintf( __( 'Unknown value of --skip. Use: %s.', 'wm-warp' ), implode( ', ', array_diff( DbOptions::FILTERS, array( DbOptions::LOGS ) ) ) ) );
-		}
-		$input['skip'] = $skip;
-
-		foreach ( array(
-			'guid'         => $flag( 'guid', true ),
-			'keep_plugins' => $flag( 'keep-plugins', false ),
-			'keep_users'   => $flag( 'keep-users', false ),
-			'skip_logs'    => $flag( 'skip-logs', false ),
-			'keep_env'     => $flag( 'keep-env', true ),
-			'protect'      => $flag( 'protect', Runner::PUSH === $direction ),
-		) as $name => $on ) {
-			if ( $on ) {
-				$input[ $name ] = '1';
-			}
-		}
-
-		return array_merge( $input, self::media_input( $assoc_args ), self::items_input( Groups::THEMES, $assoc_args ), self::items_input( Groups::PLUGINS, $assoc_args ) );
-	}
-
-	/**
-	 * Fields of media files.
-	 *
-	 * @param array<string, string|bool> $assoc_args Options.
-	 * @return array<string, string|list<string>>
-	 * @throws \InvalidArgumentException When an option is invalid.
-	 */
-	private static function media_input( array $assoc_args ): array {
-		$media = $assoc_args['media'] ?? null;
-		$since = self::text_option( $assoc_args, 'media-since' );
-
-		if ( null === $media && '' === $since ) {
-			return array();
-		}
-
-		$mode = '' !== $since ? 'since' : ( is_string( $media ) ? $media : 'sync' );
-
-		if ( ! in_array( $mode, array( 'sync', 'since', 'mirror' ), true ) ) {
-			throw new \InvalidArgumentException( __( 'Unknown value of --media. Use: sync, mirror or since.', 'wm-warp' ) );
-		}
-
-		$input = array(
-			'files_uploads'    => '1',
-			'uploads_mode'     => $mode,
-			'uploads_since'    => $since,
-			'uploads_excludes' => implode( "\n", Groups::default_excludes( Groups::UPLOADS ) ),
-		);
-
-		$skip = self::list_option( self::text_option( $assoc_args, 'media-skip' ) );
-		if ( array() !== array_diff( $skip, array_keys( Presets::SKIP ) ) ) {
-			/* translators: %s: list of values. */
-			throw new \InvalidArgumentException( sprintf( __( 'Unknown value of --media-skip. Use: %s.', 'wm-warp' ), implode( ', ', array_keys( Presets::SKIP ) ) ) );
-		}
-
-		$larger = self::text_option( $assoc_args, 'media-larger-than' );
-		if ( '' !== $larger ) {
-			$skip[]                  = Presets::BIG;
-			$input['uploads_big_mb'] = $larger;
-		}
-		$input['uploads_skip'] = $skip;
-
-		$only = self::text_option( $assoc_args, 'media-only' );
-		if ( '' !== $only ) {
-			$input['uploads_only'] = isset( Presets::ONLY[ $only ] ) ? $only : Presets::CUSTOM;
-			if ( ! isset( Presets::ONLY[ $only ] ) ) {
-				$input['uploads_only_custom'] = $only;
-			}
-		}
-
-		if ( true === Utils\get_flag_value( $assoc_args, 'media-php', false ) ) {
-			$input['uploads_php'] = '1';
-		}
-
-		return $input;
-	}
-
-	/**
-	 * Fields of themes or plugins.
-	 *
-	 * @param string                     $group      Groups::THEMES or Groups::PLUGINS.
-	 * @param array<string, string|bool> $assoc_args Options.
-	 * @return array<string, string|list<string>>
-	 */
-	private static function items_input( string $group, array $assoc_args ): array {
-		$chosen = $assoc_args[ $group ] ?? null;
-		$except = self::text_option( $assoc_args, $group . '-except' );
-
-		if ( null === $chosen && '' === $except ) {
-			return array();
-		}
-
-		$input = array(
-			'files_' . $group    => '1',
-			$group . '_excludes' => implode( "\n", Groups::default_excludes( $group ) ),
-			$group . '_markdown' => 'keep',
-			$group . '_mode'     => Groups::THEMES === $group ? 'active' : 'all',
-		);
-
-		if ( '' !== $except ) {
-			$input[ $group . '_mode' ]  = 'except';
-			$input[ $group . '_items' ] = self::list_option( $except );
-		} elseif ( is_string( $chosen ) && in_array( $chosen, array( 'all', 'active' ), true ) ) {
-			$input[ $group . '_mode' ] = $chosen;
-		} elseif ( is_string( $chosen ) && '' !== $chosen ) {
-			$input[ $group . '_mode' ]  = 'selected';
-			$input[ $group . '_items' ] = self::list_option( $chosen );
-		}
-
-		return $input;
-	}
-
-	/**
-	 * Starts the migration, runs it to the end and reports the result.
+	 * Starts a pull or push, runs it to the end and reports the result.
 	 *
 	 * @param Connection                         $connection Other site.
 	 * @param string                             $direction  Runner::PULL or Runner::PUSH.
@@ -933,124 +1009,12 @@ final class Command {
 			: __( 'Replace the chosen data of %2$s with the data of this site (%1$s)?', 'wm-warp' );
 		WP_CLI::confirm( sprintf( $question, (string) wp_parse_url( home_url(), PHP_URL_HOST ), $connection->host() ), $assoc_args );
 
-		Memory::prepare();
-		$runner = new Runner( $this->identity, $this->outgoing );
-
-		try {
-			$state = $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options );
-			if ( '' !== $saved ) {
-				// History shows the saved settings the migration was started from.
-				$user = wp_get_current_user();
-				$runner->issue_key( $user->exists() ? $user->user_login : '', '', $saved );
-			}
-		} catch ( \Throwable $error ) {
-			self::fail( 'start', $error );
-		}
-
-		// A fatal error (memory) ends PHP without an exception: end the run as failed and log it.
-		register_shutdown_function( array( MigrationAjax::class, 'on_fatal' ), $runner );
-
-		$this->drive( $runner, $state, $assoc_args );
-	}
-
-	/**
-	 * Runs the steps of the migration and reports the result.
-	 *
-	 * @param Runner                     $runner     Runner.
-	 * @param array<string, mixed>       $state      State after the start.
-	 * @param array<string, string|bool> $assoc_args Options.
-	 */
-	private function drive( Runner $runner, array $state, array $assoc_args ): void {
-		$last = '';
-
-		while ( Runner::RUNNING === $state['status'] ) {
-			try {
-				$state = $runner->step();
-			} catch ( \Throwable $error ) {
-				self::fail( 'step', $error );
-			}
-
-			if ( true === ( $state['busy'] ?? false ) ) {
-				sleep( 1 );
-				continue;
-			}
-
-			$progress = MigrationAjax::progress( $state );
-			$line     = sprintf( '%3d %% · %s', (int) $progress['percent'], (string) $progress['phase'] );
-
-			if ( $line !== $last && Runner::RUNNING === $state['status'] ) {
-				WP_CLI::log( $line . ( '' === (string) $progress['stats'] ? '' : ' · ' . (string) $progress['stats'] ) );
-				$last = $line;
-			}
-		}
-
-		$progress = MigrationAjax::progress( $state );
-		$this->report( $progress );
-
-		if ( Runner::FAILED === $state['status'] ) {
-			WP_CLI::error( __( 'The migration failed; the target keeps its data. Details: wp warp log', 'wm-warp' ) );
-		}
-
-		if ( Runner::CANCELLED === $state['status'] ) {
-			WP_CLI::warning( __( 'The migration is cancelled; the target keeps its data.', 'wm-warp' ) );
-			return;
-		}
-
-		if ( true === Utils\get_flag_value( $assoc_args, 'confirm', false ) ) {
-			$this->settle( 'confirm' );
-			return;
-		}
-
-		WP_CLI::success( __( 'The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back.', 'wm-warp' ) );
-	}
-
-	/**
-	 * Prints the summary, notes, warnings and the error of a migration.
-	 *
-	 * @param array<string, mixed> $progress Progress (MigrationAjax::progress()).
-	 */
-	private function report( array $progress ): void {
-		foreach ( array( 'summary', 'note' ) as $key ) {
-			if ( is_string( $progress[ $key ] ?? null ) && '' !== $progress[ $key ] ) {
-				WP_CLI::log( $progress[ $key ] );
-			}
-		}
-
-		foreach ( is_array( $progress['warnings'] ?? null ) ? $progress['warnings'] : array() as $warning ) {
-			WP_CLI::warning( (string) $warning );
-		}
-
-		$error = is_array( $progress['error'] ?? null ) ? $progress['error'] : null;
-		if ( null !== $error ) {
-			WP_CLI::log( trim( (string) $error['message'] . ' ' . (string) $error['where'] ) );
-		}
-	}
-
-	/**
-	 * Confirms or undoes the finished migration.
-	 *
-	 * @param string $command "confirm" or "rollback".
-	 */
-	private function settle( string $command ): void {
-		$runner = new Runner( $this->identity, $this->outgoing );
-
-		try {
-			$state = 'confirm' === $command ? $runner->confirm() : $runner->rollback();
-		} catch ( \Throwable $error ) {
-			self::fail( $command, $error );
-		}
-
-		$note = MigrationAjax::progress( $state )['note'];
-		if ( is_string( $note ) && '' !== $note ) {
-			WP_CLI::log( $note );
-		}
-
-		if ( Runner::ROLLED_BACK === $state['status'] ) {
-			WP_CLI::success( __( 'The migration is undone; the target has its previous data back.', 'wm-warp' ) );
-			return;
-		}
-
-		WP_CLI::success( __( 'The migration is confirmed.', 'wm-warp' ) );
+		$state = $this->runs->run(
+			$direction,
+			static fn( Runner $runner ): array => $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options ),
+			$saved
+		);
+		$this->runs->finish( $state, $assoc_args );
 	}
 
 	/**
@@ -1059,46 +1023,24 @@ final class Command {
 	private function waiting(): void {
 		$state = Runner::current();
 
-		if ( null === $state || ! self::waits( $state ) ) {
+		if ( null === $state || ! Runs::waits( $state ) ) {
 			WP_CLI::error( __( 'No migration waits for confirmation.', 'wm-warp' ) );
 		}
 	}
 
 	/**
-	 * Whether a migration waits for Confirm or Undo; a finished export has nothing to confirm.
+	 * Choices of the migration form from the options of an export or import.
 	 *
-	 * @param array<string, mixed> $state State.
+	 * @param string                     $kind       Runner::EXPORT or Runner::IMPORT.
+	 * @param string                     $target     Address of the site whose data are replaced.
+	 * @param array<string, string|bool> $assoc_args Options.
 	 */
-	private static function waits( array $state ): bool {
-		return Runner::DONE === $state['status'] && Runner::EXPORT !== $state['direction'];
-	}
-
-	/**
-	 * Logs the error of a command of a migration and stops.
-	 *
-	 * @param string     $command Command.
-	 * @param \Throwable $error   Error.
-	 * @return never
-	 */
-	private static function fail( string $command, \Throwable $error ): void {
-		$state = Runner::current();
-
-		Log::error(
-			(string) ( $state['direction'] ?? 'migration' ),
-			$error->getMessage(),
-			array(
-				'command' => $command,
-				'run'     => 'start' === $command ? '' : (string) ( $state['id'] ?? '' ),
-				'reason'  => $error instanceof ClientError ? $error->reason : '',
-				'details' => array(
-					'exception' => get_class( $error ),
-					'where'     => basename( $error->getFile() ) . ':' . $error->getLine(),
-					'cli'       => true,
-				) + ( $error instanceof ClientError ? $error->details : array() ),
-			)
-		);
-
-		WP_CLI::error( $error->getMessage() );
+	private static function form( string $kind, string $target, array $assoc_args ): MigrationForm {
+		try {
+			return MigrationForm::from_input( Options::input( $kind, $target, $assoc_args ) );
+		} catch ( \InvalidArgumentException | \RuntimeException $error ) {
+			WP_CLI::error( $error->getMessage() );
+		}
 	}
 
 	/**
@@ -1174,19 +1116,6 @@ final class Command {
 	}
 
 	/**
-	 * Text option.
-	 *
-	 * @param array<string, string|bool> $assoc_args    Options.
-	 * @param string                     $name          Option name.
-	 * @param string                     $default_value Default.
-	 */
-	private static function text_option( array $assoc_args, string $name, string $default_value = '' ): string {
-		$value = $assoc_args[ $name ] ?? $default_value;
-
-		return is_string( $value ) ? trim( $value ) : $default_value;
-	}
-
-	/**
 	 * Text value of a log entry.
 	 *
 	 * @param array<string, mixed> $entry Entry.
@@ -1194,22 +1123,5 @@ final class Command {
 	 */
 	private static function text_value( array $entry, string $key ): string {
 		return is_scalar( $entry[ $key ] ?? null ) ? (string) $entry[ $key ] : '';
-	}
-
-	/**
-	 * Values separated by commas.
-	 *
-	 * @param string $text      Text.
-	 * @param bool   $non_empty Whether to leave out empty values.
-	 * @return list<string>
-	 */
-	private static function list_option( string $text, bool $non_empty = true ): array {
-		if ( '' === $text ) {
-			return array();
-		}
-
-		$values = array_map( 'trim', explode( ',', $text ) );
-
-		return $non_empty ? array_values( array_filter( $values, static fn( string $value ): bool => '' !== $value ) ) : $values;
 	}
 }

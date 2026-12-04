@@ -36,7 +36,7 @@ msgstr "Neznámý příkaz."
 msgid "The migration was undone; the previous data are back."
 msgstr "Migrace byla vrácena zpět, předchozí data jsou zpět."
 
-#: src/Admin/Actions.php src/Admin/MigrationView.php src/Cli/Command.php
+#: src/Admin/Actions.php src/Admin/MigrationView.php src/Cli/Runs.php
 msgid "The migration is confirmed."
 msgstr "Migrace je potvrzená."
 
@@ -1680,7 +1680,7 @@ msgid "The file is empty."
 msgstr "Soubor je prázdný."
 
 #. translators: 1: size of the package, 2: free space.
-#: src/Admin/PackageActions.php
+#: src/Admin/PackageActions.php src/Cli/Runs.php
 msgid "There is not enough free disk space on this server: the package has %1$s and its import needs about as much again, only %2$s is free."
 msgstr "Na tomto serveru není dost volného místa: balíček má %1$s a jeho import potřebuje zhruba stejně tolik navíc, volných je jen %2$s."
 
@@ -1696,7 +1696,7 @@ msgstr "Nahrávaný soubor je větší, než bylo ohlášeno. Začněte znovu."
 msgid "The folder wp-content/wm-warp is not writable."
 msgstr "Do složky wp-content/wm-warp nelze zapisovat."
 
-#: src/Admin/PackageActions.php
+#: src/Admin/PackageActions.php src/Cli/Runs.php
 msgid "The part could not be saved; the disk may be full."
 msgstr "Část souboru se nepodařilo uložit, disk je možná plný."
 
@@ -2244,7 +2244,7 @@ msgstr "PHP na tomto serveru neumí komprimovat soubory (chybí zlib). Zálohujt
 msgid "There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free."
 msgstr "Na tomto serveru není dost volného místa: záloha potřebuje zhruba %1$s, volných je jen %2$s."
 
-#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Cli/BackupCommand.php
 msgid "No backup is running."
 msgstr "Žádná záloha neběží."
 
@@ -2323,6 +2323,53 @@ msgstr "Hledání souborů: %1$s souborů, %2$s"
 msgid "File %1$s of %2$s (%3$s of %4$s)"
 msgstr "Soubor %1$s z %2$s (%3$s z %4$s)"
 
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Unknown value of --preset. Use: %s."
+msgstr "Neznámá hodnota --preset. Použijte: %s."
+
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Choose the parts to back up with --parts: %s."
+msgstr "Vyberte části zálohy pomocí --parts: %s."
+
+#. translators: 1: ID of the backup, 2: size, 3: path of the file.
+#: src/Cli/BackupCommand.php
+msgid "Backup %1$s created (%2$s): %3$s"
+msgstr "Záloha %1$s vytvořena (%2$s): %3$s"
+
+#: src/Cli/BackupCommand.php
+msgid "There are no backups yet."
+msgstr "Zatím tu nejsou žádné zálohy."
+
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Unknown value of --only. Use: %s."
+msgstr "Neznámá hodnota --only. Použijte: %s."
+
+#. translators: %s: date and time of the backup.
+#: src/Cli/BackupCommand.php
+msgid "Restore the backup from %s into this site? Its current data are replaced."
+msgstr "Obnovit zálohu z %s do tohoto webu? Jeho současná data se nahradí."
+
+#. translators: %s: date and time of the backup.
+#: src/Cli/BackupCommand.php
+msgid "Delete the backup from %s? It cannot be undone."
+msgstr "Smazat zálohu z %s? Nejde to vrátit."
+
+#: src/Cli/BackupCommand.php
+msgid "The backup is deleted."
+msgstr "Záloha je smazaná."
+
+#: src/Cli/BackupCommand.php
+msgid "The backup is cancelled."
+msgstr "Záloha je zrušená."
+
+#. translators: %s: ID given by the user.
+#: src/Cli/BackupCommand.php
+msgid "There is no backup %s. List them with wp warp backup list."
+msgstr "Záloha %s neexistuje. Vypíše je wp warp backup list."
+
 #: src/Cli/Command.php
 msgid "yes"
 msgstr "ano"
@@ -2364,7 +2411,7 @@ msgstr "Vrátit migraci zpět? Cíl dostane zpět svá předchozí data."
 msgid "No migration is running."
 msgstr "Žádná migrace neběží."
 
-#: src/Cli/Command.php
+#: src/Cli/Command.php src/Cli/Runs.php
 msgid "The migration is cancelled; the target keeps its data."
 msgstr "Migrace je zrušená, cíl si nechal svá data."
 
@@ -2372,23 +2419,25 @@ msgstr "Migrace je zrušená, cíl si nechal svá data."
 msgid "The log has no errors or warnings. Add --all for the results of migrations."
 msgstr "Log nemá žádné chyby ani varování. Výsledky migrací ukáže --all."
 
+#. translators: %s: path of a file.
 #: src/Cli/Command.php
-msgid "Give as many texts in --replace as in --find."
-msgstr "Zadejte v --replace stejný počet textů jako v --find."
+msgid "The file %s exists already. Choose another one."
+msgstr "Soubor %s už existuje. Zvolte jiný."
 
-#. translators: %s: list of values.
+#. translators: 1: path given by the user, 2: path of the package on the server.
 #: src/Cli/Command.php
-msgid "Unknown value of --skip. Use: %s."
-msgstr "Neznámá hodnota --skip. Použijte: %s."
+msgid "The package could not be saved to %1$s. It stays in %2$s."
+msgstr "Balíček se nepodařilo uložit do %1$s. Zůstává v %2$s."
 
+#. translators: 1: path of the package, 2: size.
 #: src/Cli/Command.php
-msgid "Unknown value of --media. Use: sync, mirror or since."
-msgstr "Neznámá hodnota --media. Použijte: sync, mirror nebo since."
+msgid "Package saved to %1$s (%2$s)."
+msgstr "Balíček uložen do %1$s (%2$s)."
 
-#. translators: %s: list of values.
+#. translators: %s: path of a file.
 #: src/Cli/Command.php
-msgid "Unknown value of --media-skip. Use: %s."
-msgstr "Neznámá hodnota --media-skip. Použijte: %s."
+msgid "The file %s does not exist or cannot be read."
+msgstr "Soubor %s neexistuje nebo ho nejde přečíst."
 
 #. translators: 1: domain of this site, 2: domain of the other site.
 #: src/Cli/Command.php
@@ -2399,18 +2448,6 @@ msgstr "Nahradit vybraná data tohoto webu (%1$s) daty z %2$s?"
 #: src/Cli/Command.php
 msgid "Replace the chosen data of %2$s with the data of this site (%1$s)?"
 msgstr "Nahradit vybraná data webu %2$s daty tohoto webu (%1$s)?"
-
-#: src/Cli/Command.php
-msgid "The migration failed; the target keeps its data. Details: wp warp log"
-msgstr "Migrace selhala, cíl si nechal svá data. Podrobnosti: wp warp log"
-
-#: src/Cli/Command.php
-msgid "The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
-msgstr "Migrace je hotová. Zkontrolujte cíl, pak spusťte wp warp confirm, nebo wp warp undo pro vrácení předchozích dat."
-
-#: src/Cli/Command.php
-msgid "The migration is undone; the target has its previous data back."
-msgstr "Migrace je vrácená zpět, cíl má zpět svá předchozí data."
 
 #: src/Cli/Command.php
 msgid "No migration waits for confirmation."
@@ -2435,6 +2472,40 @@ msgstr "Uložené nastavení s názvem „%s“ neexistuje. Vypíše je wp warp 
 #: src/Cli/Command.php
 msgid "More saved settings are named “%s”. Give the ID from wp warp saved."
 msgstr "Název „%s“ má víc uložených nastavení. Zadejte ID z wp warp saved."
+
+#: src/Cli/Options.php
+msgid "Give as many texts in --replace as in --find."
+msgstr "Zadejte v --replace stejný počet textů jako v --find."
+
+#. translators: %s: list of values.
+#: src/Cli/Options.php
+msgid "Unknown value of --skip. Use: %s."
+msgstr "Neznámá hodnota --skip. Použijte: %s."
+
+#. translators: %s: list of values.
+#: src/Cli/Options.php
+msgid "Unknown value of --media-skip. Use: %s."
+msgstr "Neznámá hodnota --media-skip. Použijte: %s."
+
+#: src/Cli/Options.php
+msgid "Unknown value of --media. Use: sync, mirror or since."
+msgstr "Neznámá hodnota --media. Použijte: sync, mirror nebo since."
+
+#: src/Cli/Runs.php
+msgid "The export failed. Details: wp warp log"
+msgstr "Export selhal. Podrobnosti: wp warp log"
+
+#: src/Cli/Runs.php
+msgid "The migration failed; the target keeps its data. Details: wp warp log"
+msgstr "Migrace selhala, cíl si nechal svá data. Podrobnosti: wp warp log"
+
+#: src/Cli/Runs.php
+msgid "The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
+msgstr "Migrace je hotová. Zkontrolujte cíl, pak spusťte wp warp confirm, nebo wp warp undo pro vrácení předchozích dat."
+
+#: src/Cli/Runs.php
+msgid "The migration is undone; the target has its previous data back."
+msgstr "Migrace je vrácená zpět, cíl má zpět svá předchozí data."
 
 #: src/Database/Catalog.php
 msgid "Comments"

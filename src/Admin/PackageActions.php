@@ -198,36 +198,8 @@ final class PackageActions {
 			);
 		}
 
-		$sql = self::sql_extension( $name );
-
-		if ( '' !== $sql ) {
-			// The SQL file becomes a package first (SqlConverter); the browser then sends "convert".
-			if ( SqlConverter::GZ === $sql && "\x1f\x8b" !== (string) file_get_contents( $path, false, null, 0, 2 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local package file.
-				Packages::delete( $id );
-				throw new \RuntimeException( __( 'The file is not a .gz archive.', 'wm-warp' ) );
-			}
-
-			rename( $path, Packages::path( $id, $sql ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
-
-			return array(
-				'package'  => $id,
-				'received' => $received,
-				'done'     => false,
-				'convert'  => true,
-			);
-		}
-
-		try {
-			$manifest = Packages::read_manifest( $path );
-		} catch ( \UnexpectedValueException $error ) {
-			Packages::delete( $id );
-			throw new \RuntimeException( $error->getMessage(), 0, $error );
-		}
-
-		rename( $path, Packages::path( $id ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
-
-		// A complete backup: its database becomes a package first (SqlConverter); the browser sends "convert".
-		if ( is_array( $manifest['backup'] ?? null ) && is_array( $manifest['backup']['database'] ?? null ) ) {
+		// An SQL file or a complete backup becomes a package first; the browser then sends "convert".
+		if ( self::accept( $id, $name )['convert'] ) {
 			return array(
 				'package'  => $id,
 				'received' => $received,
@@ -248,6 +220,42 @@ final class PackageActions {
 				)
 			),
 		);
+	}
+
+	/**
+	 * Takes over a complete upload (Packages::path( $id, '.upload' )): a ZIP package is checked and
+	 * stored, an SQL file is kept for the conversion. Also used by WP-CLI (wp warp import).
+	 *
+	 * @param string $id   Package ID.
+	 * @param string $name Original file name.
+	 * @return array{convert: bool} Whether it must be converted first (SqlConverter): an SQL file or a complete backup.
+	 * @throws \RuntimeException When the file is not a package or a .gz archive (it is deleted).
+	 */
+	public static function accept( string $id, string $name ): array {
+		$path = Packages::path( $id, '.upload' );
+		$sql  = self::sql_extension( $name );
+
+		if ( '' !== $sql ) {
+			if ( SqlConverter::GZ === $sql && "\x1f\x8b" !== (string) file_get_contents( $path, false, null, 0, 2 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local package file.
+				Packages::delete( $id );
+				throw new \RuntimeException( __( 'The file is not a .gz archive.', 'wm-warp' ) );
+			}
+
+			rename( $path, Packages::path( $id, $sql ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+
+			return array( 'convert' => true );
+		}
+
+		try {
+			$manifest = Packages::read_manifest( $path );
+		} catch ( \UnexpectedValueException $error ) {
+			Packages::delete( $id );
+			throw new \RuntimeException( $error->getMessage(), 0, $error );
+		}
+
+		rename( $path, Packages::path( $id ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Local package file.
+
+		return array( 'convert' => is_array( $manifest['backup'] ?? null ) && is_array( $manifest['backup']['database'] ?? null ) );
 	}
 
 	/**

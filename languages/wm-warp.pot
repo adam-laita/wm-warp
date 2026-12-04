@@ -34,7 +34,7 @@ msgstr ""
 msgid "The migration was undone; the previous data are back."
 msgstr ""
 
-#: src/Admin/Actions.php src/Admin/MigrationView.php src/Cli/Command.php
+#: src/Admin/Actions.php src/Admin/MigrationView.php src/Cli/Runs.php
 msgid "The migration is confirmed."
 msgstr ""
 
@@ -1664,7 +1664,7 @@ msgid "The file is empty."
 msgstr ""
 
 #. translators: 1: size of the package, 2: free space.
-#: src/Admin/PackageActions.php
+#: src/Admin/PackageActions.php src/Cli/Runs.php
 msgid "There is not enough free disk space on this server: the package has %1$s and its import needs about as much again, only %2$s is free."
 msgstr ""
 
@@ -1680,7 +1680,7 @@ msgstr ""
 msgid "The folder wp-content/wm-warp is not writable."
 msgstr ""
 
-#: src/Admin/PackageActions.php
+#: src/Admin/PackageActions.php src/Cli/Runs.php
 msgid "The part could not be saved; the disk may be full."
 msgstr ""
 
@@ -2226,7 +2226,7 @@ msgstr ""
 msgid "There is not enough free disk space on this server: the backup needs about %1$s, only %2$s is free."
 msgstr ""
 
-#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php
+#: src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Cli/BackupCommand.php
 msgid "No backup is running."
 msgstr ""
 
@@ -2305,6 +2305,53 @@ msgstr ""
 msgid "File %1$s of %2$s (%3$s of %4$s)"
 msgstr ""
 
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Unknown value of --preset. Use: %s."
+msgstr ""
+
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Choose the parts to back up with --parts: %s."
+msgstr ""
+
+#. translators: 1: ID of the backup, 2: size, 3: path of the file.
+#: src/Cli/BackupCommand.php
+msgid "Backup %1$s created (%2$s): %3$s"
+msgstr ""
+
+#: src/Cli/BackupCommand.php
+msgid "There are no backups yet."
+msgstr ""
+
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Unknown value of --only. Use: %s."
+msgstr ""
+
+#. translators: %s: date and time of the backup.
+#: src/Cli/BackupCommand.php
+msgid "Restore the backup from %s into this site? Its current data are replaced."
+msgstr ""
+
+#. translators: %s: date and time of the backup.
+#: src/Cli/BackupCommand.php
+msgid "Delete the backup from %s? It cannot be undone."
+msgstr ""
+
+#: src/Cli/BackupCommand.php
+msgid "The backup is deleted."
+msgstr ""
+
+#: src/Cli/BackupCommand.php
+msgid "The backup is cancelled."
+msgstr ""
+
+#. translators: %s: ID given by the user.
+#: src/Cli/BackupCommand.php
+msgid "There is no backup %s. List them with wp warp backup list."
+msgstr ""
+
 #: src/Cli/Command.php
 msgid "yes"
 msgstr ""
@@ -2346,7 +2393,7 @@ msgstr ""
 msgid "No migration is running."
 msgstr ""
 
-#: src/Cli/Command.php
+#: src/Cli/Command.php src/Cli/Runs.php
 msgid "The migration is cancelled; the target keeps its data."
 msgstr ""
 
@@ -2354,22 +2401,24 @@ msgstr ""
 msgid "The log has no errors or warnings. Add --all for the results of migrations."
 msgstr ""
 
+#. translators: %s: path of a file.
 #: src/Cli/Command.php
-msgid "Give as many texts in --replace as in --find."
+msgid "The file %s exists already. Choose another one."
 msgstr ""
 
-#. translators: %s: list of values.
+#. translators: 1: path given by the user, 2: path of the package on the server.
 #: src/Cli/Command.php
-msgid "Unknown value of --skip. Use: %s."
+msgid "The package could not be saved to %1$s. It stays in %2$s."
 msgstr ""
 
+#. translators: 1: path of the package, 2: size.
 #: src/Cli/Command.php
-msgid "Unknown value of --media. Use: sync, mirror or since."
+msgid "Package saved to %1$s (%2$s)."
 msgstr ""
 
-#. translators: %s: list of values.
+#. translators: %s: path of a file.
 #: src/Cli/Command.php
-msgid "Unknown value of --media-skip. Use: %s."
+msgid "The file %s does not exist or cannot be read."
 msgstr ""
 
 #. translators: 1: domain of this site, 2: domain of the other site.
@@ -2380,18 +2429,6 @@ msgstr ""
 #. translators: 1: domain of this site, 2: domain of the other site.
 #: src/Cli/Command.php
 msgid "Replace the chosen data of %2$s with the data of this site (%1$s)?"
-msgstr ""
-
-#: src/Cli/Command.php
-msgid "The migration failed; the target keeps its data. Details: wp warp log"
-msgstr ""
-
-#: src/Cli/Command.php
-msgid "The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
-msgstr ""
-
-#: src/Cli/Command.php
-msgid "The migration is undone; the target has its previous data back."
 msgstr ""
 
 #: src/Cli/Command.php
@@ -2416,6 +2453,40 @@ msgstr ""
 #. translators: %s: name given by the user.
 #: src/Cli/Command.php
 msgid "More saved settings are named “%s”. Give the ID from wp warp saved."
+msgstr ""
+
+#: src/Cli/Options.php
+msgid "Give as many texts in --replace as in --find."
+msgstr ""
+
+#. translators: %s: list of values.
+#: src/Cli/Options.php
+msgid "Unknown value of --skip. Use: %s."
+msgstr ""
+
+#. translators: %s: list of values.
+#: src/Cli/Options.php
+msgid "Unknown value of --media-skip. Use: %s."
+msgstr ""
+
+#: src/Cli/Options.php
+msgid "Unknown value of --media. Use: sync, mirror or since."
+msgstr ""
+
+#: src/Cli/Runs.php
+msgid "The export failed. Details: wp warp log"
+msgstr ""
+
+#: src/Cli/Runs.php
+msgid "The migration failed; the target keeps its data. Details: wp warp log"
+msgstr ""
+
+#: src/Cli/Runs.php
+msgid "The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
+msgstr ""
+
+#: src/Cli/Runs.php
+msgid "The migration is undone; the target has its previous data back."
 msgstr ""
 
 #: src/Database/Catalog.php

@@ -255,6 +255,35 @@ final class BackupActions {
 	 * @throws \RuntimeException When the backup cannot be restored.
 	 */
 	private static function restore( string $id ): array {
+		$prepared = self::restore_package( $id );
+
+		if ( $prepared['convert'] ) {
+			return array(
+				'package' => $prepared['package'],
+				'name'    => $prepared['name'],
+				'nonce'   => wp_create_nonce( PackageActions::AJAX ),
+			);
+		}
+
+		return array(
+			'url' => AdminPage::url(
+				array(
+					'tab'     => 'backups',
+					'view'    => 'import',
+					'package' => $prepared['package'],
+				)
+			),
+		);
+	}
+
+	/**
+	 * Copies a backup among the packages for its restore (see restore()); also used by WP-CLI.
+	 *
+	 * @param string $id Backup ID.
+	 * @return array{package: string, name: string, convert: bool} The package, the name for the conversion and whether to convert its database first.
+	 * @throws \RuntimeException When the backup cannot be restored.
+	 */
+	public static function restore_package( string $id ): array {
 		$backup = Backups::get( $id );
 		$type   = (string) ( $backup['manifest']['type'] ?? '' );
 
@@ -277,7 +306,7 @@ final class BackupActions {
 			return array(
 				'package' => $package,
 				'name'    => self::file_name( $backup['manifest'] ),
-				'nonce'   => wp_create_nonce( PackageActions::AJAX ),
+				'convert' => true,
 			);
 		}
 
@@ -295,13 +324,9 @@ final class BackupActions {
 			}
 
 			return array(
-				'url' => AdminPage::url(
-					array(
-						'tab'     => 'backups',
-						'view'    => 'import',
-						'package' => $package,
-					)
-				),
+				'package' => $package,
+				'name'    => self::file_name( $backup['manifest'] ),
+				'convert' => false,
 			);
 		}
 
@@ -327,7 +352,7 @@ final class BackupActions {
 		return array(
 			'package' => $package,
 			'name'    => self::file_name( $backup['manifest'] ),
-			'nonce'   => wp_create_nonce( PackageActions::AJAX ),
+			'convert' => true,
 		);
 	}
 

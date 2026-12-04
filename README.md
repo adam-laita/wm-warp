@@ -8,7 +8,7 @@ Data migration and synchronization between WordPress sites, by [WebManiak](https
 - Find and replace addresses and paths, including serialized data and JSON.
 - Pull and push media, themes and plugins; only changed files are transferred.
 - Undo until the migration is confirmed.
-- WP-CLI: `wp warp pull` and `push` with the options of the form, saved settings (`wp warp run`, e.g. from cron), confirm, undo, log and history. `wp help warp` lists the commands.
+- WP-CLI: `wp warp pull` and `push` with the options of the form, saved settings (`wp warp run`, e.g. from cron), confirm, undo, log and history; `wp warp export` and `import` of packages and SQL files; `wp warp backup create`, `list`, `restore` and `delete`. `wp help warp` lists the commands.
 - Sites connect with a key; requests are signed and encrypted. HTTP authentication and the server IP address are supported.
 
 ## Requirements
