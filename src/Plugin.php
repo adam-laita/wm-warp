@@ -19,6 +19,7 @@ use WM\Warp\Admin\SavedAjax;
 use WM\Warp\Admin\PackageActions;
 use WM\Warp\Admin\SiteStatus;
 use WM\Warp\Api\RestController;
+use WM\Warp\Cli\Command;
 use WM\Warp\Security\Vault;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\SiteIdentity;
@@ -78,6 +79,10 @@ final class Plugin {
 			( new BackupActions( $identity ) )->register();
 			( new ConnectProbe() )->register();
 			( new SiteStatus( $identity, $outgoing ) )->register();
+		}
+
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			Command::register( $identity, $outgoing );
 		}
 
 		Maintenance::register();

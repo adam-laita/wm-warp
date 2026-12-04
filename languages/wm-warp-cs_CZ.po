@@ -36,12 +36,12 @@ msgstr "Neznámý příkaz."
 msgid "The migration was undone; the previous data are back."
 msgstr "Migrace byla vrácena zpět, předchozí data jsou zpět."
 
-#: src/Admin/Actions.php src/Admin/MigrationView.php
+#: src/Admin/Actions.php src/Admin/MigrationView.php src/Cli/Command.php
 msgid "The migration is confirmed."
 msgstr "Migrace je potvrzená."
 
 #. translators: %s: name of the connected site.
-#: src/Admin/Actions.php
+#: src/Admin/Actions.php src/Cli/Command.php
 msgid "The site %s is connected."
 msgstr "Web %s je připojený."
 
@@ -64,12 +64,12 @@ msgid "The changes of the site %s are saved."
 msgstr "Změny webu %s jsou uložené."
 
 #. translators: %s: name of the site.
-#: src/Admin/Actions.php
+#: src/Admin/Actions.php src/Cli/Command.php
 msgid "The site %s is disconnected."
 msgstr "Web %s je odpojený."
 
 #. translators: %s: name of the site.
-#: src/Admin/Actions.php
+#: src/Admin/Actions.php src/Cli/Command.php
 msgid "The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well."
 msgstr "Web %s je tady odpojený, ale nepodařilo se s ním spojit. Odeberte tento web i na druhém webu v záložce Nastavení."
 
@@ -658,7 +658,7 @@ msgstr "Podrobné logování každého požadavku je zapnuté (WM_WARP_DEBUG ve 
 msgid "Detailed logging of every request is off; an agent turns it on with the constant WM_WARP_DEBUG in wp-config.php."
 msgstr "Podrobné logování každého požadavku je vypnuté; agent ho zapne konstantou WM_WARP_DEBUG ve wp-config.php."
 
-#: src/Admin/DebugView.php
+#: src/Admin/DebugView.php src/Cli/Command.php
 msgid "The log is empty."
 msgstr "Log je prázdný."
 
@@ -782,22 +782,9 @@ msgstr "Zadejte velikost v MB, nad kterou se soubory médií vynechají."
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
 msgstr "Spojení mezi prohlížečem a tímto webem se během migrace přerušilo. Stránka zjistila stav a pokračovala."
 
-#: src/Admin/MigrationAjax.php src/Admin/SavedAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/SavedAjax.php src/Cli/Command.php
 msgid "The site is no longer connected."
 msgstr "Web už není připojený."
-
-#: src/Admin/MigrationAjax.php src/Backup/DatabaseBackup.php
-msgid "Choose at least one table."
-msgstr "Vyberte aspoň jednu tabulku."
-
-#. translators: %s: regular expression entered by the user.
-#: src/Admin/MigrationAjax.php
-msgid "The regular expression %s is not valid. Write it with delimiters, e.g. /old-(\\d+)/."
-msgstr "Regulární výraz %s není platný. Zapište ho s oddělovači, např. /stare-(\\d+)/."
-
-#: src/Admin/MigrationAjax.php
-msgid "Enter the date from which media files are transferred."
-msgstr "Zadejte datum, od kterého se mají média přenést."
 
 #. translators: %s: domain of the other site.
 #: src/Admin/MigrationAjax.php
@@ -971,6 +958,19 @@ msgstr "%d s"
 #: src/Admin/MigrationAjax.php src/Admin/SitesView.php
 msgid "%1$d min %2$d s"
 msgstr "%1$d min %2$d s"
+
+#: src/Admin/MigrationForm.php src/Backup/DatabaseBackup.php
+msgid "Choose at least one table."
+msgstr "Vyberte aspoň jednu tabulku."
+
+#. translators: %s: regular expression entered by the user.
+#: src/Admin/MigrationForm.php
+msgid "The regular expression %s is not valid. Write it with delimiters, e.g. /old-(\\d+)/."
+msgstr "Regulární výraz %s není platný. Zapište ho s oddělovači, např. /stare-(\\d+)/."
+
+#: src/Admin/MigrationForm.php
+msgid "Enter the date from which media files are transferred."
+msgstr "Zadejte datum, od kterého se mají média přenést."
 
 #. translators: %s: domain of the other site.
 #: src/Admin/MigrationView.php
@@ -2322,6 +2322,119 @@ msgstr "Hledání souborů: %1$s souborů, %2$s"
 #: src/Backup/FileBackup.php
 msgid "File %1$s of %2$s (%3$s of %4$s)"
 msgstr "Soubor %1$s z %2$s (%3$s z %4$s)"
+
+#: src/Cli/Command.php
+msgid "yes"
+msgstr "ano"
+
+#: src/Cli/Command.php
+msgid "No site is connected yet. Connect one with wp warp connect."
+msgstr "Zatím není připojený žádný web. Připojte ho příkazem wp warp connect."
+
+#: src/Cli/Command.php
+msgid "To connect anyway, add --allow-insecure."
+msgstr "Pro připojení i tak přidejte --allow-insecure."
+
+#. translators: %s: name of the site.
+#: src/Cli/Command.php
+msgid "Disconnect the site %s and delete its saved settings?"
+msgstr "Odpojit web %s a smazat jeho uložená nastavení?"
+
+#: src/Cli/Command.php
+msgid "There are no saved settings. Save them in the migration form."
+msgstr "Žádná uložená nastavení nejsou. Uložte je ve formuláři migrace."
+
+#: src/Cli/Command.php
+msgid "No migration has run on this site yet."
+msgstr "Na tomto webu zatím neproběhla žádná migrace."
+
+#: src/Cli/Command.php
+msgid "The migration waits: check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
+msgstr "Migrace čeká: zkontrolujte cíl, pak spusťte wp warp confirm, nebo wp warp undo pro vrácení předchozích dat."
+
+#: src/Cli/Command.php
+msgid "Confirm the migration? It cannot be undone then."
+msgstr "Potvrdit migraci? Potom už ji nepůjde vrátit zpět."
+
+#: src/Cli/Command.php
+msgid "Undo the migration? The target gets its previous data back."
+msgstr "Vrátit migraci zpět? Cíl dostane zpět svá předchozí data."
+
+#: src/Cli/Command.php
+msgid "No migration is running."
+msgstr "Žádná migrace neběží."
+
+#: src/Cli/Command.php
+msgid "The migration is cancelled; the target keeps its data."
+msgstr "Migrace je zrušená, cíl si nechal svá data."
+
+#: src/Cli/Command.php
+msgid "The log has no errors or warnings. Add --all for the results of migrations."
+msgstr "Log nemá žádné chyby ani varování. Výsledky migrací ukáže --all."
+
+#: src/Cli/Command.php
+msgid "Give as many texts in --replace as in --find."
+msgstr "Zadejte v --replace stejný počet textů jako v --find."
+
+#. translators: %s: list of values.
+#: src/Cli/Command.php
+msgid "Unknown value of --skip. Use: %s."
+msgstr "Neznámá hodnota --skip. Použijte: %s."
+
+#: src/Cli/Command.php
+msgid "Unknown value of --media. Use: sync, mirror or since."
+msgstr "Neznámá hodnota --media. Použijte: sync, mirror nebo since."
+
+#. translators: %s: list of values.
+#: src/Cli/Command.php
+msgid "Unknown value of --media-skip. Use: %s."
+msgstr "Neznámá hodnota --media-skip. Použijte: %s."
+
+#. translators: 1: domain of this site, 2: domain of the other site.
+#: src/Cli/Command.php
+msgid "Replace the chosen data of this site (%1$s) with the data of %2$s?"
+msgstr "Nahradit vybraná data tohoto webu (%1$s) daty z %2$s?"
+
+#. translators: 1: domain of this site, 2: domain of the other site.
+#: src/Cli/Command.php
+msgid "Replace the chosen data of %2$s with the data of this site (%1$s)?"
+msgstr "Nahradit vybraná data webu %2$s daty tohoto webu (%1$s)?"
+
+#: src/Cli/Command.php
+msgid "The migration failed; the target keeps its data. Details: wp warp log"
+msgstr "Migrace selhala, cíl si nechal svá data. Podrobnosti: wp warp log"
+
+#: src/Cli/Command.php
+msgid "The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
+msgstr "Migrace je hotová. Zkontrolujte cíl, pak spusťte wp warp confirm, nebo wp warp undo pro vrácení předchozích dat."
+
+#: src/Cli/Command.php
+msgid "The migration is undone; the target has its previous data back."
+msgstr "Migrace je vrácená zpět, cíl má zpět svá předchozí data."
+
+#: src/Cli/Command.php
+msgid "No migration waits for confirmation."
+msgstr "Žádná migrace nečeká na potvrzení."
+
+#. translators: %s: domain or ID given by the user.
+#: src/Cli/Command.php
+msgid "The site %s is not connected. No site is connected yet."
+msgstr "Web %s není připojený. Zatím není připojený žádný web."
+
+#. translators: 1: domain or ID given by the user, 2: list of domains.
+#: src/Cli/Command.php
+msgid "The site %1$s is not connected. Connected sites: %2$s."
+msgstr "Web %1$s není připojený. Připojené weby: %2$s."
+
+#. translators: %s: name given by the user.
+#: src/Cli/Command.php
+msgid "There are no saved settings named “%s”. List them with wp warp saved."
+msgstr "Uložené nastavení s názvem „%s“ neexistuje. Vypíše je wp warp saved."
+
+#. translators: %s: name given by the user.
+#: src/Cli/Command.php
+msgid "More saved settings are named “%s”. Give the ID from wp warp saved."
+msgstr "Název „%s“ má víc uložených nastavení. Zadejte ID z wp warp saved."
 
 #: src/Database/Catalog.php
 msgid "Comments"

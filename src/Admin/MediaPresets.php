@@ -80,12 +80,22 @@ final class MediaPresets {
 	 * @throws \RuntimeException When the extensions or the size are missing.
 	 */
 	public static function from_post(): array {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked by the caller.
-		$skip   = isset( $_POST['uploads_skip'] ) && is_array( $_POST['uploads_skip'] ) ? array_values( array_map( 'sanitize_key', wp_unslash( $_POST['uploads_skip'] ) ) ) : array();
-		$only   = isset( $_POST['uploads_only'] ) ? sanitize_key( wp_unslash( $_POST['uploads_only'] ) ) : '';
-		$custom = isset( $_POST['uploads_only_custom'] ) ? sanitize_text_field( wp_unslash( $_POST['uploads_only_custom'] ) ) : '';
-		$mb     = isset( $_POST['uploads_big_mb'] ) ? absint( wp_unslash( $_POST['uploads_big_mb'] ) ) : 0;
-		// phpcs:enable
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked by the caller; every field is sanitized in from_input().
+		return self::from_input( wp_unslash( $_POST ) );
+	}
+
+	/**
+	 * Choice from form fields: the request or saved settings (WP-CLI).
+	 *
+	 * @param array<mixed> $input Fields without slashes.
+	 * @return array{skip: list<string>, only: string, custom: string, mb: int}
+	 * @throws \RuntimeException When the extensions or the size are missing.
+	 */
+	public static function from_input( array $input ): array {
+		$skip   = is_array( $input['uploads_skip'] ?? null ) ? array_values( array_map( static fn( mixed $value ): string => sanitize_key( (string) $value ), array_filter( $input['uploads_skip'], 'is_scalar' ) ) ) : array();
+		$only   = is_scalar( $input['uploads_only'] ?? null ) ? sanitize_key( (string) $input['uploads_only'] ) : '';
+		$custom = is_scalar( $input['uploads_only_custom'] ?? null ) ? sanitize_text_field( (string) $input['uploads_only_custom'] ) : '';
+		$mb     = is_scalar( $input['uploads_big_mb'] ?? null ) ? absint( $input['uploads_big_mb'] ) : 0;
 
 		if ( Presets::CUSTOM === $only && array() === Presets::extensions( $custom ) ) {
 			throw new \RuntimeException( __( 'Enter the extensions of the media files to transfer, e.g. jpg, png.', 'wm-warp' ) );

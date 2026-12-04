@@ -34,12 +34,12 @@ msgstr ""
 msgid "The migration was undone; the previous data are back."
 msgstr ""
 
-#: src/Admin/Actions.php src/Admin/MigrationView.php
+#: src/Admin/Actions.php src/Admin/MigrationView.php src/Cli/Command.php
 msgid "The migration is confirmed."
 msgstr ""
 
 #. translators: %s: name of the connected site.
-#: src/Admin/Actions.php
+#: src/Admin/Actions.php src/Cli/Command.php
 msgid "The site %s is connected."
 msgstr ""
 
@@ -62,12 +62,12 @@ msgid "The changes of the site %s are saved."
 msgstr ""
 
 #. translators: %s: name of the site.
-#: src/Admin/Actions.php
+#: src/Admin/Actions.php src/Cli/Command.php
 msgid "The site %s is disconnected."
 msgstr ""
 
 #. translators: %s: name of the site.
-#: src/Admin/Actions.php
+#: src/Admin/Actions.php src/Cli/Command.php
 msgid "The site %s is disconnected here, but it could not be reached. Remove this site in the Settings tab of the other site as well."
 msgstr ""
 
@@ -651,7 +651,7 @@ msgstr ""
 msgid "Detailed logging of every request is off; an agent turns it on with the constant WM_WARP_DEBUG in wp-config.php."
 msgstr ""
 
-#: src/Admin/DebugView.php
+#: src/Admin/DebugView.php src/Cli/Command.php
 msgid "The log is empty."
 msgstr ""
 
@@ -774,21 +774,8 @@ msgstr ""
 msgid "The connection between the browser and this site was interrupted during the migration. The page checked the state and went on."
 msgstr ""
 
-#: src/Admin/MigrationAjax.php src/Admin/SavedAjax.php
+#: src/Admin/MigrationAjax.php src/Admin/SavedAjax.php src/Cli/Command.php
 msgid "The site is no longer connected."
-msgstr ""
-
-#: src/Admin/MigrationAjax.php src/Backup/DatabaseBackup.php
-msgid "Choose at least one table."
-msgstr ""
-
-#. translators: %s: regular expression entered by the user.
-#: src/Admin/MigrationAjax.php
-msgid "The regular expression %s is not valid. Write it with delimiters, e.g. /old-(\\d+)/."
-msgstr ""
-
-#: src/Admin/MigrationAjax.php
-msgid "Enter the date from which media files are transferred."
 msgstr ""
 
 #. translators: %s: domain of the other site.
@@ -954,6 +941,19 @@ msgstr ""
 #. translators: 1: minutes, 2: seconds.
 #: src/Admin/MigrationAjax.php src/Admin/SitesView.php
 msgid "%1$d min %2$d s"
+msgstr ""
+
+#: src/Admin/MigrationForm.php src/Backup/DatabaseBackup.php
+msgid "Choose at least one table."
+msgstr ""
+
+#. translators: %s: regular expression entered by the user.
+#: src/Admin/MigrationForm.php
+msgid "The regular expression %s is not valid. Write it with delimiters, e.g. /old-(\\d+)/."
+msgstr ""
+
+#: src/Admin/MigrationForm.php
+msgid "Enter the date from which media files are transferred."
 msgstr ""
 
 #. translators: %s: domain of the other site.
@@ -2303,6 +2303,119 @@ msgstr ""
 #. translators: 1: files written, 2: number of files, 3: size written, 4: size of all files.
 #: src/Backup/FileBackup.php
 msgid "File %1$s of %2$s (%3$s of %4$s)"
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "yes"
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "No site is connected yet. Connect one with wp warp connect."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "To connect anyway, add --allow-insecure."
+msgstr ""
+
+#. translators: %s: name of the site.
+#: src/Cli/Command.php
+msgid "Disconnect the site %s and delete its saved settings?"
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "There are no saved settings. Save them in the migration form."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "No migration has run on this site yet."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "The migration waits: check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "Confirm the migration? It cannot be undone then."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "Undo the migration? The target gets its previous data back."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "No migration is running."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "The migration is cancelled; the target keeps its data."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "The log has no errors or warnings. Add --all for the results of migrations."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "Give as many texts in --replace as in --find."
+msgstr ""
+
+#. translators: %s: list of values.
+#: src/Cli/Command.php
+msgid "Unknown value of --skip. Use: %s."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "Unknown value of --media. Use: sync, mirror or since."
+msgstr ""
+
+#. translators: %s: list of values.
+#: src/Cli/Command.php
+msgid "Unknown value of --media-skip. Use: %s."
+msgstr ""
+
+#. translators: 1: domain of this site, 2: domain of the other site.
+#: src/Cli/Command.php
+msgid "Replace the chosen data of this site (%1$s) with the data of %2$s?"
+msgstr ""
+
+#. translators: 1: domain of this site, 2: domain of the other site.
+#: src/Cli/Command.php
+msgid "Replace the chosen data of %2$s with the data of this site (%1$s)?"
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "The migration failed; the target keeps its data. Details: wp warp log"
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "The migration is done. Check the target, then run wp warp confirm, or wp warp undo to get its previous data back."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "The migration is undone; the target has its previous data back."
+msgstr ""
+
+#: src/Cli/Command.php
+msgid "No migration waits for confirmation."
+msgstr ""
+
+#. translators: %s: domain or ID given by the user.
+#: src/Cli/Command.php
+msgid "The site %s is not connected. No site is connected yet."
+msgstr ""
+
+#. translators: 1: domain or ID given by the user, 2: list of domains.
+#: src/Cli/Command.php
+msgid "The site %1$s is not connected. Connected sites: %2$s."
+msgstr ""
+
+#. translators: %s: name given by the user.
+#: src/Cli/Command.php
+msgid "There are no saved settings named “%s”. List them with wp warp saved."
+msgstr ""
+
+#. translators: %s: name given by the user.
+#: src/Cli/Command.php
+msgid "More saved settings are named “%s”. Give the ID from wp warp saved."
 msgstr ""
 
 #: src/Database/Catalog.php

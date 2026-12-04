@@ -10,12 +10,6 @@ declare(strict_types=1);
 namespace WM\Warp\Admin;
 
 use WM\Warp\Api\ClientError;
-use WM\Warp\Database\DbOptions;
-use WM\Warp\Database\ReplaceRule;
-use WM\Warp\Database\Schema;
-use WM\Warp\Files\Excludes;
-use WM\Warp\Files\Groups;
-use WM\Warp\Files\Presets;
 use WM\Warp\Migration\Runner;
 use WM\Warp\Sites\ConnectionStore;
 use WM\Warp\Sites\SavedSettings;
@@ -202,128 +196,22 @@ final class MigrationAjax {
 		$package    = isset( $_POST['package'] ) ? sanitize_key( wp_unslash( $_POST['package'] ) ) : '';
 		$connection = $this->outgoing->get( isset( $_POST['connection'] ) ? sanitize_key( wp_unslash( $_POST['connection'] ) ) : '' );
 		$direction  = isset( $_POST['direction'] ) && Runner::PUSH === $_POST['direction'] ? Runner::PUSH : Runner::PULL;
-		$database   = ! empty( $_POST['database'] );
-		$mode       = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : Schema::MODE_PREFIX;
-		$selected   = isset( $_POST['tables'] ) && is_array( $_POST['tables'] ) ? array_values( array_map( 'sanitize_text_field', wp_unslash( $_POST['tables'] ) ) ) : array();
-		$protocol   = ! empty( $_POST['protocol'] );
-		$finds      = isset( $_POST['find'] ) && is_array( $_POST['find'] ) ? array_values( wp_unslash( $_POST['find'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Search text is used as data, exactly as typed.
-		$replaces   = isset( $_POST['replace'] ) && is_array( $_POST['replace'] ) ? array_values( wp_unslash( $_POST['replace'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Replacement is used as data, exactly as typed.
-		$cases      = isset( $_POST['case'] ) && is_array( $_POST['case'] ) ? array_map( 'absint', wp_unslash( $_POST['case'] ) ) : array();
-		$regexes    = isset( $_POST['regex'] ) && is_array( $_POST['regex'] ) ? array_map( 'absint', wp_unslash( $_POST['regex'] ) ) : array();
-		$skip       = isset( $_POST['skip'] ) && is_array( $_POST['skip'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['skip'] ) ) : array();
-		$options    = new DbOptions(
-			DbOptions::clean( ! empty( $_POST['skip_logs'] ) ? array_merge( $skip, array( DbOptions::LOGS ) ) : array_diff( $skip, array( DbOptions::LOGS ) ) ),
-			! empty( $_POST['guid'] ),
-			! empty( $_POST['keep_plugins'] ),
-			! empty( $_POST['keep_users'] ),
-			! empty( $_POST['keep_env'] ),
-			! empty( $_POST['protect'] )
-		);
+		$form       = MigrationForm::from_input( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every field is sanitized in MigrationForm.
 		// phpcs:enable
 
-		if ( null === $connection && ! in_array( $kind, array( Runner::EXPORT, Runner::IMPORT ), true ) ) {
-			throw new \RuntimeException( __( 'The site is no longer connected.', 'wm-warp' ) );
-		}
-
-		if ( ! in_array( $mode, array( Schema::MODE_PREFIX, Schema::MODE_ALL, Schema::MODE_SELECTED ), true ) ) {
-			$mode = Schema::MODE_PREFIX;
-		}
-
-		if ( $database && Schema::MODE_SELECTED === $mode && array() === $selected ) {
-			throw new \RuntimeException( __( 'Choose at least one table.', 'wm-warp' ) );
-		}
-
-		$custom = array();
-		foreach ( $finds as $index => $find ) {
-			$find    = is_string( $find ) ? $find : '';
-			$replace = is_string( $replaces[ $index ] ?? null ) ? $replaces[ $index ] : '';
-			$regex   = in_array( $index, $regexes, true );
-
-			if ( '' === $find ) {
-				continue;
-			}
-
-			if ( $regex && ! ReplaceRule::is_valid_regex( $find ) ) {
-				/* translators: %s: regular expression entered by the user. */
-				throw new \RuntimeException( sprintf( __( 'The regular expression %s is not valid. Write it with delimiters, e.g. /old-(\d+)/.', 'wm-warp' ), $find ) );
-			}
-
-			$custom[] = new ReplaceRule( $find, $replace, $regex, in_array( $index, $cases, true ) );
-		}
-
 		if ( Runner::EXPORT === $kind ) {
-			return $runner->start_export( $database, $mode, $selected, $custom, self::files(), $options );
+			return $runner->start_export( $form->database, $form->mode, $form->selected, $form->custom, $form->files, $form->options );
 		}
 
 		if ( Runner::IMPORT === $kind ) {
-			return $runner->start_import( $package, $database, $mode, $selected, $protocol, $custom, self::files(), $options );
+			return $runner->start_import( $package, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options );
 		}
 
 		if ( null === $connection ) {
 			throw new \RuntimeException( __( 'The site is no longer connected.', 'wm-warp' ) );
 		}
 
-		return $runner->start( $connection, $direction, $database, $mode, $selected, $protocol, $custom, self::files(), $options );
-	}
-
-	/**
-	 * File groups chosen in the form.
-	 *
-	 * @return list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size: int}>
-	 * @throws \RuntimeException When the date, the extensions or the size is missing.
-	 */
-	private static function files(): array {
-		// Nonce checked in handle().
-		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		$files = array();
-
-		foreach ( Groups::ALL as $group ) {
-			if ( empty( $_POST[ 'files_' . $group ] ) ) {
-				continue;
-			}
-
-			$mode     = isset( $_POST[ $group . '_mode' ] ) ? sanitize_key( wp_unslash( $_POST[ $group . '_mode' ] ) ) : '';
-			$selected = isset( $_POST[ $group . '_items' ] ) && is_array( $_POST[ $group . '_items' ] ) ? array_values( array_map( 'sanitize_text_field', wp_unslash( $_POST[ $group . '_items' ] ) ) ) : array();
-			$excludes = isset( $_POST[ $group . '_excludes' ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $group . '_excludes' ] ) ) : '';
-			$markdown = isset( $_POST[ $group . '_markdown' ] ) ? sanitize_key( wp_unslash( $_POST[ $group . '_markdown' ] ) ) : '';
-			$since    = 0;
-			$presets  = array();
-			$max_size = 0;
-
-			if ( Groups::UPLOADS === $group ) {
-				$mode = in_array( $mode, array( 'sync', 'since', 'mirror' ), true ) ? $mode : 'sync';
-
-				// Presets of media files (4.13 A).
-				$media    = MediaPresets::from_post();
-				$presets  = Presets::patterns_of( $media );
-				$max_size = Presets::max_bytes( $media );
-
-				if ( 'since' === $mode ) {
-					$date  = isset( $_POST['uploads_since'] ) ? sanitize_text_field( wp_unslash( $_POST['uploads_since'] ) ) : '';
-					$since = 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ? (int) ( new \DateTimeImmutable( $date, wp_timezone() ) )->getTimestamp() : 0;
-
-					if ( 0 === $since ) {
-						throw new \RuntimeException( __( 'Enter the date from which media files are transferred.', 'wm-warp' ) );
-					}
-				}
-			} else {
-				$default = Groups::THEMES === $group ? 'active' : 'all';
-				$mode    = in_array( $mode, array( 'all', 'active', 'selected', 'except' ), true ) ? $mode : $default;
-			}
-
-			$files[] = array(
-				'group'     => $group,
-				'mode'      => $mode,
-				'selected'  => $selected,
-				'since'     => $since,
-				'excludes'  => array_merge( $presets, Groups::markdown_excludes( $markdown ), Excludes::lines( $excludes ) ),
-				'allow_php' => Groups::UPLOADS === $group && ! empty( $_POST['uploads_php'] ),
-				'max_size'  => $max_size,
-			);
-		}
-		// phpcs:enable
-
-		return $files;
+		return $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options );
 	}
 
 	/**

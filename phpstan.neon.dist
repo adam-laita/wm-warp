@@ -4,6 +4,8 @@ includes:
 parameters:
 	level: 8
 	phpVersion: 80300
+	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
 	paths:
