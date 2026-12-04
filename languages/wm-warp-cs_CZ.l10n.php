@@ -152,6 +152,7 @@ return array (
     'Detailed logging of every request is off; an agent turns it on with the constant WM_WARP_DEBUG in wp-config.php.' => 'Podrobné logování každého požadavku je vypnuté; agent ho zapne konstantou WM_WARP_DEBUG ve wp-config.php.',
     'Detailed logging of every request is on (WM_WARP_DEBUG in wp-config.php). Turn it off when the problem is solved.' => 'Podrobné logování každého požadavku je zapnuté (WM_WARP_DEBUG ve wp-config.php). Po vyřešení problému ho vypněte.',
     'Details' => 'Podrobnosti',
+    'Details: wp warp log' => 'Podrobnosti: wp warp log',
     'Development' => 'Vývoj',
     'Direction' => 'Směr',
     'Disconnect' => 'Odpojit',

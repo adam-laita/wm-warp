@@ -67,7 +67,17 @@ final class Runs {
 		}
 
 		// A fatal error (memory) ends PHP without an exception: end the run as failed and log it.
-		register_shutdown_function( array( MigrationAjax::class, 'on_fatal' ), $runner );
+		Log::on_fatal( static fn() => MigrationAjax::on_fatal( $runner ) );
+		// WordPress then prints its general "critical error": print the reason of Warp instead.
+		add_filter(
+			'wp_php_error_message',
+			static function ( mixed $message ): mixed {
+				$error = Runner::state()['error'] ?? null;
+
+				return is_array( $error ) && '' !== (string) ( $error['message'] ?? '' ) ? (string) $error['message'] . ' ' . __( 'Details: wp warp log', 'wm-warp' ) : $message;
+			},
+			20
+		);
 
 		$last = '';
 
@@ -220,6 +230,17 @@ final class Runs {
 	 * @throws \RuntimeException When the file cannot be imported.
 	 */
 	public static function convert( string $id, string $name ): string {
+		// A fatal error of PHP (memory) during the conversion goes into the log.
+		Log::on_fatal(
+			static fn() => Log::fatal_error(
+				'package',
+				array(
+					'command' => 'convert',
+					'file'    => $name,
+					'cli'     => true,
+				)
+			)
+		);
 		Memory::prepare();
 		$last = '';
 

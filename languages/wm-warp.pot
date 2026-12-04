@@ -2313,6 +2313,10 @@ msgstr ""
 msgid "File %1$s of %2$s (%3$s of %4$s)"
 msgstr ""
 
+#: src/Cli/BackupCommand.php src/Cli/Runs.php
+msgid "Details: wp warp log"
+msgstr ""
+
 #. translators: %s: list of values.
 #: src/Cli/BackupCommand.php
 msgid "Unknown value of --preset. Use: %s."

@@ -92,7 +92,7 @@ final class PackageActions {
 		$id      = isset( $_POST['package'] ) ? sanitize_key( wp_unslash( $_POST['package'] ) ) : '';
 
 		// A fatal error of PHP (memory, time) during an upload or the conversion of SQL goes into the log.
-		register_shutdown_function( array( Log::class, 'fatal_error' ), 'package', array( 'command' => $command ) );
+		Log::on_fatal( static fn() => Log::fatal_error( 'package', array( 'command' => $command ) ) );
 
 		try {
 			if ( 'delete' === $command ) {

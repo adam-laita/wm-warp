@@ -69,7 +69,7 @@ final class MigrationAjax {
 
 		// A fatal error (memory, time) ends PHP without an exception: end the run as failed and log it.
 		if ( 'step' === $command ) {
-			register_shutdown_function( array( self::class, 'on_fatal' ), $runner );
+			Log::on_fatal( static fn() => self::on_fatal( $runner ) );
 		}
 
 		try {

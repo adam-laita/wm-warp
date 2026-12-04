@@ -111,7 +111,18 @@ final class BackupCommand {
 		$by   = 'WP-CLI';
 
 		// A fatal error of PHP (memory) ends the running backup as failed and goes into the log.
-		register_shutdown_function( static fn(): ?string => BackupActions::fatal_json( 'step' ) );
+		Log::on_fatal( static fn(): ?string => BackupActions::fatal_json( 'step' ) );
+		// WordPress then prints its general "critical error": print the reason of Warp instead.
+		add_filter(
+			'wp_php_error_message',
+			static function ( mixed $message ): mixed {
+				$answer = json_decode( (string) BackupActions::fatal_json( 'step' ), true );
+				$reason = is_array( $answer ) ? (string) ( $answer['data']['message'] ?? '' ) : '';
+
+				return '' !== $reason ? $reason . ' ' . __( 'Details: wp warp log', 'wm-warp' ) : $message;
+			},
+			20
+		);
 
 		try {
 			Memory::prepare();

@@ -111,6 +111,38 @@ final class Log {
 	}
 
 	/**
+	 * Calls $record once when a fatal error of PHP ends this request.
+	 *
+	 * WordPress handles a fatal error first and in AJAX and WP-CLI ends PHP there (wp_die → exit),
+	 * so a shutdown function registered later never runs: $record also runs from the message filter
+	 * of that handler. The shutdown function covers a site with the handler of WordPress turned off.
+	 *
+	 * @param callable $record Records the failure (log, state of the run).
+	 * @phpstan-param callable(): mixed $record
+	 */
+	public static function on_fatal( callable $record ): void {
+		$done = false;
+		$run  = static function () use ( $record, &$done ): void {
+			if ( $done || null === self::fatal() ) {
+				return;
+			}
+
+			$done = true;
+			$record();
+		};
+
+		register_shutdown_function( $run );
+		add_filter(
+			'wp_php_error_message',
+			static function ( mixed $message ) use ( $run ): mixed {
+				$run();
+
+				return $message;
+			}
+		);
+	}
+
+	/**
 	 * Records the fatal error that ended this request, if any (shutdown function).
 	 *
 	 * @param string               $action  What was being done.
