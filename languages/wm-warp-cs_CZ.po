@@ -2584,6 +2584,14 @@ msgstr "Na tomto webu běží jiná migrace. Počkejte, až skončí, nebo ji zr
 msgid "No table is chosen for the migration."
 msgstr "Pro migraci není vybraná žádná tabulka."
 
+#. translators: %d: number of warnings.
+#: src/Migration/Runner.php
+msgid "The migration finished with %d warning about files."
+msgid_plural "The migration finished with %d warnings about files."
+msgstr[0] "Migrace skončila s %d varováním k souborům."
+msgstr[1] "Migrace skončila s %d varováními k souborům."
+msgstr[2] "Migrace skončila s %d varováními k souborům."
+
 #: src/Migration/Runner.php
 msgid "The server ended a step of the migration with an error (HTTP 500). PHP of this site probably ran out of memory or time."
 msgstr "Server ukončil krok migrace chybou (HTTP 500). PHP tohoto webu pravděpodobně došla paměť nebo čas."

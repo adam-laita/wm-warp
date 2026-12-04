@@ -447,6 +447,7 @@ return array (
     'The migration failed on the other site: %s' => 'Migrace na druhém webu selhala: %s',
     'The migration failed. The target was not changed.' => 'Migrace selhala. Cílový web se nezměnil.',
     'The migration failed; the target keeps its data. Details: wp warp log' => 'Migrace selhala, cíl si nechal svá data. Podrobnosti: wp warp log',
+    'The migration finished with %d warning about files.' => 'Migrace skončila s %d varováním k souborům.' . "\0" . 'Migrace skončila s %d varováními k souborům.' . "\0" . 'Migrace skončila s %d varováními k souborům.',
     'The migration from %1$s (%2$s) waits for confirmation. The previous data of this site are kept aside until then.' => 'Migrace z %1$s (%2$s) čeká na potvrzení. Do té doby jsou předchozí data tohoto webu odložená stranou.',
     'The migration is cancelled; the target keeps its data.' => 'Migrace je zrušená, cíl si nechal svá data.',
     'The migration is confirmed.' => 'Migrace je potvrzená.',

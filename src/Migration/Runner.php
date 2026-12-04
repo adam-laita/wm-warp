@@ -1128,6 +1128,26 @@ final class Runner {
 				),
 			)
 		);
+
+		// Files left out (letter case, names not allowed on Windows, links, changes during the run): also among the warnings of the log.
+		$warnings = is_array( $state['files'] ?? null ) ? array_values( array_map( 'strval', (array) ( $state['files']['warnings'] ?? array() ) ) ) : array();
+
+		if ( array() !== $warnings ) {
+			Log::warning(
+				(string) $state['direction'],
+				sprintf(
+					/* translators: %d: number of warnings. */
+					_n( 'The migration finished with %d warning about files.', 'The migration finished with %d warnings about files.', count( $warnings ), 'wm-warp' ),
+					count( $warnings )
+				),
+				array(
+					'run'     => (string) $state['id'],
+					'peer'    => (string) $state['host'],
+					'phase'   => 'files',
+					'details' => array( 'warnings' => array_slice( $warnings, 0, 20 ) ),
+				)
+			);
+		}
 	}
 
 	/**

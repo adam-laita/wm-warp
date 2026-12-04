@@ -2565,6 +2565,13 @@ msgstr ""
 msgid "No table is chosen for the migration."
 msgstr ""
 
+#. translators: %d: number of warnings.
+#: src/Migration/Runner.php
+msgid "The migration finished with %d warning about files."
+msgid_plural "The migration finished with %d warnings about files."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/Migration/Runner.php
 msgid "The server ended a step of the migration with an error (HTTP 500). PHP of this site probably ran out of memory or time."
 msgstr ""
