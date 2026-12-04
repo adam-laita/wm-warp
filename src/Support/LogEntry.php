@@ -129,7 +129,7 @@ final class LogEntry {
 	}
 
 	/**
-	 * Whether a new entry repeats the previous one (same error of the same run). A result is never
+	 * Whether a new entry repeats the previous one (same error of the same run and command). A result is never
 	 * a repeat: each finished run keeps its own line, also runs without a run ID (backups).
 	 *
 	 * @param array<string, mixed> $previous Previous entry.
@@ -145,7 +145,7 @@ final class LogEntry {
 			return false;
 		}
 
-		foreach ( array( 'level', 'site', 'action', 'run', 'phase', 'table', 'reason', 'message' ) as $key ) {
+		foreach ( array( 'level', 'site', 'action', 'command', 'cli', 'run', 'phase', 'table', 'reason', 'message' ) as $key ) {
 			if ( ( $previous[ $key ] ?? null ) !== ( $entry[ $key ] ?? null ) ) {
 				return false;
 			}

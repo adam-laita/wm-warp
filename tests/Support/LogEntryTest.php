@@ -94,6 +94,9 @@ final class LogEntryTest extends TestCase {
 		self::assertTrue( LogEntry::repeats( $a, array( 'time' => '2026-11-23T10:00:05Z' ) + $a ) );
 		self::assertFalse( LogEntry::repeats( $a, array( 'table' => 'wp_options' ) + $a ) );
 		self::assertFalse( LogEntry::repeats( $a, array( 'run' => 'r2' ) + $a ) );
+		// An upload is not a repeat of a conversion, nor a request of the browser of one in WP-CLI.
+		self::assertFalse( LogEntry::repeats( array( 'command' => 'convert' ) + $a, array( 'command' => 'upload' ) + $a ) );
+		self::assertFalse( LogEntry::repeats( array( 'cli' => true ) + $a, $a ) );
 
 		$result = array(
 			'level'   => 'result',
