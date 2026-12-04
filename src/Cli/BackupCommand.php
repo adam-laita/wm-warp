@@ -32,13 +32,18 @@ use WP_CLI\Utils;
  *
  * ## EXAMPLES
  *
- *     # Back up the database every night from cron.
- *     $ wp warp backup create --note="Nightly"
- *
  *     # Back up the whole site: database, media, plugins, themes, core and configuration.
- *     $ wp warp backup create --type=complete
+ *     $ wp warp backup create
+ *
+ *     # Back up the database every night from cron and keep the last 7 of these backups.
+ *     $ wp warp backup create --database --keep=7 --note="Nightly"
  */
 final class BackupCommand {
+
+	/**
+	 * Author of the backups made from WP-CLI.
+	 */
+	private const BY = 'WP-CLI';
 
 	/**
 	 * Constructor.
@@ -49,34 +54,26 @@ final class BackupCommand {
 	public function __construct( private SiteIdentity $identity, private Runs $runs ) {}
 
 	/**
-	 * Creates a backup of this site.
+	 * Creates a backup of this site, as the Backups tab.
+	 *
+	 * Without options it backs up the whole site in one ZIP: the whole database and all files including WordPress and the configuration (Complete backup). --database or an option of the database backs up only the database, --files or an option of the files only the files.
 	 *
 	 * ## OPTIONS
 	 *
-	 * [--type=<type>]
-	 * : database (.sql.gz), files (ZIP with a preset) or complete (database and all files in one ZIP).
-	 * ---
-	 * default: database
-	 * options:
-	 *   - database
-	 *   - files
-	 *   - complete
-	 * ---
+	 * [--database]
+	 * : Only the database (.sql.gz).
+	 *
+	 * [--files]
+	 * : Only the files (ZIP), with --preset; the whole site by default.
 	 *
 	 * [--tables=<tables>]
-	 * : Database: all, prefix (tables with the prefix of WordPress), or a comma-separated list of tables.
-	 * ---
-	 * default: all
-	 * ---
+	 * : Database: all (default), prefix (tables with the prefix of WordPress), or a comma-separated list of tables.
 	 *
 	 * [--[no-]compress]
 	 * : Database: compress the file (.sql.gz). On by default.
 	 *
 	 * [--preset=<preset>]
-	 * : Files: site, content, media, plugins, themes, code, config or custom (with --parts).
-	 * ---
-	 * default: site
-	 * ---
+	 * : Files: site (default), content, media, plugins, themes, code, config or custom (with --parts).
 	 *
 	 * [--parts=<parts>]
 	 * : Files with --preset=custom: uploads, plugins, themes, other, config, core; separated by commas.
@@ -96,19 +93,32 @@ final class BackupCommand {
 	 * [--note=<note>]
 	 * : Note of the backup.
 	 *
+	 * [--keep=<number>]
+	 * : After the backup, keep only this number of the newest backups of the same kind made from WP-CLI and delete the older ones (for cron). The same kind: database, files with the same preset, or the whole site. Backups made in the Backups tab are never deleted.
+	 *
+	 * [--type=<type>]
+	 * : Older form of --database and --files: database, files or complete.
+	 *
 	 * ## EXAMPLES
 	 *
-	 *     $ wp warp backup create
-	 *     $ wp warp backup create --type=files --preset=media --media-skip=video
-	 *     $ wp warp backup create --type=complete --note="Before the update"
+	 *     $ wp warp backup create --note="Before the update"
+	 *     $ wp warp backup create --database --tables=prefix
+	 *     $ wp warp backup create --preset=media --media-skip=video
+	 *     $ wp warp backup create --database --keep=7
 	 *
 	 * @param string[]                   $args       Positional arguments.
 	 * @param array<string, string|bool> $assoc_args Options.
 	 */
 	public function create( array $args, array $assoc_args ): void {
-		$type = Options::text( $assoc_args, 'type', Backups::DATABASE );
+		try {
+			$type = self::kind( $assoc_args );
+			$keep = self::keep( $assoc_args );
+		} catch ( \InvalidArgumentException $error ) {
+			WP_CLI::error( $error->getMessage() );
+		}
+
 		$note = mb_substr( sanitize_text_field( Options::text( $assoc_args, 'note' ) ), 0, 200 );
-		$by   = 'WP-CLI';
+		$by   = self::BY;
 
 		// A fatal error of PHP (memory) ends the running backup as failed and goes into the log.
 		Log::on_fatal( static fn(): ?string => BackupActions::fatal_json( 'step' ) );
@@ -196,6 +206,138 @@ final class BackupCommand {
 
 		/* translators: 1: ID of the backup, 2: size, 3: path of the file. */
 		WP_CLI::success( sprintf( __( 'Backup %1$s created (%2$s): %3$s', 'wm-warp' ), $id, size_format( $backup['size'], 1 ), $backup['path'] ) );
+
+		if ( null !== $keep ) {
+			self::prune( $backup, $keep );
+		}
+	}
+
+	/**
+	 * The type of the backup from the options: --database, --files, the older --type, or the options
+	 * that belong to one type; none of them = the whole site.
+	 *
+	 * @param array<string, string|bool> $assoc_args Options.
+	 * @return string Backups::DATABASE, Backups::FILES or Backups::COMPLETE.
+	 * @throws \InvalidArgumentException When the options do not fit together.
+	 */
+	public static function kind( array $assoc_args ): string {
+		$database = array_values( array_intersect( array( 'tables', 'compress' ), array_keys( $assoc_args ) ) );
+		$files    = array_values( array_intersect( array( 'preset', 'parts', 'exclude', 'media-skip', 'media-larger-than', 'media-only' ), array_keys( $assoc_args ) ) );
+		$chosen   = array();
+
+		if ( true === Utils\get_flag_value( $assoc_args, 'database', false ) ) {
+			$chosen[] = Backups::DATABASE;
+		}
+		if ( true === Utils\get_flag_value( $assoc_args, 'files', false ) ) {
+			$chosen[] = Backups::FILES;
+		}
+
+		$type = Options::text( $assoc_args, 'type' );
+		if ( '' !== $type ) {
+			if ( ! in_array( $type, array( Backups::DATABASE, Backups::FILES, Backups::COMPLETE ), true ) ) {
+				/* translators: %s: list of values. */
+				throw new \InvalidArgumentException( sprintf( __( 'Unknown value of --type. Use: %s.', 'wm-warp' ), implode( ', ', array( Backups::DATABASE, Backups::FILES, Backups::COMPLETE ) ) ) );
+			}
+			$chosen[] = $type;
+		}
+
+		$chosen = array_values( array_unique( $chosen ) );
+
+		if ( count( $chosen ) > 1 ) {
+			throw new \InvalidArgumentException( __( 'Choose one kind of backup: --database, --files, or none of them for the whole site.', 'wm-warp' ) );
+		}
+
+		$kind  = $chosen[0] ?? ( array() !== $files ? Backups::FILES : ( array() !== $database ? Backups::DATABASE : Backups::COMPLETE ) );
+		$wrong = match ( $kind ) {
+			Backups::DATABASE => $files,
+			Backups::FILES    => $database,
+			default           => array_merge( $database, $files ),
+		};
+
+		if ( array() !== $wrong ) {
+			$message = Backups::COMPLETE === $kind
+				/* translators: %s: list of options. */
+				? __( 'The backup of the whole site has nothing to choose; --%s belongs to the backup of the database or of the files.', 'wm-warp' )
+				/* translators: %s: list of options. */
+				: __( 'The option --%s does not belong to this kind of backup.', 'wm-warp' );
+			throw new \InvalidArgumentException( sprintf( $message, implode( ', --', $wrong ) ) );
+		}
+
+		return $kind;
+	}
+
+	/**
+	 * The number of backups to keep (--keep), or null.
+	 *
+	 * @param array<string, string|bool> $assoc_args Options.
+	 * @throws \InvalidArgumentException When it is not a whole number from 1.
+	 */
+	private static function keep( array $assoc_args ): ?int {
+		if ( ! isset( $assoc_args['keep'] ) ) {
+			return null;
+		}
+
+		$keep = Options::text( $assoc_args, 'keep' );
+
+		if ( 1 !== preg_match( '/^[1-9]\d{0,3}$/', $keep ) ) {
+			throw new \InvalidArgumentException( __( 'The value of --keep must be a whole number from 1.', 'wm-warp' ) );
+		}
+
+		return (int) $keep;
+	}
+
+	/**
+	 * Deletes the older backups of the same kind made from WP-CLI beyond the newest $keep.
+	 *
+	 * The kind is the type and, for the files, the preset. Backups made in the Backups tab stay.
+	 *
+	 * @param array{id: string, path: string, size: int, manifest: array<string, mixed>} $backup The new backup.
+	 * @param int                                                                        $keep   How many to keep.
+	 */
+	private static function prune( array $backup, int $keep ): void {
+		$same    = self::same_kind( $backup['manifest'], Backups::all() );
+		$deleted = 0;
+
+		foreach ( array_slice( $same, $keep ) as $old ) {
+			try {
+				Backups::delete( $old['id'] );
+				++$deleted;
+			} catch ( \Throwable $error ) {
+				Log::exception(
+					'backup',
+					$error,
+					array(
+						'command' => 'keep',
+						'backup'  => $old['id'],
+						'cli'     => true,
+					)
+				);
+				WP_CLI::warning( $error->getMessage() );
+			}
+		}
+
+		if ( $deleted > 0 ) {
+			/* translators: 1: number of deleted backups, 2: number of kept backups. */
+			WP_CLI::log( sprintf( _n( 'Deleted %1$d older backup of the same kind, %2$d kept.', 'Deleted %1$d older backups of the same kind, %2$d kept.', $deleted, 'wm-warp' ), $deleted, $keep ) );
+		}
+	}
+
+	/**
+	 * Backups of the same kind as the manifest made from WP-CLI, newest first.
+	 *
+	 * @param array<string, mixed>                                                             $manifest Manifest of the new backup.
+	 * @param list<array{id: string, path: string, size: int, manifest: array<string, mixed>}> $backups  All backups, newest first.
+	 * @return list<array{id: string, path: string, size: int, manifest: array<string, mixed>}>
+	 */
+	public static function same_kind( array $manifest, array $backups ): array {
+		return array_values(
+			array_filter(
+				$backups,
+				static fn( array $other ): bool => self::BY === ( $other['manifest']['by'] ?? '' )
+					&& ( $manifest['type'] ?? '' ) === ( $other['manifest']['type'] ?? '' )
+					&& ( $manifest['preset'] ?? '' ) === ( $other['manifest']['preset'] ?? '' )
+			)
+		);
 	}
 
 	/**

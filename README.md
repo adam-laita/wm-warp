@@ -8,7 +8,7 @@ Data migration and synchronization between WordPress sites, by [WebManiak](https
 - Find and replace addresses and paths, including serialized data and JSON.
 - Pull and push media, themes and plugins; only changed files are transferred.
 - Undo until the migration is confirmed.
-- WP-CLI: `wp warp pull` and `push` with the options of the form, saved settings (`wp warp run`, e.g. from cron), confirm, undo, log and history; `wp warp export` and `import` of packages and SQL files; `wp warp backup create`, `list`, `restore` and `delete`. `wp help warp` lists the commands.
+- WP-CLI: `wp warp pull` and `push` with the options of the form, saved settings (`wp warp run`, e.g. from cron), confirm, undo, log and history; `wp warp export` and `import` of packages and SQL files; `wp warp backup create` (the whole site by default), `list`, `restore` and `delete`. `wp help warp` lists the commands.
 - Sites connect with a key; requests are signed and encrypted. HTTP authentication and the server IP address are supported.
 
 ### Running from cron
@@ -17,7 +17,10 @@ Cron has no terminal to answer questions, so add `--yes` (and `--confirm` when t
 
 ```
 0 3 * * * cd /path/to/site && /usr/bin/php8.3 /usr/local/bin/wp warp run "Database from production" --yes --confirm
+30 2 * * * cd /path/to/site && /usr/bin/php8.3 /usr/local/bin/wp warp backup create --database --keep=7
 ```
+
+`wp warp backup create` without options backs up the whole site; `--database`, `--files` or `--preset` choose a part. `--keep` deletes the older backups of the same kind made from WP-CLI, never those made in the admin.
 
 ## Requirements
 

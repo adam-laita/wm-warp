@@ -93,3 +93,5 @@ if ( ! function_exists( 'absint' ) ) {
 		return abs( (int) $value );
 	}
 }
+
+require __DIR__ . '/stubs/wp-cli-utils.php';

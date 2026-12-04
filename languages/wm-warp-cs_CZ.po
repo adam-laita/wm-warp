@@ -2354,6 +2354,37 @@ msgstr "Vyberte části zálohy pomocí --parts: %s."
 msgid "Backup %1$s created (%2$s): %3$s"
 msgstr "Záloha %1$s vytvořena (%2$s): %3$s"
 
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Unknown value of --type. Use: %s."
+msgstr "Neznámá hodnota --type. Použijte: %s."
+
+#: src/Cli/BackupCommand.php
+msgid "Choose one kind of backup: --database, --files, or none of them for the whole site."
+msgstr "Zvolte jeden druh zálohy: --database, --files, nebo nic z toho pro celý web."
+
+#. translators: %s: list of options.
+#: src/Cli/BackupCommand.php
+msgid "The backup of the whole site has nothing to choose; --%s belongs to the backup of the database or of the files."
+msgstr "U zálohy celého webu se nic nevybírá; --%s patří k záloze databáze nebo souborů."
+
+#. translators: %s: list of options.
+#: src/Cli/BackupCommand.php
+msgid "The option --%s does not belong to this kind of backup."
+msgstr "Volba --%s k tomuto druhu zálohy nepatří."
+
+#: src/Cli/BackupCommand.php
+msgid "The value of --keep must be a whole number from 1."
+msgstr "Hodnota --keep musí být celé číslo od 1."
+
+#. translators: 1: number of deleted backups, 2: number of kept backups.
+#: src/Cli/BackupCommand.php
+msgid "Deleted %1$d older backup of the same kind, %2$d kept."
+msgid_plural "Deleted %1$d older backups of the same kind, %2$d kept."
+msgstr[0] "Smazána %1$d starší záloha stejného druhu, ponecháno %2$d."
+msgstr[1] "Smazány %1$d starší zálohy stejného druhu, ponecháno %2$d."
+msgstr[2] "Smazáno %1$d starších záloh stejného druhu, ponecháno %2$d."
+
 #: src/Cli/BackupCommand.php
 msgid "There are no backups yet."
 msgstr "Zatím tu nejsou žádné zálohy."
@@ -2497,6 +2528,10 @@ msgstr "Zadejte v --replace stejný počet textů jako v --find."
 #: src/Cli/Options.php
 msgid "Unknown value of --skip. Use: %s."
 msgstr "Neznámá hodnota --skip. Použijte: %s."
+
+#: src/Cli/Options.php
+msgid "The option --exclude needs files: add --media, --themes or --plugins."
+msgstr "Volba --exclude potřebuje soubory: přidejte --media, --themes nebo --plugins."
 
 #. translators: %s: list of values.
 #: src/Cli/Options.php

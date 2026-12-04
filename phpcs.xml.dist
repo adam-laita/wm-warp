@@ -46,9 +46,10 @@
 		<exclude-pattern>src/*</exclude-pattern>
 	</rule>
 
-	<!-- The test bootstrap defines stand-ins for WordPress functions. -->
+	<!-- The test bootstrap and stubs define stand-ins for functions of WordPress and WP-CLI. -->
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<exclude-pattern>tests/bootstrap.php</exclude-pattern>
+		<exclude-pattern>tests/stubs/*</exclude-pattern>
 	</rule>
 
 	<rule ref="PHPCompatibilityWP"/>

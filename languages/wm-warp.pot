@@ -2336,6 +2336,36 @@ msgstr ""
 msgid "Backup %1$s created (%2$s): %3$s"
 msgstr ""
 
+#. translators: %s: list of values.
+#: src/Cli/BackupCommand.php
+msgid "Unknown value of --type. Use: %s."
+msgstr ""
+
+#: src/Cli/BackupCommand.php
+msgid "Choose one kind of backup: --database, --files, or none of them for the whole site."
+msgstr ""
+
+#. translators: %s: list of options.
+#: src/Cli/BackupCommand.php
+msgid "The backup of the whole site has nothing to choose; --%s belongs to the backup of the database or of the files."
+msgstr ""
+
+#. translators: %s: list of options.
+#: src/Cli/BackupCommand.php
+msgid "The option --%s does not belong to this kind of backup."
+msgstr ""
+
+#: src/Cli/BackupCommand.php
+msgid "The value of --keep must be a whole number from 1."
+msgstr ""
+
+#. translators: 1: number of deleted backups, 2: number of kept backups.
+#: src/Cli/BackupCommand.php
+msgid "Deleted %1$d older backup of the same kind, %2$d kept."
+msgid_plural "Deleted %1$d older backups of the same kind, %2$d kept."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/Cli/BackupCommand.php
 msgid "There are no backups yet."
 msgstr ""
@@ -2478,6 +2508,10 @@ msgstr ""
 #. translators: %s: list of values.
 #: src/Cli/Options.php
 msgid "Unknown value of --skip. Use: %s."
+msgstr ""
+
+#: src/Cli/Options.php
+msgid "The option --exclude needs files: add --media, --themes or --plugins."
 msgstr ""
 
 #. translators: %s: list of values.
