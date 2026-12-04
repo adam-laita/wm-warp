@@ -561,6 +561,7 @@ return array (
     'Unknown value of --preset. Use: %s.' => 'Neznámá hodnota --preset. Použijte: %s.',
     'Unknown value of --skip. Use: %s.' => 'Neznámá hodnota --skip. Použijte: %s.',
     'Unpacking the SQL file: %s' => 'Rozbalování souboru SQL: %s',
+    'Unreachable' => 'Nedostupný',
     'Upload a ZIP package exported by Warp' => 'Nahrajte balíček ZIP z exportu Warpu',
     'Uploading %1$s: %2$s' => 'Nahrávám %1$s: %2$s',
     'Use only when you know why the certificate is invalid, e.g. a new hosting before the domain is moved. Warp data stay signed and encrypted; only the server password could be exposed.' => 'Použijte, jen když víte, proč certifikát neplatí, například nový hosting před přesunem domény. Data Warpu zůstávají podepsaná a šifrovaná, ohrožené by mohlo být jen heslo serveru.',

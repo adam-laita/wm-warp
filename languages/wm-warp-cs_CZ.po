@@ -1811,6 +1811,10 @@ msgid "Incompatible version"
 msgstr "Nekompatibilní verze"
 
 #: src/Admin/SitesView.php
+msgid "Unreachable"
+msgstr "Nedostupný"
+
+#: src/Admin/SitesView.php
 msgid "The other site has a different version of Warp."
 msgstr "Druhý web má jinou verzi Warpu."
 

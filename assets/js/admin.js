@@ -146,11 +146,18 @@
 				return;
 			}
 
+			badge.classList.toggle( 'wm-warp__badge--danger', ! status.reachable );
+
 			if ( ! status.compatible ) {
 				badge.textContent = list.getAttribute( 'data-incompatible' );
 				badge.title = status.message;
 				badge.hidden = false;
-			} else if ( status.reachable && status.version ) {
+			} else if ( ! status.reachable ) {
+				// Wrong server password, the site is down, Warp is off there…: the reason on hover.
+				badge.textContent = list.getAttribute( 'data-unreachable' );
+				badge.title = status.message;
+				badge.hidden = false;
+			} else if ( status.version ) {
 				badge.textContent = badge.getAttribute( 'data-label' ).replace( '%s', status.version );
 				badge.title = badge.getAttribute( 'data-title' );
 				badge.hidden = status.version === list.getAttribute( 'data-version' );

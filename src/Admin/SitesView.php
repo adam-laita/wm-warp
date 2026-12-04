@@ -75,7 +75,7 @@ final class SitesView {
 				<a class="button button-primary" href="<?php echo esc_url( $connect_url ); ?>"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> <?php esc_html_e( 'Connect a new site', 'wm-warp' ); ?></a>
 			</header>
 
-			<ul class="wm-warp__sites" data-wm-warp-status data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-action="<?php echo esc_attr( SiteStatus::ACTION ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( SiteStatus::ACTION ) ); ?>" data-version="<?php echo esc_attr( VERSION ); ?>" data-incompatible="<?php esc_attr_e( 'Incompatible version', 'wm-warp' ); ?>">
+			<ul class="wm-warp__sites" data-wm-warp-status data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-action="<?php echo esc_attr( SiteStatus::ACTION ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( SiteStatus::ACTION ) ); ?>" data-version="<?php echo esc_attr( VERSION ); ?>" data-incompatible="<?php esc_attr_e( 'Incompatible version', 'wm-warp' ); ?>" data-unreachable="<?php esc_attr_e( 'Unreachable', 'wm-warp' ); ?>">
 			<?php foreach ( $connections as $connection ) : ?>
 				<?php
 				$remote_version = self::remote_version( $connection );

@@ -603,6 +603,12 @@
 	vertical-align: 0.1em;
 }
 
+.wm-warp__badge--danger {
+	background: rgba(var(--wm-warp-danger), 0.1);
+	color: rgb(var(--wm-warp-danger));
+	cursor: help;
+}
+
 /* Presets of media files (4.13 A) */
 
 .wm-warp__presets {
