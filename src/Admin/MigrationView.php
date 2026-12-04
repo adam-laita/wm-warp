@@ -348,7 +348,7 @@ final class MigrationView {
 		$savable   = in_array( $kind, array( Runner::PULL, Runner::PUSH ), true );
 		$submit    = match ( $kind ) {
 			Runner::EXPORT => __( 'Create the package', 'wm-warp' ),
-			Runner::IMPORT => __( 'Import into this site', 'wm-warp' ),
+			Runner::IMPORT => empty( $page['restore'] ) ? __( 'Import into this site', 'wm-warp' ) : __( 'Restore the backup', 'wm-warp' ),
 			default        => (string) $page['title'],
 		};
 		$noun = match ( $kind ) {
@@ -561,7 +561,7 @@ final class MigrationView {
 				<ol class="wm-warp__stages" data-wm-warp-stages data-done="<?php esc_attr_e( 'done', 'wm-warp' ); ?>" data-active="<?php esc_attr_e( 'in progress', 'wm-warp' ); ?>" aria-label="<?php esc_attr_e( 'Stages of the migration', 'wm-warp' ); ?>"></ol>
 				<div class="wm-warp__progress-bottom">
 					<p class="wm-warp__stats" data-wm-warp-stats></p>
-					<button type="button" class="button" data-wm-warp-cancel><?php echo esc_html( $export ? __( 'Cancel the export', 'wm-warp' ) : ( Runner::IMPORT === $kind ? __( 'Cancel the import', 'wm-warp' ) : __( 'Cancel the migration', 'wm-warp' ) ) ); ?></button>
+					<button type="button" class="button" data-wm-warp-cancel><?php echo esc_html( $export ? __( 'Cancel the export', 'wm-warp' ) : ( Runner::IMPORT === $kind ? ( empty( $page['restore'] ) ? __( 'Cancel the import', 'wm-warp' ) : __( 'Cancel the restore', 'wm-warp' ) ) : __( 'Cancel the migration', 'wm-warp' ) ) ); ?></button>
 				</div>
 			</div>
 

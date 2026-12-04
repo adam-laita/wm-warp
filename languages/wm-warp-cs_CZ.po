@@ -1080,6 +1080,10 @@ msgid "Import into this site"
 msgstr "Importovat do tohoto webu"
 
 #: src/Admin/MigrationView.php
+msgid "Restore the backup"
+msgstr "Obnovit zálohu"
+
+#: src/Admin/MigrationView.php
 msgid "The export is still running. Leaving the page stops it."
 msgstr "Export ještě běží. Odchodem ze stránky se zastaví."
 
@@ -1244,6 +1248,10 @@ msgstr "Zrušit export"
 #: src/Admin/MigrationView.php
 msgid "Cancel the import"
 msgstr "Zrušit import"
+
+#: src/Admin/MigrationView.php
+msgid "Cancel the restore"
+msgstr "Zrušit obnovu"
 
 #: src/Admin/MigrationView.php
 msgid "Cancel the migration"

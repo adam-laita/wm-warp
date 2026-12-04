@@ -1064,6 +1064,10 @@ msgid "Import into this site"
 msgstr ""
 
 #: src/Admin/MigrationView.php
+msgid "Restore the backup"
+msgstr ""
+
+#: src/Admin/MigrationView.php
 msgid "The export is still running. Leaving the page stops it."
 msgstr ""
 
@@ -1227,6 +1231,10 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "Cancel the import"
+msgstr ""
+
+#: src/Admin/MigrationView.php
+msgid "Cancel the restore"
 msgstr ""
 
 #: src/Admin/MigrationView.php
