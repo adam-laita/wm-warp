@@ -11,6 +11,14 @@ Data migration and synchronization between WordPress sites, by [WebManiak](https
 - WP-CLI: `wp warp pull` and `push` with the options of the form, saved settings (`wp warp run`, e.g. from cron), confirm, undo, log and history; `wp warp export` and `import` of packages and SQL files; `wp warp backup create`, `list`, `restore` and `delete`. `wp help warp` lists the commands.
 - Sites connect with a key; requests are signed and encrypted. HTTP authentication and the server IP address are supported.
 
+### Running from cron
+
+Cron has no terminal to answer questions, so add `--yes` (and `--confirm` when the migration should not wait for Confirm or Undo); without it the command ends with an error and nothing changes. Cron also often has a short `PATH` and a different PHP than the site, so give full paths and the PHP version of the site:
+
+```
+0 3 * * * cd /path/to/site && /usr/bin/php8.3 /usr/local/bin/wp warp run "Database from production" --yes --confirm
+```
+
 ## Requirements
 
 - PHP 8.3 or newer.

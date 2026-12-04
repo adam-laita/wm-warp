@@ -266,6 +266,7 @@ return array (
     'No sites connected yet' => 'Zatím není připojený žádný web',
     'No table is chosen for the migration.' => 'Pro migraci není vybraná žádná tabulka.',
     'No theme is chosen. Choose themes or uncheck Themes.' => 'Není vybraná žádná šablona. Vyberte šablony, nebo odškrtněte Šablony.',
+    'Nobody can answer the question here (no input, e.g. cron), nothing was changed. Add --yes to the command.' => 'Na otázku tu nemá kdo odpovědět (žádný vstup, např. cron), nic se nezměnilo. Přidejte k příkazu --yes.',
     'Not replaced, it is a link or a folder on the target: %s' => 'Nevyměněno, na cíli je to odkaz nebo složka: %s',
     'Not replaced, it is or contains a link on the target: %s' => 'Nevyměněno, na cíli je to odkaz nebo obsahuje odkaz: %s',
     'Note (optional)' => 'Poznámka (nepovinná)',

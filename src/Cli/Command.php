@@ -204,7 +204,7 @@ final class Command {
 		$connection = $this->site( $args[0] ?? '' );
 
 		/* translators: %s: name of the site. */
-		WP_CLI::confirm( sprintf( __( 'Disconnect the site %s and delete its saved settings?', 'wm-warp' ), $connection->display_name() ), $assoc_args );
+		Question::ask( sprintf( __( 'Disconnect the site %s and delete its saved settings?', 'wm-warp' ), $connection->display_name() ), $assoc_args, 'connect' );
 
 		$confirmed = ( new Connector( $this->identity, $this->outgoing ) )->disconnect( $connection );
 		SavedSettings::delete_site( $connection->id );
@@ -574,7 +574,7 @@ final class Command {
 	 */
 	public function confirm( array $args, array $assoc_args ): void {
 		$this->waiting();
-		WP_CLI::confirm( __( 'Confirm the migration? It cannot be undone then.', 'wm-warp' ), $assoc_args );
+		Question::ask( __( 'Confirm the migration? It cannot be undone then.', 'wm-warp' ), $assoc_args, 'migration' );
 		$this->runs->settle( 'confirm' );
 	}
 
@@ -591,7 +591,7 @@ final class Command {
 	 */
 	public function undo( array $args, array $assoc_args ): void {
 		$this->waiting();
-		WP_CLI::confirm( __( 'Undo the migration? The target gets its previous data back.', 'wm-warp' ), $assoc_args );
+		Question::ask( __( 'Undo the migration? The target gets its previous data back.', 'wm-warp' ), $assoc_args, 'migration' );
 		$this->runs->settle( 'rollback' );
 	}
 
@@ -960,7 +960,7 @@ final class Command {
 		$form = self::form( Runner::IMPORT, home_url(), $assoc_args );
 
 		/* translators: 1: domain of this site, 2: domain of the other site. */
-		WP_CLI::confirm( sprintf( __( 'Replace the chosen data of this site (%1$s) with the data of %2$s?', 'wm-warp' ), (string) wp_parse_url( home_url(), PHP_URL_HOST ), wp_basename( $file ) ), $assoc_args );
+		Question::ask( sprintf( __( 'Replace the chosen data of this site (%1$s) with the data of %2$s?', 'wm-warp' ), (string) wp_parse_url( home_url(), PHP_URL_HOST ), wp_basename( $file ) ), $assoc_args, Runner::IMPORT );
 
 		$package = Runs::package( $file );
 		$state   = $this->runs->run( Runner::IMPORT, static fn( Runner $runner ): array => $runner->start_import( $package, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options ), '', $package );
@@ -1007,7 +1007,7 @@ final class Command {
 			? __( 'Replace the chosen data of this site (%1$s) with the data of %2$s?', 'wm-warp' )
 			/* translators: 1: domain of this site, 2: domain of the other site. */
 			: __( 'Replace the chosen data of %2$s with the data of this site (%1$s)?', 'wm-warp' );
-		WP_CLI::confirm( sprintf( $question, (string) wp_parse_url( home_url(), PHP_URL_HOST ), $connection->host() ), $assoc_args );
+		Question::ask( sprintf( $question, (string) wp_parse_url( home_url(), PHP_URL_HOST ), $connection->host() ), $assoc_args, $direction );
 
 		$state = $this->runs->run(
 			$direction,

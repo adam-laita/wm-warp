@@ -2489,6 +2489,10 @@ msgstr ""
 msgid "Unknown value of --media. Use: sync, mirror or since."
 msgstr ""
 
+#: src/Cli/Question.php
+msgid "Nobody can answer the question here (no input, e.g. cron), nothing was changed. Add --yes to the command."
+msgstr ""
+
 #: src/Cli/Runs.php
 msgid "The export failed. Details: wp warp log"
 msgstr ""

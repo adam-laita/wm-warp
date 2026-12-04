@@ -2507,6 +2507,10 @@ msgstr "Neznámá hodnota --media-skip. Použijte: %s."
 msgid "Unknown value of --media. Use: sync, mirror or since."
 msgstr "Neznámá hodnota --media. Použijte: sync, mirror nebo since."
 
+#: src/Cli/Question.php
+msgid "Nobody can answer the question here (no input, e.g. cron), nothing was changed. Add --yes to the command."
+msgstr "Na otázku tu nemá kdo odpovědět (žádný vstup, např. cron), nic se nezměnilo. Přidejte k příkazu --yes."
+
 #: src/Cli/Runs.php
 msgid "The export failed. Details: wp warp log"
 msgstr "Export selhal. Podrobnosti: wp warp log"

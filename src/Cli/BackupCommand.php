@@ -275,7 +275,7 @@ final class BackupCommand {
 		}
 
 		/* translators: %s: date and time of the backup. */
-		WP_CLI::confirm( sprintf( __( 'Restore the backup from %s into this site? Its current data are replaced.', 'wm-warp' ), self::time( (int) ( $backup['manifest']['created'] ?? 0 ) ) ), $assoc_args );
+		Question::ask( sprintf( __( 'Restore the backup from %s into this site? Its current data are replaced.', 'wm-warp' ), self::time( (int) ( $backup['manifest']['created'] ?? 0 ) ) ), $assoc_args, 'backup' );
 
 		try {
 			$prepared = BackupActions::restore_package( $backup['id'] );
@@ -350,7 +350,7 @@ final class BackupCommand {
 		$backup = self::backup( $args[0] ?? '' );
 
 		/* translators: %s: date and time of the backup. */
-		WP_CLI::confirm( sprintf( __( 'Delete the backup from %s? It cannot be undone.', 'wm-warp' ), self::time( (int) ( $backup['manifest']['created'] ?? 0 ) ) ), $assoc_args );
+		Question::ask( sprintf( __( 'Delete the backup from %s? It cannot be undone.', 'wm-warp' ), self::time( (int) ( $backup['manifest']['created'] ?? 0 ) ) ), $assoc_args, 'backup' );
 
 		try {
 			Backups::delete( $backup['id'] );
