@@ -111,16 +111,15 @@ final class Exporter {
 			$sql   .= ' LIMIT ' . $limit . ' OFFSET ' . $offset;
 		}
 
-		$rows  = Db::rows( $sql );
-		$bytes = 0;
+		$rows    = Db::rows( $sql );
+		$fetched = count( $rows );
+		// The number of rows comes from an estimate (table statistics, the previous chunk) and may give
+		// far more bytes than the budget, e.g. after the other server refused a large request (HTTP 413).
+		[ $kept, $bytes ] = self::fit( $rows, $budget );
+		$rows             = array_slice( $rows, 0, $kept );
+		$limit            = $kept < $fetched ? $kept : $limit;
 
-		foreach ( $rows as $row ) {
-			foreach ( $row as $value ) {
-				$bytes += null === $value ? 1 : strlen( $value ) + 4;
-			}
-		}
-
-		$next = array( 'n' => max( 1, min( self::MAX_ROWS, (int) round( $limit * $budget / max( 1, $bytes ) ) ) ) );
+		$next = array( 'n' => max( 1, min( self::MAX_ROWS, (int) round( count( $rows ) * $budget / max( 1, $bytes ) ) ) ) );
 
 		if ( array() === $rows ) {
 			$next['n'] = $limit;
@@ -138,6 +137,35 @@ final class Exporter {
 			'done'   => count( $rows ) < $limit,
 			'bytes'  => $bytes,
 		);
+	}
+
+	/**
+	 * How many of the rows fit into the budget (at least one, so a large row still moves) and their size.
+	 *
+	 * @param list<list<string|null>> $rows   Rows.
+	 * @param int                     $budget Target size in bytes.
+	 * @return array{0: int, 1: int} Number of rows and their size in bytes.
+	 */
+	public static function fit( array $rows, int $budget ): array {
+		$kept  = 0;
+		$bytes = 0;
+
+		foreach ( $rows as $row ) {
+			$size = 0;
+
+			foreach ( $row as $value ) {
+				$size += null === $value ? 1 : strlen( $value ) + 4;
+			}
+
+			if ( $kept > 0 && $bytes + $size > $budget ) {
+				break;
+			}
+
+			++$kept;
+			$bytes += $size;
+		}
+
+		return array( $kept, $bytes );
 	}
 
 	/**

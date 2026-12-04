@@ -1009,6 +1009,12 @@ final class Runner {
 
 		if ( in_array( $state['phase'], array( 'tables', 'files', 'swap' ), true ) && $transient && (int) $state['retries'] < self::MAX_RETRIES ) {
 			++$state['retries'];
+
+			// The other server refused a request this large: later chunks must not grow back to it.
+			if ( 'too_large' === $error->reason ) {
+				$state['max_budget'] = max( self::MIN_BUDGET, min( (int) $state['max_budget'], intdiv( (int) $state['budget'], 2 ) ) );
+			}
+
 			$state['budget'] = max( self::MIN_BUDGET, intdiv( (int) $state['budget'], 4 ) );
 			// Parallel requests may be what the other server refused (too many PHP workers at once).
 			$state['parallel'] = 1;
