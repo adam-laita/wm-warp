@@ -241,6 +241,16 @@ final class Runs {
 				)
 			)
 		);
+		// WordPress then prints its general "critical error": print the reason of Warp instead.
+		add_filter(
+			'wp_php_error_message',
+			static function ( mixed $message ): mixed {
+				$reason = PackageActions::fatal_message( 'convert' );
+
+				return null !== $reason ? $reason . ' ' . __( 'Details: wp warp log', 'wm-warp' ) : $message;
+			},
+			20
+		);
 		Memory::prepare();
 		$last = '';
 

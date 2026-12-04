@@ -164,7 +164,7 @@ msgid "Your session has expired. Reload the page."
 msgstr ""
 
 #. translators: %s: error message of PHP.
-#: src/Admin/BackupActions.php src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
+#: src/Admin/BackupActions.php src/Admin/PackageActions.php src/Backup/DatabaseBackup.php src/Backup/FileBackup.php src/Migration/Runner.php
 msgid "PHP of this site stopped with an error: %s"
 msgstr ""
 
@@ -1661,6 +1661,24 @@ msgstr ""
 
 #: src/Admin/MigrationView.php
 msgid "The changed content could not be found."
+msgstr ""
+
+#. translators: %s: memory_limit of PHP, e.g. 256M.
+#: src/Admin/PackageActions.php
+msgid "PHP of this site ran out of memory (memory_limit %s) while checking the SQL file."
+msgstr ""
+
+#. translators: %s: memory_limit of PHP, e.g. 256M.
+#: src/Admin/PackageActions.php
+msgid "PHP of this site ran out of memory (memory_limit %s) while uploading the file."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "PHP of this site ran out of time while checking the SQL file."
+msgstr ""
+
+#: src/Admin/PackageActions.php
+msgid "PHP of this site ran out of time while uploading the file."
 msgstr ""
 
 #: src/Admin/PackageActions.php

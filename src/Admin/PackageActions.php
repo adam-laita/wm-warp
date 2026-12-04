@@ -93,6 +93,22 @@ final class PackageActions {
 
 		// A fatal error of PHP (memory, time) during an upload or the conversion of SQL goes into the log.
 		Log::on_fatal( static fn() => Log::fatal_error( 'package', array( 'command' => $command ) ) );
+		// The handler of WordPress then answers with its HTML page "critical error", which the page cannot
+		// show (it would repeat the request): the answer of Warp with the reason replaces its text.
+		add_filter(
+			'wp_php_error_message',
+			static function ( mixed $text ) use ( $command ): mixed {
+				$message = self::fatal_message( $command );
+
+				return null === $message ? $text : wp_json_encode(
+					array(
+						'success' => false,
+						'data'    => array( 'message' => $message ),
+					)
+				);
+			},
+			20
+		);
 
 		try {
 			if ( 'delete' === $command ) {
@@ -123,6 +139,33 @@ final class PackageActions {
 			);
 			wp_send_json_error( array( 'message' => $error->getMessage() ) );
 		}
+	}
+
+	/**
+	 * Reason of the fatal error that ended an upload or the conversion of an SQL file, null without one.
+	 *
+	 * @param string $command "upload" or "convert".
+	 */
+	public static function fatal_message( string $command ): ?string {
+		$fatal = Log::fatal();
+
+		if ( null === $fatal ) {
+			return null;
+		}
+
+		$limit   = (string) ini_get( 'memory_limit' );
+		$convert = 'convert' === $command;
+
+		return match ( true ) {
+			/* translators: %s: memory_limit of PHP, e.g. 256M. */
+			str_contains( $fatal['message'], 'Allowed memory size' ) && $convert => sprintf( __( 'PHP of this site ran out of memory (memory_limit %s) while checking the SQL file.', 'wm-warp' ), $limit ),
+			/* translators: %s: memory_limit of PHP, e.g. 256M. */
+			str_contains( $fatal['message'], 'Allowed memory size' ) => sprintf( __( 'PHP of this site ran out of memory (memory_limit %s) while uploading the file.', 'wm-warp' ), $limit ),
+			str_contains( $fatal['message'], 'Maximum execution time' ) && $convert => __( 'PHP of this site ran out of time while checking the SQL file.', 'wm-warp' ),
+			str_contains( $fatal['message'], 'Maximum execution time' ) => __( 'PHP of this site ran out of time while uploading the file.', 'wm-warp' ),
+			/* translators: %s: error message of PHP. */
+			default => sprintf( __( 'PHP of this site stopped with an error: %s', 'wm-warp' ), $fatal['message'] ),
+		};
 	}
 
 	/**
