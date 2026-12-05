@@ -2857,8 +2857,8 @@ msgid "These saved settings no longer exist."
 msgstr "Toto uložené nastavení už neexistuje."
 
 #: src/Support/BuilderCache.php
-msgid "The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data)."
-msgstr "Mezipaměť page builderu se nepodařilo vyčistit. Vytvořte ji znovu v builderu (Elementor: Nástroje → Regenerate CSS & Data)."
+msgid "The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data; Bricks: Settings → Performance → Regenerate CSS files)."
+msgstr "Mezipaměť page builderu se nepodařilo vyčistit. Vytvořte ji znovu v builderu (Elementor: Nástroje → Regenerate CSS & Data; Bricks: Settings → Performance → Regenerate CSS files)."
 
 #: src/Updates/Updater.php
 msgid "Data migration and synchronization between WordPress sites: database, media, themes and plugins, with find & replace and undo."

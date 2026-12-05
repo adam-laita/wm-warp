@@ -421,7 +421,7 @@ return array (
     'The backup is ready' => 'Záloha je hotová',
     'The backup is still running. Leaving the page stops it.' => 'Záloha stále běží. Odchodem ze stránky se zastaví.',
     'The backup of the whole site has nothing to choose; --%s belongs to the backup of the database or of the files.' => 'U zálohy celého webu se nic nevybírá; --%s patří k záloze databáze nebo souborů.',
-    'The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data).' => 'Mezipaměť page builderu se nepodařilo vyčistit. Vytvořte ji znovu v builderu (Elementor: Nástroje → Regenerate CSS & Data).',
+    'The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data; Bricks: Settings → Performance → Regenerate CSS files).' => 'Mezipaměť page builderu se nepodařilo vyčistit. Vytvořte ji znovu v builderu (Elementor: Nástroje → Regenerate CSS & Data; Bricks: Settings → Performance → Regenerate CSS files).',
     'The changed content could not be found.' => 'Změněný obsah se nepodařilo zjistit.',
     'The changes of the site %s are saved.' => 'Změny webu %s jsou uložené.',
     'The changes were not saved, Warp could not reach the site with them: %s' => 'Změny se neuložily, Warp se s nimi k webu nepřipojil: %s',

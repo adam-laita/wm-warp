@@ -2836,7 +2836,7 @@ msgid "These saved settings no longer exist."
 msgstr ""
 
 #: src/Support/BuilderCache.php
-msgid "The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data)."
+msgid "The cache of the page builder could not be cleared. Regenerate it in the builder (Elementor: Tools → Regenerate CSS & Data; Bricks: Settings → Performance → Regenerate CSS files)."
 msgstr ""
 
 #: src/Updates/Updater.php
