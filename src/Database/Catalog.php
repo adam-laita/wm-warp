@@ -39,6 +39,7 @@ final class Catalog {
 			self::entry( self::LOGS, 'Action Scheduler', array(), array( 'actionscheduler_logs' ) ),
 			self::entry( self::LOGS, 'Activity Log', array( 'aryo-activity-log' ), array( 'aryo_activity_log' ) ),
 			self::entry( self::LOGS, 'FluentSMTP', array( 'fluent-smtp' ), array( 'fsmpt_email_logs' ) ),
+			self::entry( self::LOGS, 'Elementor', array( 'elementor' ), array( 'e_events' ) ),
 			self::entry( self::LOGS, 'Fluent Forms', array( 'fluentform' ), array( 'fluentform_logs', 'fluentform_form_analytics' ) ),
 			self::entry( self::LOGS, 'Rank Math', array( 'seo-by-rank-math' ), array( 'rank_math_404_logs', 'rank_math_analytics_gsc', 'rank_math_analytics_ga', 'rank_math_analytics_adsense', 'rank_math_analytics_inspections' ) ),
 			self::entry(
@@ -57,6 +58,8 @@ final class Catalog {
 			self::entry( self::ENV, 'MainWP Child', array( 'mainwp-child' ), array(), array( 'mainwp_%' ), true ),
 			self::entry( self::ENV, 'WPML', array( 'sitepress-multilingual-cms' ), array(), array( 'wp_installer_settings' ) ),
 			self::entry( self::ENV, 'ACF Pro', array( 'advanced-custom-fields-pro' ), array(), array( 'acf_pro_license', 'acf_pro_license_status' ) ),
+			self::entry( self::ENV, 'Elementor', array( 'elementor' ), array(), array( 'elementor_connect_site_key', 'elementor_connect_common_data' ) ),
+			self::entry( self::ENV, 'Elementor Pro', array( 'elementor-pro' ), array(), array( 'elementor_pro_license_key', '_elementor_pro_license_%' ) ),
 			self::entry( self::ENV, 'Fluent Forms Pro', array( 'fluentformpro' ), array(), array( '__fluentformpro_license', '_ff_fluentform_pro_license_status_checking' ) ),
 			self::entry( self::ENV, 'Complianz', array( 'complianz-gdpr-premium' ), array(), array( 'cmplz_license%' ) ),
 			self::entry( self::ENV, 'FlyingPress', array( 'flying-press' ), array(), array( 'flyingpress_license_options', 'FLYING_PRESS_CONFIG' ) ),
@@ -72,6 +75,7 @@ final class Catalog {
 				array( 'fluentform' ),
 				array( 'fluentform_submissions', 'fluentform_submission_meta', 'fluentform_entry_details', 'fluentform_draft_submissions', 'ff_scheduled_actions', 'fluentform_transactions', 'fluentform_order_items', 'fluentform_subscriptions' )
 			),
+			self::entry( self::PROTECT, 'Elementor Pro', array( 'elementor-pro' ), array( 'e_submissions', 'e_submissions_values', 'e_submissions_actions_log' ) ),
 			self::entry( self::PROTECT, 'Complianz', array( 'complianz-gdpr', 'complianz-gdpr-premium' ), array( 'cmplz_dnsmpd' ) ),
 			self::entry( self::PROTECT, __( 'Comments', 'wm-warp' ), array(), array( 'comments', 'commentmeta' ) ),
 		);

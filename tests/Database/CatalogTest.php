@@ -80,6 +80,22 @@ final class CatalogTest extends TestCase {
 	}
 
 	/**
+	 * Elementor Pro: form entries of the target are protected, its licence and connection kept, events are logs.
+	 */
+	public function test_elementor(): void {
+		$tables = array( 'wp_e_events', 'wp_e_notes', 'wp_e_submissions', 'wp_e_submissions_values', 'wp_e_submissions_actions_log', 'wp_posts' );
+
+		self::assertSame( array( 'wp_e_submissions', 'wp_e_submissions_values', 'wp_e_submissions_actions_log' ), Catalog::kept_tables( $tables, 'wp_', array( Catalog::PROTECT ) ) );
+		self::assertSame( array( 'wp_e_events' ), Catalog::kept_tables( $tables, 'wp_', array( Catalog::LOGS ) ) );
+		self::assertSame( array( 'Elementor Pro' ), Catalog::labels_by_tables( Catalog::PROTECT, $tables, 'wp_' ) );
+		self::assertSame( array( 'Elementor', 'Elementor Pro' ), Catalog::labels_by_plugins( array( 'elementor/elementor.php', 'elementor-pro/elementor-pro.php' ) ) );
+		self::assertContains( 'elementor_pro_license_key', Catalog::kept_options( true ) );
+		self::assertStringContainsString( "`option_name` LIKE '|_elementor|_pro|_license|_%' ESCAPE '|'", Catalog::options_condition( true ) );
+		self::assertStringContainsString( "`option_name` = 'elementor_connect_site_key'", Catalog::options_condition( true ) );
+		self::assertNotContains( 'elementor_connect_site_key', Catalog::kept_options( false ) );
+	}
+
+	/**
 	 * Labels for the summary in the form.
 	 */
 	public function test_labels(): void {
