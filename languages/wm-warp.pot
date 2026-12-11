@@ -1328,6 +1328,15 @@ msgstr ""
 msgid "Warp does not stop the migration. If you need these changes, move them to the source first."
 msgstr ""
 
+#: src/Admin/MigrationView.php
+msgid "If the target is a live shop, leave out the database or the tables with orders (posts and the tables of WooCommerce)."
+msgstr ""
+
+#. translators: %s: domain of the target.
+#: src/Admin/MigrationView.php
+msgid "Replace the orders on %s anyway"
+msgstr ""
+
 #. translators: %s: title of a post or page.
 #: src/Admin/MigrationView.php
 msgid "(no title)"
@@ -2619,6 +2628,37 @@ msgstr ""
 
 #: src/Migration/Runner.php
 msgid "Choose what to migrate: the database, media, themes or plugins."
+msgstr ""
+
+#: src/Migration/Runner.php
+msgid "Add --overwrite-orders to the command."
+msgstr ""
+
+#: src/Migration/Runner.php
+msgid "Confirm it under Database in the form."
+msgstr ""
+
+#. translators: 1: what was found on the target, 2: what a push does, 3: how to confirm.
+#: src/Migration/Runner.php
+msgid "%1$s %2$s Leave out the tables with orders (posts and the tables of WooCommerce), or confirm that the orders may be replaced. %3$s"
+msgstr ""
+
+#. translators: 1: domain, 2: number of orders.
+#: src/Migration/Runner.php
+msgid "%1$s has %2$s WooCommerce order and Warp has no record of an earlier migration with it."
+msgid_plural "%1$s has %2$s WooCommerce orders and Warp has no record of an earlier migration with it."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: domain, 2: number of orders, 3: date and time of the last migration.
+#: src/Migration/Runner.php
+msgid "On %1$s, %2$s WooCommerce order was created or changed since the last migration (%3$s)."
+msgid_plural "On %1$s, %2$s WooCommerce orders were created or changed since the last migration (%3$s)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Migration/Runner.php
+msgid "A push of the database replaces the orders of the target with the orders of this site; Warp cannot merge them."
 msgstr ""
 
 #: src/Migration/Runner.php

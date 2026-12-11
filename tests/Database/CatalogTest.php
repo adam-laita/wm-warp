@@ -96,6 +96,25 @@ final class CatalogTest extends TestCase {
 	}
 
 	/**
+	 * WooCommerce: carts and logs are left out, keys of the API, webhooks and payment gateways stay on the
+	 * target; orders are never kept as tables (they also live in posts), a push asks for a confirmation.
+	 */
+	public function test_woocommerce(): void {
+		$tables = array( 'wp_wc_orders', 'wp_wc_orders_meta', 'wp_woocommerce_order_items', 'wp_woocommerce_sessions', 'wp_woocommerce_log', 'wp_wc_rate_limits', 'wp_wc_reserved_stock', 'wp_woocommerce_api_keys', 'wp_wc_webhooks', 'wp_posts' );
+
+		self::assertSame( array( 'wp_woocommerce_sessions', 'wp_woocommerce_log', 'wp_wc_rate_limits', 'wp_wc_reserved_stock' ), Catalog::kept_tables( $tables, 'wp_', array( Catalog::LOGS ) ) );
+		self::assertSame( array( 'wp_woocommerce_api_keys', 'wp_wc_webhooks' ), Catalog::kept_tables( $tables, 'wp_', array( Catalog::ENV ) ) );
+		self::assertSame( array(), Catalog::kept_tables( $tables, 'wp_', array( Catalog::PROTECT ) ) );
+		self::assertSame(
+			array( 'WooCommerce', 'WooCommerce Stripe', 'WooCommerce PayPal Payments', 'WooPayments', 'Jetpack' ),
+			Catalog::labels_by_plugins( array( 'woocommerce/woocommerce.php', 'woocommerce-gateway-stripe/woocommerce-gateway-stripe.php', 'woocommerce-paypal-payments/woocommerce-paypal-payments.php', 'woocommerce-payments/woocommerce-payments.php' ) )
+		);
+		self::assertStringContainsString( "`option_name` LIKE 'woocommerce-ppcp-data-%' ESCAPE '|'", Catalog::options_condition( true ) );
+		self::assertStringContainsString( "`option_name` = 'woocommerce_stripe_settings'", Catalog::options_condition( true ) );
+		self::assertNotContains( 'jetpack_private_options', Catalog::kept_options( false ) );
+	}
+
+	/**
 	 * Labels for the summary in the form.
 	 */
 	public function test_labels(): void {

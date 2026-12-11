@@ -34,7 +34,7 @@ final class SavedSettings {
 	/**
 	 * Form fields never stored: they belong to the page, not to the settings.
 	 */
-	private const SKIP = array( 'connection', 'direction', 'kind', 'package', 'token', 'saved', 'nonce', 'command', 'action' );
+	private const SKIP = array( 'connection', 'direction', 'kind', 'package', 'token', 'saved', 'nonce', 'command', 'action', 'overwrite_orders' );
 
 	/**
 	 * All saved settings, or those of one site, in the order they were created.

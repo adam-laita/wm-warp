@@ -211,7 +211,7 @@ final class MigrationAjax {
 			throw new \RuntimeException( __( 'The site is no longer connected.', 'wm-warp' ) );
 		}
 
-		return $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options );
+		return $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options, $form->overwrite_orders );
 	}
 
 	/**

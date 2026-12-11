@@ -90,6 +90,15 @@ final class DatabaseRoutes {
 			}
 		}
 
+		// WooCommerce orders created or changed here since the last migration: a push replaces them.
+		if ( is_int( $data['orders_since'] ?? null ) ) {
+			try {
+				$result['orders'] = ContentChanges::orders( max( 0, $data['orders_since'] ) );
+			} catch ( \Throwable $exception ) {
+				Log::exception( 'content', $exception, array( 'phase' => 'orders' ), 'The orders could not be counted.' );
+			}
+		}
+
 		return array( 'data' => $result );
 	}
 

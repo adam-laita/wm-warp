@@ -14,6 +14,7 @@ use WM\Warp\Api\ClientError;
 use WM\Warp\Api\Endpoint;
 use WM\Warp\Api\Environment;
 use WM\Warp\Api\FileRoutes;
+use WM\Warp\Database\ContentChanges;
 use WM\Warp\Database\DatabaseError;
 use WM\Warp\Database\Db;
 use WM\Warp\Database\DbOptions;
@@ -213,14 +214,19 @@ final class Runner {
 	 * @param array          $files      File groups from the form: group, mode, selected, since, excludes, allow_php, max_size.
 	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size?: int}> $files
 	 * @param DbOptions|null $options   More options of the database (4.3); null = defaults.
+	 * @param bool           $overwrite_orders Whether a push may replace orders created or changed on the target since the last migration.
 	 * @return array<string, mixed> State.
-	 * @throws \RuntimeException When another migration is running or nothing is chosen.
+	 * @throws \RuntimeException When another migration is running, nothing is chosen or a push would replace new orders on the target without the confirmation (ClientError).
 	 */
-	public function start( Connection $connection, string $direction, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files = array(), ?DbOptions $options = null ): array {
+	public function start( Connection $connection, string $direction, bool $database, string $mode, array $selected, bool $protocol, array $custom, array $files = array(), ?DbOptions $options = null, bool $overwrite_orders = false ): array {
 		self::refuse_parallel();
 
 		( new Connector( $this->identity, $this->outgoing ) )->handshake( $connection );
 		$this->outgoing->save( $connection );
+
+		if ( self::PUSH === $direction && $database && ! $overwrite_orders ) {
+			$this->refuse_new_orders( $connection, $mode, $selected );
+		}
 
 		$local  = Environment::describe( $this->identity->site_id() );
 		$remote = $connection->remote;
@@ -263,6 +269,93 @@ final class Runner {
 				'max_budget'    => self::max_budget( $direction, $local, $remote ),
 			)
 		);
+	}
+
+	/**
+	 * Stops a push of the database that would replace orders created or changed on the target since
+	 * the last migration (WooCommerce): they cannot be merged, so the push needs an explicit confirmation.
+	 * A target with an older Warp does not count them; the push then goes on as before.
+	 *
+	 * @param Connection $connection Target.
+	 * @param string     $mode       Table selection (Schema::MODE_*).
+	 * @param string[]   $selected   Chosen tables.
+	 * @phpstan-param list<string> $selected
+	 * @throws ClientError When the target has such orders.
+	 */
+	private function refuse_new_orders( Connection $connection, string $mode, array $selected ): void {
+		global $wpdb;
+
+		$prefix = $wpdb->base_prefix;
+		$orders = array( $prefix . 'posts', $prefix . 'wc_orders', $prefix . 'woocommerce_order_items' );
+		if ( array() === array_intersect( Schema::choose( $mode, $selected, $prefix ), $orders ) ) {
+			return;
+		}
+
+		$since    = ContentChanges::last_sync_with( $connection->id );
+		$response = ( new Client( $this->identity->site_id() ) )->send(
+			Endpoint::of( $connection ),
+			'db/tables',
+			array(
+				'describe'     => false,
+				'orders_since' => $since,
+			),
+			$connection->secret,
+			$connection->id,
+			$connection->site_id
+		);
+		$count    = is_int( $response['orders'] ?? null ) ? $response['orders'] : 0;
+
+		if ( $count <= 0 ) {
+			return;
+		}
+
+		throw new ClientError(
+			'orders',
+			self::orders_message( $connection->host(), $count, $since ),
+			'',
+			array(
+				'orders' => $count,
+				'since'  => $since,
+			)
+		);
+	}
+
+	/**
+	 * Why a push stops before new orders on the target, and how to go on.
+	 *
+	 * @param string $host  Domain of the target.
+	 * @param int    $count Orders created or changed there.
+	 * @param int    $since Time of the last migration, 0 = none.
+	 */
+	public static function orders_message( string $host, int $count, int $since ): string {
+		$how = defined( 'WP_CLI' ) && WP_CLI
+			? __( 'Add --overwrite-orders to the command.', 'wm-warp' )
+			: __( 'Confirm it under Database in the form.', 'wm-warp' );
+
+		/* translators: 1: what was found on the target, 2: what a push does, 3: how to confirm. */
+		return sprintf( __( '%1$s %2$s Leave out the tables with orders (posts and the tables of WooCommerce), or confirm that the orders may be replaced. %3$s', 'wm-warp' ), self::orders_found( $host, $count, $since ), self::orders_replaced(), $how );
+	}
+
+	/**
+	 * Orders found on the target of a push.
+	 *
+	 * @param string $host  Domain of the target.
+	 * @param int    $count Orders created or changed there.
+	 * @param int    $since Time of the last migration, 0 = none.
+	 */
+	public static function orders_found( string $host, int $count, int $since ): string {
+		return 0 === $since
+			/* translators: 1: domain, 2: number of orders. */
+			? sprintf( _n( '%1$s has %2$s WooCommerce order and Warp has no record of an earlier migration with it.', '%1$s has %2$s WooCommerce orders and Warp has no record of an earlier migration with it.', $count, 'wm-warp' ), $host, number_format_i18n( $count ) )
+			/* translators: 1: domain, 2: number of orders, 3: date and time of the last migration. */
+			: sprintf( _n( 'On %1$s, %2$s WooCommerce order was created or changed since the last migration (%3$s).', 'On %1$s, %2$s WooCommerce orders were created or changed since the last migration (%3$s).', $count, 'wm-warp' ), $host, number_format_i18n( $count ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $since ) );
+	}
+
+	/**
+	 * What a push of the database does to the orders of the target.
+	 */
+	public static function orders_replaced(): string {
+		return __( 'A push of the database replaces the orders of the target with the orders of this site; Warp cannot merge them.', 'wm-warp' );
 	}
 
 	/**

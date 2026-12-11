@@ -69,13 +69,14 @@ final class MigrationView {
 		$items   = array();
 		$others  = array();
 		$content = null;
+		$orders  = null;
 		$since   = ContentChanges::last_sync_with( $connection->id );
 
 		try {
 			$tables = $pull ? $this->remote_tables( $connection ) : Schema::tables();
 			$items  = $this->items( $connection, $pull );
 			// Tables of the target of a push, for the summary of the smart options (4.13, 4.14), and its changed content (4.14).
-			$others = $pull ? Schema::tables() : $this->remote_tables( $connection, $since, $content );
+			$others = $pull ? Schema::tables() : $this->remote_tables( $connection, $since, $content, $orders );
 			if ( $pull ) {
 				$content = self::local_content( $since );
 			}
@@ -127,6 +128,7 @@ final class MigrationView {
 				'saved'      => $saved,
 				'autostart'  => null !== $saved && $run,
 				'content'    => $content,
+				'orders'     => null === $orders ? null : array( $orders, $since ),
 				'smart'      => self::smart( $tables, self::text( $source, 'prefix' ), $others, self::text( $target, 'prefix' ), self::active( $items['plugins_target'] ?? array() ) ),
 			)
 		);
@@ -442,7 +444,8 @@ final class MigrationView {
 				<fieldset class="wm-warp__section" data-wm-warp-group>
 					<legend><label><input type="checkbox" name="database" value="1" checked data-wm-warp-group-toggle> <span class="dashicons dashicons-database" aria-hidden="true"></span> <?php esc_html_e( 'Database', 'wm-warp' ); ?></label></legend>
 					<div class="wm-warp__section-body" data-wm-warp-group-body>
-					<?php self::render_content( is_array( $page['content'] ?? null ) ? $page['content'] : null, (string) $page['target'][0] ); ?>
+					<?php self::render_orders( is_array( $page['orders'] ?? null ) ? $page['orders'] : null, (string) $page['target'][0] ); ?>
+					<?php self::render_content( is_array( $page['content'] ?? null ) ? $page['content'] : null, (string) $page['target'][0], ! empty( $page['orders'][0] ) ); ?>
 					<label class="wm-warp__choice">
 						<input type="radio" name="mode" value="<?php echo esc_attr( Schema::MODE_PREFIX ); ?>" checked>
 						<?php
@@ -623,8 +626,9 @@ final class MigrationView {
 	 *
 	 * @param array<string, mixed>|null $content Changed content (ContentChanges), null = unknown.
 	 * @param string                    $host    Domain of the target.
+	 * @param bool                      $orders  Whether the warning about new orders is shown: "no content was changed" would contradict it.
 	 */
-	private static function render_content( ?array $content, string $host ): void {
+	private static function render_content( ?array $content, string $host, bool $orders = false ): void {
 		if ( null === $content ) {
 			return;
 		}
@@ -659,6 +663,9 @@ final class MigrationView {
 		}
 
 		if ( 0 === $total ) {
+			if ( $orders ) {
+				return;
+			}
 			?>
 			<p class="description wm-warp__content-note" data-wm-warp-content>
 				<?php
@@ -710,6 +717,32 @@ final class MigrationView {
 				?>
 			</p>
 			<p class="description"><?php esc_html_e( 'Warp does not stop the migration. If you need these changes, move them to the source first.', 'wm-warp' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * WooCommerce orders created or changed on the target of a push since the last migration: the push
+	 * replaces them, so it starts only with the box checked (Runner::start checks it again).
+	 *
+	 * @param array<mixed>|null $orders Number of orders and time of the last migration; null = unknown.
+	 * @param string            $host   Domain of the target.
+	 */
+	private static function render_orders( ?array $orders, string $host ): void {
+		$count = (int) ( $orders[0] ?? 0 );
+		if ( $count <= 0 ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error inline wm-warp__orders-note" data-wm-warp-orders role="alert">
+			<p><strong><?php echo esc_html( Runner::orders_found( $host, $count, (int) ( $orders[1] ?? 0 ) ) ); ?></strong></p>
+			<p><?php echo esc_html( Runner::orders_replaced() . ' ' . __( 'If the target is a live shop, leave out the database or the tables with orders (posts and the tables of WooCommerce).', 'wm-warp' ) ); ?></p>
+			<p><label><input type="checkbox" name="overwrite_orders" value="1">
+				<?php
+				/* translators: %s: domain of the target. */
+				echo esc_html( sprintf( __( 'Replace the orders on %s anyway', 'wm-warp' ), $host ) );
+				?>
+			</label></p>
 		</div>
 		<?php
 	}
@@ -1165,13 +1198,16 @@ final class MigrationView {
 	 * @param int|null                  $since      With the content changed there since this time (4.14), null = without.
 	 * @param array<string, mixed>|null $content    Receives the changed content; null when the other site does not know it (older Warp).
 	 * @param-out array{since: int, total: int, types: list<array{label: string, changed: int, added: int}>, items: list<array{title: string, label: string, modified: int, added: bool}>, last: array{title: string, label: string, modified: int}|null}|null $content
+	 * @param int|null                  $orders     Receives the WooCommerce orders created or changed there since $since; null when unknown.
+	 * @param-out int|null $orders
 	 * @return list<array{name: string, rows: int, bytes: int}>
 	 * @throws ClientError When the other site cannot be reached.
 	 */
-	private function remote_tables( Connection $connection, ?int $since = null, ?array &$content = null ): array {
+	private function remote_tables( Connection $connection, ?int $since = null, ?array &$content = null, ?int &$orders = null ): array {
 		$request = array( 'describe' => false );
 		if ( null !== $since ) {
 			$request['content_since'] = $since;
+			$request['orders_since']  = $since;
 		}
 
 		$response = ( new Client( $this->identity->site_id() ) )->send(
@@ -1183,6 +1219,7 @@ final class MigrationView {
 			$connection->site_id
 		);
 
+		$orders  = is_int( $response['orders'] ?? null ) ? $response['orders'] : null;
 		$found   = $response['content'] ?? null;
 		$content = is_array( $found ) ? ContentChanges::summarize( (int) ( $found['since'] ?? 0 ), is_array( $found['types'] ?? null ) ? $found['types'] : array(), is_array( $found['items'] ?? null ) ? $found['items'] : array(), $found['last'] ?? null ) : null;
 

@@ -112,6 +112,35 @@ final class ContentChanges {
 	}
 
 	/**
+	 * WooCommerce orders of this site created or changed since a time; 0 without WooCommerce.
+	 *
+	 * A push of the database replaces them, so a push asks for an explicit confirmation. Read straight from
+	 * the tables: requests of Warp load no other plugin. With HPOS the orders table is the authoritative one,
+	 * otherwise the orders are posts.
+	 *
+	 * @param int $since Unix time of the last migration; 0 = every order.
+	 */
+	public static function orders( int $since ): int {
+		global $wpdb;
+
+		$time   = gmdate( 'Y-m-d H:i:s', max( 0, $since ) );
+		$hidden = array( 'trash', 'auto-draft', 'wc-checkout-draft', 'checkout-draft' );
+		$in     = implode( ', ', array_fill( 0, count( $hidden ), '%s' ) );
+		$table  = $wpdb->prefix . 'wc_orders';
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, WordPress.DB.DirectDatabaseQuery -- $in holds one %s placeholder for each status; fresh state of the site, no cache.
+		$hpos = 'yes' === get_option( 'woocommerce_custom_orders_table_enabled' )
+			&& $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+
+		$count = $hpos
+			? $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `$table` WHERE type = 'shop_order' AND status NOT IN ($in) AND ( date_created_gmt > %s OR date_updated_gmt > %s )", array_merge( $hidden, array( $time, $time ) ) ) )
+			: $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'shop_order' AND post_status NOT IN ($in) AND ( post_date_gmt > %s OR post_modified_gmt > %s )", array_merge( $hidden, array( $time, $time ) ) ) );
+		// phpcs:enable
+
+		return (int) $count;
+	}
+
+	/**
 	 * Counts by type from rows of post_type, added, count.
 	 *
 	 * @param array<mixed>          $rows  Rows of the query.

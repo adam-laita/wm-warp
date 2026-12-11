@@ -37,6 +37,7 @@ final class MigrationForm {
 	 * @param array         $files    File groups.
 	 * @phpstan-param list<array{group: string, mode: string, selected: list<string>, since: int, excludes: list<string>, allow_php: bool, max_size: int}> $files
 	 * @param DbOptions     $options  More options of the database.
+	 * @param bool          $overwrite_orders Whether a push may replace new orders on the target (never saved).
 	 */
 	public function __construct(
 		public readonly bool $database,
@@ -45,7 +46,8 @@ final class MigrationForm {
 		public readonly bool $protocol,
 		public readonly array $custom,
 		public readonly array $files,
-		public readonly DbOptions $options
+		public readonly DbOptions $options,
+		public readonly bool $overwrite_orders = false
 	) {}
 
 	/**
@@ -100,7 +102,7 @@ final class MigrationForm {
 			$custom[] = new ReplaceRule( $find, $replace, $regex, in_array( $index, $cases, true ) );
 		}
 
-		return new self( $database, $mode, $selected, $protocol, $custom, self::files( $input ), $options );
+		return new self( $database, $mode, $selected, $protocol, $custom, self::files( $input ), $options, ! empty( $input['overwrite_orders'] ) );
 	}
 
 	/**

@@ -375,6 +375,9 @@ final class Command {
 	 * [--[no-]protect]
 	 * : Protect data created on the target. On by default.
 	 *
+	 * [--overwrite-orders]
+	 * : Replace WooCommerce orders created or changed on the target since the last migration. Without it such a push stops.
+	 *
 	 * [--media[=<mode>]]
 	 * : Migrate media files: sync, mirror or since.
 	 *
@@ -480,6 +483,9 @@ final class Command {
 	 *
 	 * [--exclude=<patterns>]
 	 * : More files to leave out in every file group of the saved settings (format of .gitignore, paths from the folder of the group), separated by commas.
+	 *
+	 * [--overwrite-orders]
+	 * : Replace WooCommerce orders created or changed on the target since the last migration. Without it such a push stops; a pull ignores it.
 	 *
 	 * [--confirm]
 	 * : Confirm the finished migration at once; it cannot be undone then.
@@ -1031,7 +1037,7 @@ final class Command {
 
 		$state = $this->runs->run(
 			$direction,
-			static fn( Runner $runner ): array => $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options ),
+			static fn( Runner $runner ): array => $runner->start( $connection, $direction, $form->database, $form->mode, $form->selected, $form->protocol, $form->custom, $form->files, $form->options, ! empty( $assoc_args['overwrite-orders'] ) ),
 			$saved
 		);
 		$this->runs->finish( $state, $assoc_args );

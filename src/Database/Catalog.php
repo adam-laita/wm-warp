@@ -53,6 +53,7 @@ final class Catalog {
 			self::entry( self::LOGS, 'FlyingPress', array( 'flying-press' ), array( 'flying_press_queue' ) ),
 			self::entry( self::LOGS, 'Complianz', array( 'complianz-gdpr', 'complianz-gdpr-premium' ), array( 'cmplz_statistics' ) ),
 			self::entry( self::LOGS, 'MainWP Child', array( 'mainwp-child' ), array( 'mainwp_child_changes_logs', 'mainwp_child_changes_meta' ) ),
+			self::entry( self::LOGS, 'WooCommerce', array( 'woocommerce' ), array( 'woocommerce_sessions', 'woocommerce_log', 'wc_rate_limits', 'wc_reserved_stock' ) ),
 
 			// Settings of the environment (4.13 C); the connection to MainWP is kept always.
 			self::entry( self::ENV, 'MainWP Child', array( 'mainwp-child' ), array(), array( 'mainwp_%' ), true ),
@@ -67,6 +68,12 @@ final class Catalog {
 			self::entry( self::ENV, 'Rank Math', array( 'seo-by-rank-math', 'seo-by-rank-math-pro' ), array(), array( 'rank_math_connect_data' ) ),
 			self::entry( self::ENV, 'FluentSMTP', array( 'fluent-smtp' ), array(), array( 'fluentmail-settings', '_fluent_smtp_notify_settings' ) ),
 			self::entry( self::ENV, 'Wordfence', array( 'wordfence' ), array( 'wfconfig', 'wfblocks7', 'wfls_settings' ) ),
+			// Keys of the REST API, webhooks and payment gateways: test keys of a development site never replace live ones.
+			self::entry( self::ENV, 'WooCommerce', array( 'woocommerce' ), array( 'woocommerce_api_keys', 'wc_webhooks' ), array( 'woocommerce_paypal_settings' ) ),
+			self::entry( self::ENV, 'WooCommerce Stripe', array( 'woocommerce-gateway-stripe' ), array(), array( 'woocommerce_stripe_settings' ) ),
+			self::entry( self::ENV, 'WooCommerce PayPal Payments', array( 'woocommerce-paypal-payments' ), array(), array( 'woocommerce-ppcp-settings', 'woocommerce-ppcp-data-%' ) ),
+			self::entry( self::ENV, 'WooPayments', array( 'woocommerce-payments' ), array(), array( 'woocommerce_woocommerce_payments_settings', 'wcpay_account_data' ) ),
+			self::entry( self::ENV, 'Jetpack', array( 'jetpack', 'woocommerce-payments' ), array(), array( 'jetpack_options', 'jetpack_private_options' ) ),
 
 			// Data of visitors created on the target (4.14).
 			self::entry(
