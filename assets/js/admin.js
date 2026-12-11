@@ -284,6 +284,8 @@
 			var box = part( 'form-error' );
 			box.querySelector( 'p' ).textContent = message;
 			box.hidden = false;
+			// The submit bar sticks to the bottom of the screen, so the message may be out of sight.
+			box.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 			form.querySelectorAll( 'button[type="submit"]' ).forEach( function ( button ) {
 				button.disabled = false;
 				button.classList.remove( 'is-busy' );
